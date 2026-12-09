@@ -2,24 +2,26 @@ import express from 'express'
 import authenticateToken from '../../../middlewares/auth.js'
 import validate, { validateQuery } from '../../../middlewares/validate.js'
 import {
-  addPenjualanSchema,
   addPengeluaranSchema,
+  addPenjualanSchema,
   catatanQuerySchema,
-  updatePenjualanSchema,
   updatePengeluaranSchema,
+  updatePenjualanSchema,
 } from '../validation/schema.js'
+import { getAllCatatan } from '../controller/catatanController.js'
 import {
   addPemasukan,
-  addPengeluaran,
   deletePemasukan,
-  deletePengeluaran,
-  getAllCatatan,
   getPemasukan,
-  getPengeluaran,
   getPenjualanById,
   updatePemasukan,
+} from '../controller/penjualanController.js'
+import {
+  addPengeluaran,
+  deletePengeluaran,
+  getPengeluaran,
   updatePengeluaran,
-} from '../controller/catatanController.js'
+} from '../controller/pengeluaranController.js'
 
 const router = express.Router()
 

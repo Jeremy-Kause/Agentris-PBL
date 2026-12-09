@@ -81,7 +81,9 @@ export function useUlasan() {
       })
       .sort(
         (a, b) =>
-          b.tanggal.localeCompare(a.tanggal) || b.id.localeCompare(a.id),
+          b.tanggal.localeCompare(a.tanggal) ||
+          (b.createdAt || '').localeCompare(a.createdAt || '') ||
+          b.id.localeCompare(a.id),
       )
   }, [
     periodReviews,

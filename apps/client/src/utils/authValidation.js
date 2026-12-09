@@ -1,6 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Aturan mengikuti docs/API_CONTRACT.md bagian 5.2.
+// Aturan mengikuti loginSchema & registerSchema di apps/server/src/services/{Authentication,Users}/docs/README.md.
 export function validateLogin({ email, password }) {
   const errors = {}
   if (!email.trim()) {

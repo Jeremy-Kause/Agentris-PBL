@@ -39,29 +39,20 @@ apps/server/
 │   │   └── tokenManager.js          # Generate & verifikasi JWT access/refresh token
 │   │
 │   ├── services/                    # Modul fitur berbasis domain
-│   │   ├── Authentication/          # Fitur autentikasi sesi (login, refreshToken, logout)
-│   │   ├── Catatan/                 # Fitur pencatatan pemasukan & pengeluaran
-│   │   │   ├── controller/
-│   │   │   │   └── catatanController.js
-│   │   │   ├── repositories/
-│   │   │   │   └── catatanRepository.js
-│   │   │   ├── routes/
-│   │   │   │   └── index.js
-│   │   │   └── validation/
-│   │   │       └── schema.js
-│   │   ├── ChatBot/                 # Fitur asisten AI Chat
-│   │   ├── Dashboard/               # Fitur ringkasan dashboard & riwayat
-│   │   ├── Menus/                   # Fitur manajemen katalog menu
-│   │   │   ├── controller/
-│   │   │   │   └── menuController.js
-│   │   │   ├── repositories/
-│   │   │   │   └── menuRepository.js
-│   │   │   ├── routes/
-│   │   │   │   └── index.js
-│   │   │   └── validation/
-│   │   │       └── schema.js
-│   │   ├── Ulasan/                  # Fitur ulasan & sentimen pelanggan
-│   │   └── Users/                   # Fitur akun pengguna (register & profil /auth/me)
+│   │   ├── <NamaService>/           # Pola yang sama untuk setiap modul:
+│   │   │   ├── controller/          #   alur bisnis & response
+│   │   │   ├── docs/README.md       #   spesifikasi API modul (acuan utama)
+│   │   │   ├── repositories/        #   query Prisma
+│   │   │   ├── routes/index.js      #   definisi endpoint & middleware
+│   │   │   ├── utils/               #   helper khusus modul (opsional)
+│   │   │   └── validation/schema.js #   skema Joi
+│   │   ├── Authentication/          # Sesi login (login, refresh, logout)
+│   │   ├── Catatan/                 # Pencatatan pemasukan & pengeluaran
+│   │   ├── ChatBot/                 # Asisten AI Chat (rencana)
+│   │   ├── Dashboard/               # Ringkasan dashboard & riwayat
+│   │   ├── Menus/                   # Katalog menu
+│   │   ├── Ulasan/                  # Ulasan & sentimen pelanggan
+│   │   └── Users/                   # Akun pengguna (register & profil /auth/me)
 │   │
 │   ├── utils/
 │   │   ├── prisma.js                # Singleton PrismaClient dengan PrismaPg adapter
@@ -93,6 +84,8 @@ Setiap fitur di `src/services/<NamaService>/` dibagi menjadi 4 lapisan:
 2. **`validation/schema.js`** — Skema validasi payload **Joi**.
 3. **`controller/`** — Pelaksana alur bisnis: memproses input, memanggil repository, melempar exception bila ada kondisi gagal, dan mengirim response lewat `utils/response.js`.
 4. **`repositories/`** — Satu-satunya tempat melakukan query ke database menggunakan **Prisma Client**.
+
+Selain 4 lapisan kode, setiap modul memiliki **`docs/README.md`** berisi spesifikasi API modul. README ini adalah **acuan utama**: kode wajib mengikuti isinya.
 
 > **Aturan Kolaborasi:** Setiap fitur backend baru **wajib** mengikuti pola 4 lapisan di `src/services/<NamaService>/` dan didaftarkan di `src/routes/index.js`. Lihat batas arsitektur lengkap di [Panduan Memulai (`docs/START.md`)](../../docs/START.md).
 
@@ -175,43 +168,46 @@ Buka `http://localhost:3000/` di browser atau Postman/cURL. Jika berhasil, serve
 
 ---
 
-## 5. Endpoint yang Tersedia Saat Ini
+## 5. Dokumentasi Endpoint per Modul
 
-| Modul | Method | Endpoint | Keterangan |
-| :--- | :---: | :--- | :--- |
-| Health | `GET` | `/` | Cek status server aktif |
-| Users | `POST` | `/api/auth/register` | Registrasi akun baru |
-| Auth | `POST` | `/api/auth/login` | Login & set cookie `HttpOnly` (`accessToken` + `refreshToken`) |
-| Auth | `POST` | `/api/auth/refresh` | Perbarui cookie `accessToken` memakai cookie `refreshToken` |
-| Auth | `POST` | `/api/auth/logout` | Cabut refresh token & hapus cookie sesi |
-| Users | `GET` | `/api/auth/me` | Ambil profil pengguna aktif (terproteksi `authenticateToken`) |
-| Catatan | `GET` | `/api/catatan` | Gabungan pemasukan & pengeluaran per item + `balance` (`?startDate=&endDate=&sumberData=`) |
-| Catatan | `GET` | `/api/penjualan` | Daftar nota pemasukan |
-| Catatan | `POST` | `/api/penjualan` | Tambah nota pemasukan (`namaPembeli`: Umum/GoFood/ShopeeFood) |
-| Catatan | `GET` | `/api/penjualan/:id` | Detail 1 nota |
-| Catatan | `PUT` | `/api/penjualan/:id` | Ubah nota (item lama pakai `idDetail`, item baru pakai `menuId`) |
-| Catatan | `DELETE` | `/api/penjualan/:id` | Hapus nota beserta detailnya |
-| Catatan | `GET` | `/api/pengeluaran` | Daftar pengeluaran |
-| Catatan | `POST` | `/api/pengeluaran` | Tambah pengeluaran multi-item (`kategori`: Umum/GoFood/ShopeeFood) |
-| Catatan | `PUT` | `/api/pengeluaran/:id` | Ubah 1 item pengeluaran |
-| Catatan | `DELETE` | `/api/pengeluaran/:id` | Hapus 1 item pengeluaran |
-| Menus | `GET` | `/api/menus` | Ambil semua menu (`?search=`, `?kategori=`, `?aktif=`) |
-| Menus | `GET` | `/api/menus/name/:name` | Cari menu berdasarkan nama |
-| Menus | `GET` | `/api/menus/:id` | Detail menu berdasarkan ID |
-| Menus | `POST` | `/api/menus` | Tambah menu baru *(owner)* |
-| Menus | `PUT` | `/api/menus/:id` | Perbarui menu *(owner)* |
-| Menus | `DELETE` | `/api/menus/:id` | Hapus menu *(owner)* |
-| Ulasan | `GET` | `/api/ulasan` | Daftar ulasan + ringkasan sentimen (`?startDate=&endDate=&sentimen=&sumber=&search=`) |
-| Ulasan | `POST` | `/api/ulasan` | Simpan ulasan; sentimen dari AI Service `/sentiment` bila tersedia, jika tidak `null` |
-| Ulasan | `DELETE` | `/api/ulasan/:id` | Hapus ulasan *(owner)* |
+Spesifikasi lengkap setiap endpoint (parameter, validasi, contoh request/response, dan error) ada di README modul. README modul adalah **acuan utama**: kode wajib mengikuti isinya. Peta seluruh endpoint, konvensi umum, dan status code ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../docs/API_CONTRACT.md).
 
-Seluruh endpoint selain `/`, `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, dan `/api/auth/logout` memakai `authenticateToken`. Tanda *(owner)* berarti juga memakai `authorizeRole('owner')`. Modul `Dashboard` dan `ChatBot` masih berupa file kosong (rencana).
+| Modul | Prefix Endpoint | Status | Dokumentasi |
+| :--- | :--- | :---: | :--- |
+| `Users` | `/api/auth/register`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](src/services/Users/docs/README.md) |
+| `Authentication` | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `Aktif` | [services/Authentication/docs/README.md](src/services/Authentication/docs/README.md) |
+| `Menus` | `/api/menus` | `Aktif` | [services/Menus/docs/README.md](src/services/Menus/docs/README.md) |
+| `Catatan` | `/api/catatan`, `/api/penjualan`, `/api/pengeluaran` | `Aktif` | [services/Catatan/docs/README.md](src/services/Catatan/docs/README.md) |
+| `Dashboard` | `/api/dashboard` *(aktif)*, `/api/riwayat` *(rencana)* | `Aktif` | [services/Dashboard/docs/README.md](src/services/Dashboard/docs/README.md) |
+| `Ulasan` | `/api/ulasan` | `Aktif` | [services/Ulasan/docs/README.md](src/services/Ulasan/docs/README.md) |
+| `ChatBot` | `/api/chat` | `Rencana` | [services/ChatBot/docs/README.md](src/services/ChatBot/docs/README.md) |
+
+Seluruh endpoint selain `/`, `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, dan `/api/auth/logout` memakai `authenticateToken`. Modul `ChatBot` masih berupa file kosong (rencana).
+
+### Health Check
+
+| Method | Endpoint | Auth | Status | Keterangan |
+| :---: | :--- | :--- | :---: | :--- |
+| `GET` | `/` | Publik | `Aktif` | Cek server hidup (didefinisikan di `src/index.js`). |
+| `GET` | `/api/health` | Publik | `Rencana` | Cek status server, koneksi database, dan AI Service. |
+
+- **`GET /` — Response `200 OK`:** `{ "status": "ok", "message": "Agentris API is running" }` *(lihat [Langkah 5](#langkah-5--cek-server-aktif))*.
+- **`GET /api/health` *(Rencana)* — Response `200 OK`:**
+  ```json
+  {
+    "status": "success",
+    "message": "Agentris API berjalan normal",
+    "data": {
+      "server": "ok",
+      "database": "ok",
+      "aiService": "ok"
+    }
+  }
+  ```
 
 > **Migrasi baru:** `prisma/migrations/20261207000000_add_pengeluaran_kategori` menambah kolom `pengeluaran.kategori`. Jalankan `npm run prisma:migrate` (development) atau `npm run prisma:deploy` lalu `npm run prisma:generate`.
 
-Untuk spesifikasi kontrak request/response lengkap dan skema tabel database, lihat dokumentasi utama:
-- [Kontrak API (`docs/API_CONTRACT.md`)](../../docs/API_CONTRACT.md)
-- [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../docs/DATABASE_SCHEMA.md)
+Skema tabel database lengkap ada di [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../docs/DATABASE_SCHEMA.md).
 
 ---
 

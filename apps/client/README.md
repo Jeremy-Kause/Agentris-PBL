@@ -31,7 +31,7 @@ Perintah lain: `npm run lint`, `npm run build`, `npm run preview`.
 | `/ulasan` | Ulasan pelanggan | `GET`/`POST /api/ulasan`, `DELETE /api/ulasan/:id` (khusus `owner`) |
 | *(global)* | ChatBot | `POST /api/chat`, `POST /api/chat/confirm` (backend masih rencana) |
 
-Kontrak lengkap ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md).
+Peta seluruh endpoint ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md); spesifikasi lengkap tiap endpoint ada di README modul server (`apps/server/src/services/<NamaModul>/docs/README.md`).
 
 ## Alur data
 
