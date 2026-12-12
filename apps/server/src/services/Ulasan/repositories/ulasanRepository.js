@@ -1,20 +1,11 @@
 import prisma from '../../../utils/prisma.js'
-
-export const findLatestUlasan = () => {
-  return prisma.ulasan.findFirst({
-    orderBy: { idUlasan: 'desc' },
-    select: { idUlasan: true },
-  })
-}
+import { buildDateRangeFilter } from '../../../utils/date.js'
 
 export const findAllUlasan = ({ startDate, endDate, sentimen, sumber, search } = {}) => {
   const where = {}
+  const tanggalUlasan = buildDateRangeFilter({ startDate, endDate })
 
-  if (startDate || endDate) {
-    where.tanggalUlasan = {}
-    if (startDate) where.tanggalUlasan.gte = new Date(`${startDate}T00:00:00.000Z`)
-    if (endDate) where.tanggalUlasan.lte = new Date(`${endDate}T00:00:00.000Z`)
-  }
+  if (tanggalUlasan) where.tanggalUlasan = tanggalUlasan
   if (sentimen) where.sentimen = sentimen
   if (sumber) where.sumber = sumber
   if (search) {

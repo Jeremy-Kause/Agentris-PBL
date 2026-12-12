@@ -1,24 +1,7 @@
 import * as menuRepository from '../repositories/menuRepository.js'
+import { formatMenu, generateNextMenuId } from '../utils/menuFormatter.js'
 import { ConflictError, NotFoundError } from '../../../exceptions/index.js'
 import response from '../../../utils/response.js'
-
-const formatMenu = (menu) => ({
-  id: menu.idMenu,
-  name: menu.namaMenu,
-  kategori: menu.kategori,
-  price: menu.harga,
-  image: menu.gambarUrl,
-  aktif: menu.aktif,
-  createdAt: menu.createdAt,
-  updatedAt: menu.updatedAt,
-})
-
-const generateNextMenuId = (latestId) => {
-  if (!latestId) return 'M001'
-  const numeric = Number.parseInt(latestId.replace(/^M/i, ''), 10)
-  const next = Number.isNaN(numeric) ? 1 : numeric + 1
-  return `M${String(next).padStart(3, '0')}`
-}
 
 export const addMenu = async (req, res) => {
   const { name, kategori, price, image, aktif } = req.body

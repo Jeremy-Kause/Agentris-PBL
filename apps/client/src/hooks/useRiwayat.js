@@ -21,6 +21,7 @@ function sortByDateDesc(a, b) {
   return (
     b.tanggal.localeCompare(a.tanggal) ||
     (b.jam ?? '').localeCompare(a.jam ?? '') ||
+    (b.createdAt ?? '').localeCompare(a.createdAt ?? '') ||
     (b.transaksiId || b.id || '').localeCompare(a.transaksiId || a.id || '')
   )
 }
@@ -38,6 +39,7 @@ function buildNotaEntries(transactions = []) {
           transaksiId: notaId,
           tanggal: row.tanggal,
           jam: row.jam || '',
+          createdAt: row.createdAt || '',
           namaPembeli: row.namaPembeli || 'Umum',
           tipe: 'pemasukan',
           totalHarga: 0,
