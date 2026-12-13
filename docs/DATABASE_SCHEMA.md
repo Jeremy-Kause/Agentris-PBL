@@ -31,7 +31,7 @@ Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`
 | :---: | :--- | :--- | :--- |
 | 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` |
 | 2 | `refresh_tokens` | Menyimpan sesi refresh token untuk rotasi token & logout aman. | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` |
-| 3 | `menus` | Katalog daftar menu warung (harga, kategori, status aktif, URL gambar). | `GET /api/menus` (`Catatan` → `MenuItems`, `Search`) |
+| 3 | `menus` | Katalog daftar menu warung (ID, kategori, nama menu, harga). | `GET /api/menus` (`Catatan` → `MenuItems`, `Search`) |
 | 4 | `penjualan` | Header nota pemasukan (1 baris = 1 nota transaksi). | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-01`, `PB-04`) |
 | 5 | `penjualan_detail` | Rincian menu di dalam setiap nota penjualan. | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-05` Top Terlaris) |
 | 6 | `pengeluaran` | Catatan item pengeluaran/belanja operasional warung (mendukung multi-item per input via `batch_id`). | `POST /api/pengeluaran`, `GET /api/riwayat`, `GET /api/rekap` (`PB-02`, `PB-03`) |
@@ -80,8 +80,6 @@ erDiagram
         varchar kategori
         varchar nama_menu UK
         integer harga
-        text gambar_url
-        boolean aktif
         timestamptz created_at
         timestamptz updated_at
     }
@@ -152,7 +150,7 @@ erDiagram
 2. `users (1) ──< (N) penjualan` (`ON DELETE SET NULL`): `user_id` bersifat *nullable* agar data historis/seed CSV tetap valid dan riwayat nota tidak hilang bila akun pegawai dihapus.
 3. `users (1) ──< (N) pengeluaran` (`ON DELETE SET NULL`): Sama seperti `penjualan`, menjaga histori keuangan tetap utuh.
 4. `penjualan (1) ──< (1..N) penjualan_detail` (`ON DELETE CASCADE`): Satu nota wajib memiliki minimal 1 item detail; menghapus nota otomatis menghapus seluruh item rinciannya.
-5. `menus (1) ──< (N) penjualan_detail` (`ON DELETE SET NULL`): Menghapus/menonaktifkan menu tidak merusak nota lama karena `nama_menu` dan `harga_satuan` sudah di-snapshot di `penjualan_detail`. *(Disarankan menonaktifkan menu dengan `aktif = FALSE` daripada `DELETE`.)*
+5. `menus (1) ──< (N) penjualan_detail` (`ON DELETE SET NULL`): Menghapus menu tidak merusak nota lama karena `nama_menu` dan `harga_satuan` sudah di-snapshot di `penjualan_detail`.
 6. `users (1) ──< (N) chat_logs` (`ON DELETE CASCADE`): Mengikat riwayat chat ke pengguna yang sedang login.
 
 ---
@@ -189,16 +187,14 @@ Mengelola sesi login jangka panjang (`7d`) agar `POST /api/auth/refresh` dan `PO
 ---
 
 ### 4.3 `menus`
-Menyimpan daftar menu warung. Data awal diisi dari [referensi_menu.csv](../data-science/datasets/reference/referensi_menu.csv) (23 menu: `M001`–`M023`).
+Menyimpan daftar menu warung. Data awal diisi dari [referensi_menu.csv](../data-science/datasets/reference/referensi_menu.csv) (`M001`–`M023`), sedangkan menu baru di-generate dengan `nanoid` (`M-XXXXXXXX`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_menu` | `VARCHAR(10)` | `PRIMARY KEY` | Kode menu (`M001`–`M023`). |
+| `id_menu` | `VARCHAR(20)` | `PRIMARY KEY` | Kode unik menu (`nanoid` `M-7K3P9X2A` atau seed `M001`–`M023`). |
 | `kategori` | `VARCHAR(50)` | `NOT NULL` | Kategori (`Soto`, `Penyetan`, `Nasi Goreng`, `Minuman`, `Donat`). |
-| `nama_menu` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Nama menu (dipetakan ke `name` pada `Menu.jsx`). |
+| `nama_menu` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Nama menu (dipetakan ke `name` pada API & `Menu.jsx`). |
 | `harga` | `INTEGER` | `NOT NULL, CHECK (harga >= 0)` | Harga satuan dalam Rupiah (dipetakan ke `price`). |
-| `gambar_url` | `TEXT` | `NULL` | URL foto menu (opsional; jika semua `NULL`, `Menu.jsx` tampil tanpa kolom gambar). |
-| `aktif` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Soft-disable menu tanpa menghapus histori penjualan. |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu menu ditambahkan. |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu pembaruan harga/info menu. |
 
@@ -209,7 +205,7 @@ Header nota pemasukan (1 baris = 1 kali transaksi / 1 nota dari `Basket.jsx` ata
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_transaksi` | `VARCHAR(20)` | `PRIMARY KEY` | Nomor nota unik (contoh: `PJ-00001`). |
+| `id_transaksi` | `VARCHAR(20)` | `PRIMARY KEY` | Nomor nota unik hasil `nanoid` (mis. `PJ-7K3P9X2A`, atau seed `PJ-00001`). |
 | `user_id` | `VARCHAR(20)` | `NULL, FK -> users(id)` | Pencatat transaksi (`NULL` untuk data seed historis). |
 | `tanggal` | `DATE` | `NOT NULL` | Tanggal transaksi (`DateInput` di halaman `Catatan`). |
 | `nama_pembeli` | `VARCHAR(100)` | `NOT NULL, DEFAULT 'Umum'` | Kanal pembeli: `Umum`, `GoFood`, atau `ShopeeFood` (input aplikasi divalidasi di Backend). |
@@ -224,9 +220,9 @@ Detail item menu yang terjual dalam satu nota. Dipakai untuk **PB-05 (menu terla
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_detail` | `VARCHAR(30)` | `PRIMARY KEY` | ID baris detail unik (contoh: `PJ-00001-01`). |
+| `id_detail` | `VARCHAR(30)` | `PRIMARY KEY` | ID baris detail unik (mis. `PJ-7K3P9X2A-01`, atau seed `PJ-00001-01`). |
 | `id_transaksi` | `VARCHAR(20)` | `NOT NULL, FK -> penjualan(id_transaksi)` | Referensi nota induk (`ON DELETE CASCADE`). |
-| `id_menu` | `VARCHAR(10)` | `NULL, FK -> menus(id_menu)` | Referensi ke `menus` (`ON DELETE SET NULL`). |
+| `id_menu` | `VARCHAR(20)` | `NULL, FK -> menus(id_menu)` | Referensi ke `menus` (`ON DELETE SET NULL`). |
 | `nama_menu` | `VARCHAR(100)` | `NOT NULL` | Snapshot nama menu saat transaksi (dari `jenis_makanan` pada CSV). |
 | `jumlah` | `INTEGER` | `NOT NULL, CHECK (jumlah > 0)` | Jumlah porsi terjual. |
 | `harga_satuan` | `INTEGER` | `NOT NULL, CHECK (harga_satuan >= 0)` | Snapshot harga satuan saat transaksi. |
@@ -240,8 +236,8 @@ Catatan pengeluaran warung. Dirancang **1 baris per item pengeluaran** dengan ko
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_pengeluaran` | `VARCHAR(20)` | `PRIMARY KEY` | Nomor pengeluaran unik (contoh: `PG-00001`). |
-| `batch_id` | `VARCHAR(36)` | `NULL` | ID pengelompokan jika beberapa item diinput sekaligus dari 1 form. |
+| `id_pengeluaran` | `VARCHAR(20)` | `PRIMARY KEY` | Nomor pengeluaran unik hasil `nanoid` (mis. `PG-4M9W2R7B`, atau seed `PG-00001`). |
+| `batch_id` | `VARCHAR(36)` | `NULL` | ID pengelompokan hasil `nanoid` (`BATCH-XXXXXXXX`) jika beberapa item diinput sekaligus dari 1 form. |
 | `user_id` | `VARCHAR(20)` | `NULL, FK -> users(id)` | Pencatat pengeluaran (`NULL` untuk data seed historis). |
 | `tanggal` | `DATE` | `NOT NULL` | Tanggal belanja/biaya (`DateInput`). |
 | `nama_item` | `VARCHAR(150)` | `NOT NULL` | Nama item yang dibeli (mis. `Ayam 2 kilo`, `Bumbu racik`; dari kolom `keterangan` CSV). |
@@ -278,7 +274,7 @@ Menyimpan ulasan pelanggan untuk halaman `Ulasan` (`/ulasan`) beserta hasil klas
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_ulasan` | `VARCHAR(20)` | `PRIMARY KEY` | ID ulasan (mis. `REV-001`). |
+| `id_ulasan` | `VARCHAR(20)` | `PRIMARY KEY` | ID unik ulasan hasil `nanoid` (mis. `REV-7K3P9X2A`). |
 | `sumber` | `VARCHAR(30)` | `NOT NULL, DEFAULT 'manual'` | `'google_maps'`, `'gofood'`, `'shopeefood'`, `'manual'`. |
 | `nama_pelanggan` | `VARCHAR(100)` | `NULL` | Nama pemberi ulasan (opsional / anonim). |
 | `rating` | `SMALLINT` | `NULL, CHECK (rating BETWEEN 1 AND 5)` | Rating bintang 1–5 jika tersedia. |
@@ -325,18 +321,15 @@ CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens (user_id);
 
 -- 3. Tabel Menus (Katalog Menu Warung)
 CREATE TABLE menus (
-  id_menu    VARCHAR(10) PRIMARY KEY,
+  id_menu    VARCHAR(20) PRIMARY KEY,
   kategori   VARCHAR(50) NOT NULL,
   nama_menu  VARCHAR(100) NOT NULL UNIQUE,
   harga      INTEGER NOT NULL CHECK (harga >= 0),
-  gambar_url TEXT,
-  aktif      BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_menus_kategori ON menus (kategori);
-CREATE INDEX idx_menus_aktif ON menus (aktif);
 
 -- 4. Tabel Penjualan (Header Nota Pemasukan)
 CREATE TABLE penjualan (
@@ -357,7 +350,7 @@ CREATE INDEX idx_penjualan_sumber_data ON penjualan (sumber_data);
 CREATE TABLE penjualan_detail (
   id_detail    VARCHAR(30) PRIMARY KEY,
   id_transaksi VARCHAR(20) NOT NULL REFERENCES penjualan(id_transaksi) ON DELETE CASCADE,
-  id_menu      VARCHAR(10) REFERENCES menus(id_menu) ON DELETE SET NULL,
+  id_menu      VARCHAR(20) REFERENCES menus(id_menu) ON DELETE SET NULL,
   nama_menu    VARCHAR(100) NOT NULL,
   jumlah       INTEGER NOT NULL CHECK (jumlah > 0),
   harga_satuan INTEGER NOT NULL CHECK (harga_satuan >= 0),

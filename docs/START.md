@@ -66,7 +66,7 @@ agentris/
 │   │       ├── exceptions/             # ClientError, InvariantError (400), AuthenticationError (401), AuthorizationError (403), NotFoundError (404), ConflictError (409)
 │   │       ├── utils/                  # prisma.js (singleton PrismaClient), response.js (format JSON standar)
 │   │       ├── cache/                  # Modul caching opsional
-│   │       └── services/               # SEMUA fitur/domain Backend WAJIB berada di sini (pola 4 lapisan):
+│   │       └── services/               # SEMUA fitur/domain Backend WAJIB berada di sini (pola 4 lapisan + docs/README.md):
 │   │           ├── Authentication/     # routes/ | validation/ | controller/ | repositories/ (login, refreshToken, logout)
 │   │           ├── Users/              # routes/ | validation/ | controller/ | repositories/ (register, getMe)
 │   │           ├── Menus/              # routes/ | validation/ | controller/ | repositories/
@@ -126,7 +126,7 @@ Aturan berikut dibuat agar kode tetap terpisah rapi antara **Client**, **Server*
 | Status | Aturan Penempatan & Implementasi |
 | :--- | :--- |
 | **WAJIB** | Setiap fitur/domain baru **wajib** dibuat di dalam `apps/server/src/services/<NamaDomain>/` (gunakan domain yang sudah disiapkan: `Users`, `Authentication`, `Menus`, `Catatan`, `Dashboard`, `Ulasan`, `ChatBot`). |
-| **WAJIB** | Setiap service di `src/services/<NamaDomain>/` **wajib** mengikuti pola **4 lapisan**: <br>1. `routes/index.js` — definisi endpoint HTTP, pasang middleware `authenticateToken` dan `validate(...)` <br>2. `validation/schema.js` — skema validasi input berbasis **Joi** <br>3. `controller/` — alur bisnis, pengecekan role (`req.user.role`), panggil repository, lempar custom error, dan balas lewat `utils/response.js` <br>4. `repositories/` — **satu-satunya** tempat menulis query database dengan **Prisma Client** (`src/utils/prisma.js`) |
+| **WAJIB** | Setiap service di `src/services/<NamaDomain>/` **wajib** mengikuti pola **4 lapisan**: <br>1. `routes/index.js` — definisi endpoint HTTP, pasang middleware `authenticateToken` dan `validate(...)` <br>2. `validation/schema.js` — skema validasi input berbasis **Joi** <br>3. `controller/` — alur bisnis, pengecekan role (`req.user.role`), panggil repository, lempar custom error, dan balas lewat `utils/response.js` <br>4. `repositories/` — **satu-satunya** tempat menulis query database dengan **Prisma Client** (`src/utils/prisma.js`) <br>Ditambah `docs/README.md` — spesifikasi API modul yang menjadi **acuan utama**; kode wajib mengikuti isinya. |
 | **WAJIB** | Daftarkan router dari setiap service ke **satu titik** di `apps/server/src/routes/index.js` (yang di-mount di `/api` oleh `src/index.js`). |
 | **WAJIB** | Untuk error 4xx (validasi, auth, not found, conflict), lempar class dari `src/exceptions/` (`InvariantError`, `AuthenticationError`, `AuthorizationError`, `NotFoundError`, `ConflictError`) agar ditangani seragam oleh `src/middlewares/error.js`. |
 | **WAJIB** | Kelola pembuatan & verifikasi JWT **hanya** lewat `src/security/tokenManager.js` (serta opsi cookie di `src/security/cookieOptions.js`), dan proteksi endpoint memakai middleware `authenticateToken` dari `src/middlewares/auth.js`. Pengecekan role (`owner`/`staff`) dilakukan di controller via `req.user.role`. |
@@ -313,10 +313,10 @@ Pastikan seluruh poin berikut terpenuhi sebelum push/PR:
 - [ ] **Tidak ada file rahasia/artefak lokal yang ikut ter-commit** (`node_modules/`, `venv/`, `.venv/`, `__pycache__/`, `dist/`, `.env`, `*.joblib`, `*.pkl`).
 - [ ] **Tidak ada folder `apps/client/src/services/`** — seluruh request API di client masuk `apps/client/src/apis/`.
 - [ ] **Tidak ada logika backend/DB/AI langsung di `apps/client`** — semua akses DB & AI Service melewati `apps/server`.
-- [ ] **Setiap fitur baru di `apps/server` masuk `src/services/<NamaDomain>/`** dengan 4 lapisan (`routes/`, `validation/`, `controller/`, `repositories/`) dan terdaftar di `src/routes/index.js`.
+- [ ] **Setiap fitur baru di `apps/server` masuk `src/services/<NamaDomain>/`** dengan 4 lapisan (`routes/`, `validation/`, `controller/`, `repositories/`) beserta `docs/README.md`, dan terdaftar di `src/routes/index.js`.
 - [ ] **Nama variabel `.env` sesuai standar** di Bagian 4 (`VITE_API_BASE_URL`, `DATABASE_URL_PRISMA`, `ACCESS_TOKEN_KEY`, `REFRESH_TOKEN_KEY`, dll.) dan diperbarui di `.env.example` jika ada penambahan variabel baru.
 - [ ] **Jika mengubah `prisma/schema.prisma`:** hasil migrasi (`prisma/migrations/`) ikut di-commit dan `DATABASE_SCHEMA.md` diperbarui.
-- [ ] **Jika menambah/mengubah endpoint:** `docs/API_CONTRACT.md` ikut diperbarui.
+- [ ] **Jika menambah/mengubah endpoint:** mulai dari README modul (`src/services/<NamaDomain>/docs/README.md`) sebagai patokan; kode mengikuti README, dan peta endpoint di `docs/API_CONTRACT.md` ikut diperbarui.
 - [ ] **Jika menambah library baru:** `package.json` & `package-lock.json` (FS) atau `requirements.txt` (AE/DS) ikut di-commit.
 
 ---
@@ -326,8 +326,9 @@ Pastikan seluruh poin berikut terpenuhi sebelum push/PR:
 | Dokumen | Isi & Kegunaan |
 | :--- | :--- |
 | [docs/START.md](START.md) | Struktur monorepo resmi, aturan batas layer, setup lokal, dan checklist Git. |
-| [docs/API_CONTRACT.md](API_CONTRACT.md) | Spesifikasi lengkap endpoint Frontend ↔ Backend ↔ AI Service (`request`, `response`, kode HTTP). |
+| [docs/API_CONTRACT.md](API_CONTRACT.md) | Pengantar API: arsitektur, konvensi request/response, status code, dan peta seluruh endpoint Frontend ↔ Backend ↔ AI Service. |
+| `apps/server/src/services/<NamaModul>/docs/README.md` | **Acuan utama** spesifikasi API per modul (parameter, validasi, contoh request/response, error). Daftarnya ada di [API_CONTRACT §1.1](API_CONTRACT.md#11-peta-dokumentasi-modul). |
 | [docs/DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | ERD, DDL PostgreSQL, aturan relasi, pemetaan seed CSV DS, & query rekap. |
-| [apps/server/README.md](../apps/server/README.md) | Arsitektur 4 lapisan Backend, daftar script npm/Prisma, dan endpoint aktif. |
+| [apps/server/README.md](../apps/server/README.md) | Arsitektur 4 lapisan Backend, daftar script npm/Prisma, health check, dan tautan README per modul. |
 | [apps/ai-service/README.md](../apps/ai-service/README.md) | Panduan menjalankan FastAPI, Swagger, training model intent, dan preprocessing. |
 | [data-science/README.md](../data-science/README.md) | Ringkasan pertanyaan bisnis (PB-01–PB-05), pembersihan data, dan panduan notebook. |

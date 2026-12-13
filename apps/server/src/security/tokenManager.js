@@ -1,5 +1,17 @@
 import jwt from 'jsonwebtoken'
-import InvariantError from '../exceptions/InvariantError.js'
+import AuthenticationError from '../exceptions/AuthenticationError.js'
+
+const JWT_EXPECTED_ERRORS = new Set([
+  'TokenExpiredError',
+  'JsonWebTokenError',
+  'NotBeforeError',
+])
+
+const logUnexpectedJwtError = (error) => {
+  if (!JWT_EXPECTED_ERRORS.has(error?.name)) {
+    console.error('Unexpected JWT verification error:', error)
+  }
+}
 
 const TokenManager = {
   generateAccessToken: (payload) =>
@@ -12,20 +24,18 @@ const TokenManager = {
     }),
   verifyRefreshToken: (refreshToken) => {
     try {
-      const payload = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_KEY)
-      return payload
+      return jwt.verify(refreshToken, process.env.REFRESH_TOKEN_KEY)
     } catch (error) {
-      console.log(error)
-      throw new InvariantError('Refresh token tidak valid')
+      logUnexpectedJwtError(error)
+      throw new AuthenticationError('Refresh token tidak valid')
     }
   },
   verify: (accessToken, secret) => {
     try {
-      const payload = jwt.verify(accessToken, secret)
-      return payload
+      return jwt.verify(accessToken, secret)
     } catch (error) {
-      console.log(error)
-      throw new InvariantError('Access token tidak valid')
+      logUnexpectedJwtError(error)
+      throw new AuthenticationError('Access token tidak valid')
     }
   },
 }

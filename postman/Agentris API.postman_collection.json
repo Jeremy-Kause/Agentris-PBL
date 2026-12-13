@@ -1,0 +1,1362 @@
+{
+  "info": {
+    "_postman_id": "b0b28bb2-f1a6-4214-a29a-c2dba98cdd4b",
+    "name": "Agentris API",
+    "description": "Koleksi pengujian API Agentris (Auth & CRUD Katalog Menu) lengkap dengan validasi statusCode, status, message, struktur data, isi data, dan format data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "59461639",
+    "_collection_link": "https://go.postman.co/collection/59461639-b0b28bb2-f1a6-4214-a29a-c2dba98cdd4b?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Endpoint autentikasi. Jalankan Register Owner sekali jika akun owner belum ada di database lokal.",
+      "item": [
+        {
+          "name": "Register Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response adalah JSON dengan status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Registrasi berhasil');",
+                  "});",
+                  "",
+                  "pm.test('Struktur dan format data user sesuai kontrak', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json.data).to.have.property('user');",
+                  "    const user = json.data.user;",
+                  "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role', 'createdAt');",
+                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
+                  "    pm.expect(user.email).to.eql(pm.environment.get('ownerEmail').toLowerCase());",
+                  "    pm.expect(user.role).to.eql('owner');",
+                  "    pm.expect(user.createdAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"{{ownerName}}\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Login berhasil');",
+                  "});",
+                  "",
+                  "pm.test('Data user lengkap dan bertipe sesuai', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    const user = json.data.user;",
+                  "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role');",
+                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
+                  "    pm.expect(user.role).to.eql('owner');",
+                  "});",
+                  "",
+                  "pm.test('Cookie accessToken terset', function () {",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status, message, dan data profil sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Profil berhasil diambil');",
+                  "    pm.expect(json.data).to.have.all.keys('id', 'nama', 'initials', 'email', 'role');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message logout sesuai tanpa field data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Logout berhasil');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Catatan",
+      "item": []
+    },
+    {
+      "name": "Riwayat",
+      "item": []
+    },
+    {
+      "name": "Chatbot",
+      "item": []
+    },
+    {
+      "name": "Menu",
+      "description": "Suite pengujian lengkap untuk API Menus (/api/menus). Dapat dijalankan berurutan menggunakan Postman Collection Runner.",
+      "item": [
+        {
+          "name": "01. Auth - Logout (Reset Cookie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message logout sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Logout berhasil');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Membersihkan cookie accessToken/refreshToken sebelum menguji endpoint tanpa autentikasi (401)."
+          },
+          "response": []
+        },
+        {
+          "name": "02. getAllMenu - Unauthorized (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message Unauthorized tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('Unauthorized');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Menguji akses GET /api/menus tanpa cookie atau token Bearer."
+          },
+          "response": []
+        },
+        {
+          "name": "03. Auth - Login Owner (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message login sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Login berhasil');",
+                  "});",
+                  "",
+                  "pm.test('User berperan owner dan cookie accessToken tersimpan', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json.data.user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role');",
+                  "    pm.expect(json.data.user.role).to.eql('owner');",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login dengan akun owner untuk mendapatkan cookie HttpOnly accessToken."
+          },
+          "response": []
+        },
+        {
+          "name": "04. addMenu - Invalid Payload (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message validasi terisi tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"kategori\": \"\",\n  \"price\": -5000,\n  \"aktif\": \"bukan-boolean\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Payload tidak valid: name kosong, kategori kosong, price negatif, aktif bukan boolean."
+          },
+          "response": []
+        },
+        {
+          "name": "05. addMenu - Empty Body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message menyebut field wajib tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.include('name');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Payload kosong {} tanpa field wajib (name, kategori, price)."
+          },
+          "response": []
+        },
+        {
+          "name": "06. addMenu - Valid (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uniqueName = `MenuTest-${Date.now()}`;",
+                  "pm.environment.set('testMenuName', uniqueName);",
+                  "pm.environment.set('testMenuKategori', 'Soto');",
+                  "pm.environment.set('testMenuPrice', '15000');",
+                  "pm.environment.set('testMenuAktif', 'true');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil ditambahkan');",
+                  "});",
+                  "",
+                  "pm.test('Struktur dan format data menu sesuai kontrak', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    const menu = json.data;",
+                  "    pm.expect(menu).to.be.an('object');",
+                  "    pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "    pm.expect(menu.id).to.be.a('string').and.match(/^M\\d{3,}$/);",
+                  "    pm.expect(menu.name).to.be.a('string').and.have.lengthOf.within(1, 100);",
+                  "    pm.expect(menu.kategori).to.be.a('string').and.have.lengthOf.within(1, 50);",
+                  "    pm.expect(menu.price).to.be.a('number').and.satisfy(Number.isInteger).and.at.least(0);",
+                  "    pm.expect(menu.image === null || typeof menu.image === 'string').to.be.true;",
+                  "    pm.expect(menu.aktif).to.be.a('boolean');",
+                  "    pm.expect(menu.createdAt).to.be.a('string').and.match(isoRegex);",
+                  "    pm.expect(menu.updatedAt).to.be.a('string').and.match(isoRegex);",
+                  "});",
+                  "",
+                  "pm.test('Isi data sesuai payload yang dikirim', function () {",
+                  "    const menu = json.data;",
+                  "    pm.expect(menu.name).to.eql(pm.environment.get('testMenuName'));",
+                  "    pm.expect(menu.kategori).to.eql(pm.environment.get('testMenuKategori'));",
+                  "    pm.expect(menu.price).to.eql(Number(pm.environment.get('testMenuPrice')));",
+                  "    pm.expect(menu.image).to.be.null;",
+                  "    pm.expect(menu.aktif).to.eql(true);",
+                  "    pm.environment.set('menuId', menu.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{testMenuName}}\",\n  \"kategori\": \"{{testMenuKategori}}\",\n  \"price\": {{testMenuPrice}},\n  \"image\": null,\n  \"aktif\": {{testMenuAktif}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Membuat menu uji baru dengan nama unik lalu menyimpan ID-nya ke variable {{menuId}}."
+          },
+          "response": []
+        },
+        {
+          "name": "07. addMenu - Duplicate Name (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const expectedName = pm.environment.get('testMenuName');",
+                  "",
+                  "pm.test('Status code adalah 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message duplikasi sesuai tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu '${expectedName}' sudah terdaftar`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{testMenuName}}\",\n  \"kategori\": \"{{testMenuKategori}}\",\n  \"price\": {{testMenuPrice}},\n  \"image\": null,\n  \"aktif\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Mengirim ulang nama menu yang sudah terdaftar untuk menguji error 409 Conflict."
+          },
+          "response": []
+        },
+        {
+          "name": "08. getAllMenu - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success, message sesuai, dan data berupa array tidak kosong', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar menu berhasil diambil');",
+                  "    pm.expect(json.data).to.be.an('array').and.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('Setiap item memiliki struktur dan format data menu yang valid', function () {",
+                  "    json.data.forEach((menu) => {",
+                  "        pm.expect(menu).to.be.an('object');",
+                  "        pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "        pm.expect(menu.id).to.be.a('string').and.match(/^M\\d{3,}$/);",
+                  "        pm.expect(menu.name).to.be.a('string').and.not.be.empty;",
+                  "        pm.expect(menu.kategori).to.be.a('string').and.not.be.empty;",
+                  "        pm.expect(menu.price).to.be.a('number').and.satisfy(Number.isInteger).and.at.least(0);",
+                  "        pm.expect(menu.image === null || typeof menu.image === 'string').to.be.true;",
+                  "        pm.expect(menu.aktif).to.be.a('boolean');",
+                  "        pm.expect(menu.createdAt).to.be.a('string').and.match(isoRegex);",
+                  "        pm.expect(menu.updatedAt).to.be.a('string').and.match(isoRegex);",
+                  "    });",
+                  "});",
+                  "",
+                  "pm.test('Menu uji yang baru dibuat ada di dalam daftar', function () {",
+                  "    const createdId = pm.environment.get('menuId');",
+                  "    const found = json.data.find((m) => m.id === createdId);",
+                  "    pm.expect(found, `Menu ${createdId} harus ditemukan`).to.be.an('object');",
+                  "    pm.expect(found.name).to.eql(pm.environment.get('testMenuName'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Mengambil seluruh daftar menu dan memvalidasi struktur/format setiap item."
+          },
+          "response": []
+        },
+        {
+          "name": "09. getAllMenu - Filter Search Kategori Aktif (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const searchName = pm.environment.get('testMenuName').toLowerCase();",
+                  "const kategori = pm.environment.get('testMenuKategori').toLowerCase();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar menu berhasil diambil');",
+                  "    pm.expect(json.data).to.be.an('array').and.have.lengthOf.at.least(1);",
+                  "});",
+                  "",
+                  "pm.test('Seluruh hasil filter cocok dengan search, kategori, dan aktif=true', function () {",
+                  "    json.data.forEach((menu) => {",
+                  "        pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "        pm.expect(menu.name.toLowerCase()).to.include(searchName);",
+                  "        pm.expect(menu.kategori.toLowerCase()).to.eql(kategori);",
+                  "        pm.expect(menu.aktif).to.eql(true);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus?search={{testMenuName}}&kategori={{testMenuKategori}}&aktif=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"],
+              "query": [
+                { "key": "search", "value": "{{testMenuName}}" },
+                { "key": "kategori", "value": "{{testMenuKategori}}" },
+                { "key": "aktif", "value": "true" }
+              ]
+            },
+            "description": "Menguji query parameter opsional ?search=, ?kategori=, dan ?aktif=true."
+          },
+          "response": []
+        },
+        {
+          "name": "10. getAllMenu - Unknown Query Ignored (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK (query tidak dikenal diabaikan oleh backend)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success, message sesuai, dan data tetap berupa array', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar menu berhasil diambil');",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus?invalidParam=123&aktif=bukanBoolean",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"],
+              "query": [
+                { "key": "invalidParam", "value": "123" },
+                { "key": "aktif", "value": "bukanBoolean" }
+              ]
+            },
+            "description": "Catatan perilaku backend: GET /api/menus tidak memakai validateQuery, sehingga query param tidak dikenal atau nilai aktif non-boolean diabaikan dan tetap 200 OK."
+          },
+          "response": []
+        },
+        {
+          "name": "11. getMenuByName - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil ditemukan');",
+                  "    pm.expect(json.data).to.be.an('array').and.have.lengthOf.at.least(1);",
+                  "});",
+                  "",
+                  "pm.test('Format dan isi data menu cocok', function () {",
+                  "    const menu = json.data.find((m) => m.id === pm.environment.get('menuId'));",
+                  "    pm.expect(menu).to.be.an('object');",
+                  "    pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "    pm.expect(menu.name).to.eql(pm.environment.get('testMenuName'));",
+                  "    pm.expect(menu.price).to.be.a('number').and.satisfy(Number.isInteger);",
+                  "    pm.expect(menu.createdAt).to.match(isoRegex);",
+                  "    pm.expect(menu.updatedAt).to.match(isoRegex);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/name/{{testMenuName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "name", "{{testMenuName}}"]
+            },
+            "description": "Mencari menu berdasarkan substring nama pada path /api/menus/name/:name."
+          },
+          "response": []
+        },
+        {
+          "name": "12. getMenuByName - Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const missingName = pm.environment.get('nonExistentMenuName');",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message not found sesuai tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu dengan nama '${missingName}' tidak ditemukan`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/name/{{nonExistentMenuName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "name", "{{nonExistentMenuName}}"]
+            },
+            "description": "Menguji GET /api/menus/name/:name dengan nama menu yang tidak terdaftar."
+          },
+          "response": []
+        },
+        {
+          "name": "13. getMenuById - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Detail menu berhasil diambil');",
+                  "});",
+                  "",
+                  "pm.test('Struktur, format, dan isi data detail menu sesuai', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    const menu = json.data;",
+                  "    pm.expect(menu).to.be.an('object');",
+                  "    pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "    pm.expect(menu.id).to.eql(pm.environment.get('menuId'));",
+                  "    pm.expect(menu.name).to.eql(pm.environment.get('testMenuName'));",
+                  "    pm.expect(menu.kategori).to.eql(pm.environment.get('testMenuKategori'));",
+                  "    pm.expect(menu.price).to.eql(Number(pm.environment.get('testMenuPrice')));",
+                  "    pm.expect(menu.image).to.be.null;",
+                  "    pm.expect(menu.aktif).to.eql(true);",
+                  "    pm.expect(menu.createdAt).to.match(isoRegex);",
+                  "    pm.expect(menu.updatedAt).to.match(isoRegex);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Mengambil detail menu uji berdasarkan {{menuId}}."
+          },
+          "response": []
+        },
+        {
+          "name": "14. getMenuById - Invalid ID Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const invalidId = pm.environment.get('invalidMenuId');",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message ID tidak ditemukan tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu dengan ID '${invalidId}' tidak ditemukan`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{invalidMenuId}}"]
+            },
+            "description": "Menguji GET /api/menus/:id dengan ID yang tidak ada di database."
+          },
+          "response": []
+        },
+        {
+          "name": "15. updateMenu - Empty Body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message validasi .min(1) tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "updateMenuSchema mewajibkan minimal 1 field (.min(1)), sehingga body {} ditolak 400."
+          },
+          "response": []
+        },
+        {
+          "name": "16. updateMenu - Invalid Payload (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message validasi terisi tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"price\": -1000,\n  \"aktif\": \"invalid\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Menguji updateMenu dengan nilai field yang melanggar aturan Joi."
+          },
+          "response": []
+        },
+        {
+          "name": "17. updateMenu - Invalid ID Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const invalidId = pm.environment.get('invalidMenuId');",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message ID tidak ditemukan tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu dengan ID '${invalidId}' tidak ditemukan`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 20000\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{invalidMenuId}}"]
+            },
+            "description": "Payload valid tetapi ID menu tidak ditemukan di database."
+          },
+          "response": []
+        },
+        {
+          "name": "18. addMenu - Seed Second Menu for Conflict Test (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('secondMenuName', `MenuTestSecond-${Date.now()}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Simpan secondMenuId untuk pengujian duplikasi nama saat update', function () {",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data).to.have.property('id');",
+                  "    pm.environment.set('secondMenuId', json.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secondMenuName}}\",\n  \"kategori\": \"Minuman\",\n  \"price\": 5000,\n  \"image\": null,\n  \"aktif\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus"]
+            },
+            "description": "Membuat menu sementara kedua agar test updateMenu duplicate name (409) berjalan mandiri tanpa bergantung data awal DB."
+          },
+          "response": []
+        },
+        {
+          "name": "19. updateMenu - Duplicate Name (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const duplicateName = pm.environment.get('secondMenuName');",
+                  "",
+                  "pm.test('Status code adalah 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message duplikasi nama sesuai tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu '${duplicateName}' sudah terdaftar`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secondMenuName}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Mengubah nama {{menuId}} menjadi nama milik {{secondMenuId}} untuk menguji 409 Conflict."
+          },
+          "response": []
+        },
+        {
+          "name": "20. deleteMenu - Cleanup Second Menu (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Menu sementara kedua berhasil dihapus', function () {",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil dihapus');",
+                  "    pm.expect(json.data.id).to.eql(pm.environment.get('secondMenuId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{secondMenuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{secondMenuId}}"]
+            },
+            "description": "Menghapus menu sementara kedua setelah pengujian 409 Conflict selesai."
+          },
+          "response": []
+        },
+        {
+          "name": "21. updateMenu - Valid (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseName = pm.environment.get('testMenuName') || `MenuTest-${Date.now()}`;",
+                  "pm.environment.set('updatedMenuName', `${baseName}-Updated`);",
+                  "pm.environment.set('updatedMenuKategori', 'Minuman');",
+                  "pm.environment.set('updatedMenuPrice', '18000');",
+                  "pm.environment.set('updatedMenuAktif', 'false');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil diperbarui');",
+                  "});",
+                  "",
+                  "pm.test('Struktur, format, dan isi data terupdate sesuai payload', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    const menu = json.data;",
+                  "    pm.expect(menu).to.be.an('object');",
+                  "    pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "    pm.expect(menu.id).to.eql(pm.environment.get('menuId'));",
+                  "    pm.expect(menu.name).to.eql(pm.environment.get('updatedMenuName'));",
+                  "    pm.expect(menu.kategori).to.eql(pm.environment.get('updatedMenuKategori'));",
+                  "    pm.expect(menu.price).to.eql(Number(pm.environment.get('updatedMenuPrice')));",
+                  "    pm.expect(menu.image).to.eql('https://example.com/menu-updated.jpg');",
+                  "    pm.expect(menu.aktif).to.eql(false);",
+                  "    pm.expect(menu.createdAt).to.match(isoRegex);",
+                  "    pm.expect(menu.updatedAt).to.match(isoRegex);",
+                  "    pm.expect(new Date(menu.updatedAt).getTime()).to.be.at.least(new Date(menu.createdAt).getTime());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{updatedMenuName}}\",\n  \"kategori\": \"{{updatedMenuKategori}}\",\n  \"price\": {{updatedMenuPrice}},\n  \"image\": \"https://example.com/menu-updated.jpg\",\n  \"aktif\": {{updatedMenuAktif}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Memperbarui seluruh field menu {{menuId}} dengan payload valid."
+          },
+          "response": []
+        },
+        {
+          "name": "22. deleteMenu - Invalid ID Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const invalidId = pm.environment.get('invalidMenuId');",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message ID tidak ditemukan tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu dengan ID '${invalidId}' tidak ditemukan`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{invalidMenuId}}"]
+            },
+            "description": "Menguji DELETE /api/menus/:id dengan ID yang tidak terdaftar."
+          },
+          "response": []
+        },
+        {
+          "name": "23. deleteMenu - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const isoRegex = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil dihapus');",
+                  "});",
+                  "",
+                  "pm.test('Data menu yang dihapus dikembalikan dengan format sesuai', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    const menu = json.data;",
+                  "    pm.expect(menu).to.be.an('object');",
+                  "    pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
+                  "    pm.expect(menu.id).to.eql(pm.environment.get('menuId'));",
+                  "    pm.expect(menu.name).to.eql(pm.environment.get('updatedMenuName'));",
+                  "    pm.expect(menu.createdAt).to.match(isoRegex);",
+                  "    pm.expect(menu.updatedAt).to.match(isoRegex);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Menghapus menu uji {{menuId}} agar database kembali bersih."
+          },
+          "response": []
+        },
+        {
+          "name": "24. getMenuById - Verify Deleted (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const deletedId = pm.environment.get('menuId');",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found setelah dihapus', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message ID tidak ditemukan tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql(`Menu dengan ID '${deletedId}' tidak ditemukan`);",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{menuId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["menus", "{{menuId}}"]
+            },
+            "description": "Memverifikasi bahwa {{menuId}} benar-benar sudah terhapus dari database."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

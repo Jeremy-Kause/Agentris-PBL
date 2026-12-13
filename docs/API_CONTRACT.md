@@ -1,60 +1,10 @@
-# Kontrak API — Agentris
+# Dokumentasi API Agentris — Pengantar & Peta Endpoint
 
-Dokumen ini adalah acuan bersama komunikasi data antara **Frontend (`apps/client`)**, **Backend (`apps/server`)**, dan **AI Service (`apps/ai-service`)**.
+## 1. Pengantar
 
-> **Catatan Sinkronisasi (7 Des 2026):** Kontrak ini memakai format response sederhana yang seragam dengan `apps/server/src/utils/response.js` dan `apps/server/src/middlewares/error.js`, disinkronkan dengan endpoint aktual di `apps/server` (`Menus`, `Catatan`, `Ulasan`), skema database di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), struktur folder di [START.md](START.md), serta implementasi aktual `apps/ai-service/app/main.py`.
+Dokumen ini adalah pintu masuk dokumentasi komunikasi data antara **Frontend (`apps/client`)**, **Backend (`apps/server`)**, dan **AI Service (`apps/ai-service`)** pada proyek **Agentris**. Isinya hanya hal yang berlaku lintas modul: arsitektur, alur utama, konvensi request/response, status code, dan peta seluruh endpoint.
 
----
-
-## 1. Arsitektur & Base URL
-
-```text
-Frontend (Vite :5173)  ──▶  Backend API (Express :3000/api)  ──▶  PostgreSQL (Prisma)
-                                         │
-                                         ▼
-                             AI Service (FastAPI :8000)
-```
-
-| Service | Folder | Base URL (Development) | Akses |
-| :--- | :--- | :--- | :--- |
-| **Frontend** | `apps/client` | `http://localhost:5173` | Browser / User |
-| **Backend API** | `apps/server` | `http://localhost:3000/api` | Publik (diakses Frontend via CORS) |
-| **AI Service** | `apps/ai-service` | `http://localhost:8000` | Internal (hanya diakses Backend) |
-
-> **Aturan Integrasi, Struktur & Keamanan:**
-> 1. Frontend **tidak** memanggil AI Service secara langsung. Seluruh permintaan database & AI melewati Backend (`http://localhost:3000/api`).
-> 2. Di Frontend (`apps/client`), seluruh fungsi HTTP Axios wajib ditempatkan di `apps/client/src/apis/` (jangan membuat `src/services/`). Di Backend (`apps/server`), setiap endpoint wajib diimplementasikan di `apps/server/src/services/<NamaDomain>/` (4 lapisan: `routes`, `validation`, `controller`, `repositories`) dan didaftarkan di `src/routes/index.js`. Lihat aturan lengkap di [START.md](START.md).
-> 3. Field sensitif seperti `sumberData` (`"aplikasi"` vs `"chat"`), harga menu resmi (`price`), dan kalkulasi `subtotal`/`total` **selalu ditentukan di Backend**.
-> 4. Mutasi transaksi via AI ChatBot (`pemasukan` / `pengeluaran`) **wajib melalui konfirmasi pengguna** (`POST /api/chat` → `POST /api/chat/confirm`) sebelum disimpan ke database.
-> 5. Pengelolaan & verifikasi JWT (`accessToken`, `refreshToken`) sepenuhnya ditangani di Backend (`src/security/tokenManager.js`, `src/middlewares/auth.js`, `src/services/Authentication/`). Frontend **tidak** menyimpan atau membaca token.
-
----
-
-## 2. Konvensi & Template Request / Response
-
-### Header Standar
-```http
-Content-Type: application/json
-Accept: application/json
-```
-> **Autentikasi:** Memakai **cookie `HttpOnly`** (`accessToken` & `refreshToken`) yang diatur dan diverifikasi penuh oleh Backend. Frontend wajib memakai `withCredentials: true` dan tidak menyimpan token di JavaScript (`localStorage`/`sessionStorage`). *(Untuk pengujian di Postman/cURL, `authenticateToken` juga tetap menerima header `Authorization: Bearer <accessToken>`.)*
-
-### Format Data
-- **Tanggal:** `YYYY-MM-DD` (WIB / `Asia/Jakarta`), contoh `"2026-12-03"`.
-- **Jam:** `HH:mm` (24 jam, WIB), contoh `"12:20"`.
-- **Timestamp:** ISO 8601 UTC, contoh `"2026-12-03T05:20:00.000Z"`.
-- **Nominal Rupiah:** `integer` tanpa desimal, contoh `15000`.
-- **Naming Field:** `camelCase` di seluruh JSON Backend API. *(Mapping dari `snake_case` database/AI Service dilakukan di Backend.)*
-
-### Template Request Body (`req.body`)
-Request body cukup berisi **payload inti** yang dibutuhkan endpoint (tidak dibungkus `status`/`message`), contoh:
-```json
-{
-  "text": "Terjual 3 soto ayam & 2 teh es"
-}
-```
-
-### Template Response Backend (Sederhana & Seragam)
+**Spesifikasi lengkap setiap endpoint** (parameter, aturan validasi, contoh request/response, dan error) ada di **README modul** masing-masing.
 
 Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON berikut (sesuai `src/utils/response.js` dan `src/middlewares/error.js`):
 
@@ -144,178 +94,148 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | AI Service | `POST` | `/sentiment` | Internal | Aktif | Klasifikasi sentimen ulasan (`positif`, `negatif`) |
 
 > Seluruh endpoint data memakai middleware `authenticateToken`. Baris bertanda Cookie (`owner`) juga memakai `authorizeRole('owner')`; role lain mendapat `403`.
+> **Aturan sumber kebenaran:** README modul di `apps/server/src/services/<NamaModul>/docs/README.md` adalah **patokan resmi** setiap service. Implementasi kode wajib mengikuti README. Menambah atau mengubah endpoint dimulai dari README modul, lalu kode dan peta endpoint di dokumen ini menyusul. Bila ada perbedaan antara README modul dan kode atau dokumen ini, **README modul yang berlaku**.
 >
-> **Kanal penjualan:** `namaPembeli` (pemasukan) dan `kategori` (pengeluaran) hanya menerima `"Umum"`, `"GoFood"`, atau `"ShopeeFood"` (default `"Umum"`). Nilai lain ditolak dengan `400`.
+> *Pembaruan 10 Des 2026: spesifikasi detail dipindah dari dokumen ini ke README modul.*
+
+### 1.1 Peta Dokumentasi Modul
+
+| Modul | Service | Prefix Endpoint | Status | Dokumentasi Lengkap |
+| :--- | :--- | :--- | :---: | :--- |
+| Pengguna (`Users`) | Backend | `/api/auth/register`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](../apps/server/src/services/Users/docs/README.md) |
+| Autentikasi Sesi (`Authentication`) | Backend | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `Aktif` | [services/Authentication/docs/README.md](../apps/server/src/services/Authentication/docs/README.md) |
+| Katalog Menu (`Menus`) | Backend | `/api/menus` | `Aktif` | [services/Menus/docs/README.md](../apps/server/src/services/Menus/docs/README.md) |
+| Catatan Transaksi (`Catatan`) | Backend | `/api/catatan`, `/api/penjualan`, `/api/pengeluaran` | `Aktif` | [services/Catatan/docs/README.md](../apps/server/src/services/Catatan/docs/README.md) |
+| Dashboard & Riwayat (`Dashboard`) | Backend | `/api/dashboard`, `/api/riwayat` | `Aktif` / `Rencana` | [services/Dashboard/docs/README.md](../apps/server/src/services/Dashboard/docs/README.md) |
+| Ulasan & Sentimen (`Ulasan`) | Backend | `/api/ulasan` | `Aktif` | [services/Ulasan/docs/README.md](../apps/server/src/services/Ulasan/docs/README.md) |
+| AI ChatBot (`ChatBot`) | Backend | `/api/chat`, `/api/chat/tools` | `Rencana` | [services/ChatBot/docs/README.md](../apps/server/src/services/ChatBot/docs/README.md) |
+| Health Check & Setup Server | Backend | `/`, `/api/health` | `Aktif` / `Rencana` | [apps/server/README.md](../apps/server/README.md#health-check) |
+| AI Service Internal | AI Service | `/health`, `/classify` | `Aktif` | [apps/ai-service/README.md](../apps/ai-service/README.md#dokumentasi-api) |
+| AI Service Internal | AI Service | `/chat`, `/sentiment` | `Rencana` | `/chat`: [ChatBot README §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) · `/sentiment`: [Ulasan README §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+
+Skema tabel database ada di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), dan struktur folder serta setup lokal ada di [START.md](START.md).
+
+### 1.2 Arti Label Status & Level Akses
+
+- **`Aktif`**: Endpoint sudah diimplementasikan dan tersedia di service terkait.
+- **`Rencana`**: Kontrak sudah ditetapkan untuk integrasi Frontend/Backend, namun implementasi endpoint belum aktif sepenuhnya.
+- **Level Akses:**
+  - **Publik**: Dapat diakses tanpa autentikasi.
+  - **Cookie `accessToken`**: Memerlukan sesi login aktif (`authenticateToken`).
+  - **Cookie `refreshToken`**: Khusus pembaruan sesi dan logout pada `/api/auth/*`.
+  - **Cookie `accessToken` + role `owner`**: Memerlukan login dengan role `owner` (`authorizeRole('owner')`); role lain ditolak dengan `403`.
+  - **Header `X-API-Key` (Internal AI)**: Khusus komunikasi server-to-server dari AI Service ke endpoint tool Backend (`/api/chat/tools*`).
+  - **Internal**: Hanya diakses dari Backend (`apps/server`) ke AI Service (`apps/ai-service`).
+
+### 1.3 Aturan Integrasi, Struktur & Keamanan
+
+1. **Single Gateway via Backend:** Frontend **tidak** memanggil AI Service secara langsung. Seluruh permintaan database maupun AI melewati Backend (`http://localhost:3000/api`).
+2. **Penempatan Kode:**
+   - Di Frontend (`apps/client`), seluruh fungsi HTTP Axios wajib ditempatkan di `apps/client/src/apis/` (jangan membuat `src/services/`).
+   - Di Backend (`apps/server`), setiap endpoint wajib diimplementasikan di `apps/server/src/services/<NamaDomain>/` (4 lapisan: `routes`, `validation`, `controller`, `repositories`, ditambah `docs/README.md` sebagai spesifikasi) dan didaftarkan di `src/routes/index.js`. Lihat aturan lengkap di [START.md](START.md).
+3. **Otoritas Data Sensitif di Backend:** Field sensitif seperti `sumberData` (`"aplikasi"` vs `"chat"`), harga menu resmi (`price`), dan kalkulasi `subtotal`/`total` **selalu ditentukan di Backend**.
+4. **Konfirmasi Aksi AI (*Write Tools*):** Seluruh aksi tulis via AI ChatBot (tambah/ubah/hapus menu maupun pemasukan/pengeluaran) **wajib melalui konfirmasi pengguna** (`POST /api/chat` → `POST /api/chat/confirm`) sebelum dijalankan di Backend. Endpoint eksekusi tool internal (`/api/chat/tools/execute`) dikunci khusus untuk *Read Tools*.
+5. **Pengelolaan Token JWT:** Pengelolaan & verifikasi JWT (`accessToken`, `refreshToken`) sepenuhnya ditangani di Backend (`src/security/tokenManager.js`, `src/middlewares/auth.js`, `src/services/Authentication/`). Frontend **tidak** menyimpan atau membaca token.
+6. **Kanal Penjualan Resmi:** Field `namaPembeli` (pemasukan) dan `kategori` (pengeluaran) hanya menerima `"Umum"`, `"GoFood"`, atau `"ShopeeFood"` (default `"Umum"`). Nilai lain ditolak dengan `400`.
 
 ---
 
-## 4. Alur Kerja AI ChatBot (Ringkas)
+## 2. Arsitektur & Alur Sistem
 
-Endpoint `POST /api/chat` menangani **2 jenis masukan utama**:
+### 2.1 Topologi Service & Base URL
 
-1. **Input berupa Task (Perintah Pencatatan: `pemasukan` atau `pengeluaran`):**
-   - Backend tidak langsung menyimpan ke tabel transaksi.
-   - Backend menyimpan draft ke `chat_logs` (`status_konfirmasi = 'pending'`) dan mengembalikan:
-     - `data.reply`: pesan pengantar dari AI.
-     - `data.confirmation`: objek konfirmasi menjalankan tool (`actionId`, `tool`, `title`, `description`, `summary`, `status: "pending"`, `draft`) yang langsung dirender oleh `ChatConfirmation.jsx`.
-   - Eksekusi tool simpan transaksi baru dijalankan saat pengguna menekan **Konfirmasi** (`POST /api/chat/confirm` dengan `decision: "approved"`). Jika menekan **Batal** (`decision: "rejected"`), transaksi tidak disimpan.
-
-2. **Input berupa Pertanyaan / Non-Task (`rekap`, butuh klarifikasi, atau `di_luar_konteks`):**
-   - Untuk pertanyaan rekap: Backend mengambil angka aktual dari PostgreSQL lalu menyusun jawabannya di `data.reply`.
-   - Untuk pesan ambigu / di luar konteks: Backend mengembalikan permintaan klarifikasi / penolakan sopan di `data.reply`.
-   - `data.confirmation` bernilai `null`.
-
-```mermaid
-sequenceDiagram
-    actor User as Pak Tommy (Client)
-    participant BE as Backend (/api/chat)
-    participant AI as AI Service (:8000)
-    participant DB as PostgreSQL
-
-    User->>BE: POST /api/chat { text }
-    BE->>AI: POST /classify { text }
-    AI-->>BE: { intent, confidence, perlu_konfirmasi }
-
-    alt Input berupa Task (pemasukan / pengeluaran jelas)
-        BE->>AI: POST /extract { text, intent, reference_date, menus }
-        AI-->>BE: { tanggal, items[], needs_clarification }
-        BE->>DB: INSERT chat_logs (action_id, draft_payload, status='pending')
-        BE-->>User: { status, message, data: { reply, confirmation } }
-        User->>BE: POST /api/chat/confirm { actionId, decision }
-        alt decision = approved
-            BE->>DB: Simpan ke penjualan/pengeluaran + update chat_logs ('approved')
-            BE-->>User: 201 { status, message, data: { actionId, status, reply, transaction } }
-        else decision = rejected
-            BE->>DB: Update chat_logs ('rejected')
-            BE-->>User: 200 { status, message, data: { actionId, status, reply, transaction: null } }
-        end
-    else Input berupa Pertanyaan (rekap / klarifikasi / di_luar_konteks)
-        opt intent = rekap
-            BE->>AI: POST /extract { text, intent: "rekap", reference_date }
-            AI-->>BE: { period, start_date, end_date, metric }
-            BE->>DB: Query data rekap aktual
-        end
-        BE->>DB: INSERT chat_logs (status='none')
-        BE-->>User: { status, message, data: { reply, confirmation: null } }
-    end
+```text
+Frontend (Vite :5173)  ──▶  Backend API (Express :3000/api)  ──▶  PostgreSQL (Prisma)
+                                         │
+                                         ▼
+                             AI Service (FastAPI :8000)
 ```
 
+| Service | Folder | Base URL (Development) | Akses |
+| :--- | :--- | :--- | :--- |
+| **Frontend** | `apps/client` | `http://localhost:5173` | Browser / User |
+| **Backend API** | `apps/server` | `http://localhost:3000/api` | Publik (diakses Frontend via CORS) |
+| **AI Service** | `apps/ai-service` | `http://localhost:8000` | Internal (hanya diakses Backend) |
+
+### 2.2 Konfigurasi Environment
+
+Daftar variabel `.env` resmi untuk Frontend, Backend, dan AI Service ada di [START.md §4](START.md#4-prasyarat--standar-environment-variable-env). Contoh `.env` Backend ada di [apps/server/README.md](../apps/server/README.md#langkah-2--siapkan-file-env).
+
+### 2.3 Alur Autentikasi & Sesi (`HttpOnly` Cookie)
+
+1. Pengguna masuk melalui `POST /api/auth/login` (atau mendaftar lewat `POST /api/auth/register`).
+2. Jika kredensial valid, Backend mengirim cookie `HttpOnly` berisi `accessToken` (path `/`) dan `refreshToken` (path `/api/auth`), sementara body JSON hanya mengembalikan profil `user`.
+3. Setiap permintaan ke endpoint terproteksi dari Frontend mengirim cookie secara otomatis (`withCredentials: true`). Middleware `authenticateToken` memverifikasi token dan menempelkan data pengguna ke `req.user`.
+4. Jika `accessToken` kedaluwarsa (`401`), Frontend memanggil `POST /api/auth/refresh` agar Backend menerbitkan `accessToken` baru berdasarkan cookie `refreshToken` yang masih aktif.
+5. Saat `POST /api/auth/logout` dipanggil, Backend menghapus kedua cookie dan mencabut sesi di tabel `refresh_tokens`.
+
+Detail mekanisme cookie, opsi environment, dan fallback body ada di [Authentication README §2](../apps/server/src/services/Authentication/docs/README.md#2-autentikasi--otorisasi).
+
+### 2.4 Alur AI ChatBot (Ringkas — LLM Tool Calling)
+
+AI Service menyinkronkan daftar 12 tools (3 `read` + 9 `write`) dari `GET /api/chat/tools` (`X-API-Key`). Saat pengguna mengirim pesan lewat `POST /api/chat`, Backend meneruskan teks beserta `referenceDate` dan konteks `userRole` (dari JWT) ke AI Service (`POST /chat`):
+
+- **Alur READ (menu, catatan/riwayat, kondisi sentimen):** AI Service memanggil `POST /api/chat/tools/execute` (`X-API-Key`), menerima data ringkas dari Backend, lalu LLM menyusun jawaban akhir di `data.reply` (`confirmation: null`).
+- **Alur WRITE (tambah/ubah/hapus menu atau catatan):** AI Service mengembalikan draft `tool_call`. Backend memverifikasi role, validasi Joi, dan harga resmi di database, menyimpan draft sementara di memori (`ACT-XXXXXXXX`), lalu mengirim objek `confirmation` ke Frontend. Aksi baru dieksekusi di Backend setelah pengguna menyetujui lewat `POST /api/chat/confirm`.
+
+Diagram alur lengkap ada di [ChatBot README §2](../apps/server/src/services/ChatBot/docs/README.md#alur-kerja-chatbot-read-vs-write).
+
 ---
 
-## 5. Spesifikasi Backend API (`http://localhost:3000/api`)
+## 3. Konvensi Umum Request & Response
 
----
+Konvensi di bagian ini berlaku untuk **seluruh** endpoint Backend dan tidak diulang di README modul.
 
-### 5.1 Health Check
+### 3.1 Header Standar & Autentikasi
 
-#### `GET /` *(Aktif)*
-**Response `200 OK`:**
+```http
+Content-Type: application/json
+Accept: application/json
+```
+
+> **Autentikasi:** Memakai **cookie `HttpOnly`** (`accessToken` & `refreshToken`) yang diatur dan diverifikasi penuh oleh Backend. Frontend wajib memakai `withCredentials: true` dan tidak menyimpan token di JavaScript (`localStorage`/`sessionStorage`). *(Untuk pengujian di Postman/cURL, `authenticateToken` juga tetap menerima header `Authorization: Bearer <accessToken>`.)*
+
+### 3.2 Konvensi Format Data
+
+| Jenis Data | Format Standar | Contoh |
+| :--- | :--- | :--- |
+| **Tanggal** | `YYYY-MM-DD` (WIB / `Asia/Jakarta`) | `"2026-12-03"` |
+| **Jam** | `HH:mm` (24 jam, WIB) | `"12:20"` |
+| **Timestamp** | ISO 8601 UTC | `"2026-12-03T05:20:00.000Z"` |
+| **Nominal Rupiah** | `integer` tanpa desimal | `15000` |
+| **Penamaan Field** | `camelCase` di seluruh JSON Backend API | `namaPembeli`, `totalTransaksi` |
+
+*(Mapping antara `camelCase` di Backend API dan `snake_case` di database PostgreSQL / AI Service dilakukan sepenuhnya di Backend.)*
+
+### 3.3 Template Umum Request Body & Validasi
+
+Request body cukup berisi **payload inti** yang dibutuhkan endpoint (tidak dibungkus `status`/`message`), contoh:
+
 ```json
 {
-  "status": "ok",
-  "message": "Agentris API is running"
+  "text": "Terjual 3 soto ayam & 2 teh es"
 }
 ```
 
-#### `GET /api/health` *(Rencana)*
-**Response `200 OK`:**
+Body (`validate`) dan query (`validateQuery`) divalidasi oleh [`src/middlewares/validate.js`](../apps/server/src/middlewares/validate.js) dengan opsi Joi `{ abortEarly: false, allowUnknown: false, stripUnknown: true }`, sehingga field atau parameter di luar skema ditolak dengan `400`.
+
+### 3.4 Template Umum Response Backend
+
+Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON berikut (sesuai `src/utils/response.js` dan `src/middlewares/error.js`):
+
+**1. Sukses dengan Data (`200` / `201`):**
 ```json
 {
   "status": "success",
-  "message": "Agentris API berjalan normal",
+  "message": "Daftar catatan berhasil diambil",
   "data": {
-    "server": "ok",
-    "database": "ok",
-    "aiService": "ok"
+    "balance": {},
+    "transactions": []
   }
 }
 ```
 
----
-
-### 5.2 Pengguna & Autentikasi (`services/Users` & `services/Authentication`)
-
-Role pengguna: `owner` (akses penuh) dan `staff` (tanpa hapus ulasan).
-
-#### `POST /api/auth/register`
-**Request Body:**
-```json
-{
-  "nama": "Pak Tommy",
-  "email": "tommy@agentris.id",
-  "password": "Password123"
-}
-```
-- Validasi: `nama` (2–100 karakter), `email` (valid & unik, lowercase), `password` (8–100 karakter).
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "message": "Registrasi berhasil",
-  "data": {
-    "user": {
-      "id": "USR-001",
-      "nama": "Pak Tommy",
-      "initials": "PT",
-      "email": "tommy@agentris.id",
-      "role": "owner",
-      "createdAt": "2026-12-01T01:55:00.000Z"
-    }
-  }
-}
-```
-**Error:** `400` (validasi gagal) atau `409` (`{ "status": "fail", "message": "Email sudah terdaftar" }`).
-
----
-
-#### `POST /api/auth/login`
-**Request Body:**
-```json
-{
-  "email": "tommy@agentris.id",
-  "password": "Password123"
-}
-```
-
-**Response `200 OK`:**
-Backend juga mengirim header `Set-Cookie: accessToken=...; HttpOnly` dan `Set-Cookie: refreshToken=...; HttpOnly; Path=/api/auth`. Token tidak dikembalikan di JSON body:
-```json
-{
-  "status": "success",
-  "message": "Login berhasil",
-  "data": {
-    "user": {
-      "id": "USR-001",
-      "nama": "Pak Tommy",
-      "initials": "PT",
-      "email": "tommy@agentris.id",
-      "role": "owner"
-    }
-  }
-}
-```
-**Error `401`:** `{ "status": "fail", "message": "Email atau password salah" }`.
-
----
-
-#### `POST /api/auth/refresh` *(Cookie `refreshToken`)*
-Tidak membutuhkan request body; Backend membaca cookie `refreshToken` dan menerbitkan cookie `accessToken` baru.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Token berhasil diperbarui"
-}
-```
-
----
-
-#### `POST /api/auth/logout` *(Cookie `accessToken`)*
-Tidak membutuhkan request body; Backend menghapus cookie `accessToken` & `refreshToken` serta mencabut sesi di tabel `refresh_tokens`.
-
-**Response `200 OK`:**
+**2. Sukses tanpa Data (`200`, mis. logout atau delete):**
 ```json
 {
   "status": "success",
@@ -323,730 +243,19 @@ Tidak membutuhkan request body; Backend menghapus cookie `accessToken` & `refres
 }
 ```
 
----
-
-#### `GET /api/auth/me` *(Cookie `accessToken`)*
-**Response `200 OK`:**
+**3. Gagal / Error (`4xx` → `"fail"`, `5xx` → `"error"`):**
 ```json
 {
-  "status": "success",
-  "message": "Profil berhasil diambil",
-  "data": {
-    "id": "USR-001",
-    "nama": "Pak Tommy",
-    "initials": "PT",
-    "email": "tommy@agentris.id",
-    "role": "owner"
-  }
+  "status": "fail",
+  "message": "Pesan kesalahan yang jelas"
 }
 ```
+
+> **Catatan Konsistensi:** Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi (`400`), middleware `ErrorHandler` mengirim pesan detail pertama (`err.details[0].message`) ke dalam string `message`.
 
 ---
 
-### 5.3 Katalog Menu (`services/Menus`) *(Aktif)*
-
-#### `GET /api/menus`
-Query opsional: `search` (substring nama menu), `kategori`, `aktif` (`true`/`false`).
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Daftar menu berhasil diambil",
-  "data": [
-    {
-      "id": "M001",
-      "name": "Soto Ayam",
-      "kategori": "Soto",
-      "price": 10000,
-      "image": null,
-      "aktif": true,
-      "createdAt": "2026-12-03T05:00:00.000Z",
-      "updatedAt": "2026-12-03T05:00:00.000Z"
-    }
-  ]
-}
-```
-
-#### `GET /api/menus/name/:name`
-Mencari daftar menu berdasarkan substring nama (case-insensitive). Mengembalikan `200 OK` dengan `data: [...]` atau `404` jika kosong.
-
-#### `GET /api/menus/:id`
-Mengambil detail 1 menu berdasarkan `idMenu`. Mengembalikan `200 OK` dengan `data: { id, name, kategori, price, image, aktif, createdAt, updatedAt }` atau `404`.
-
-> `POST`, `PUT`, dan `DELETE` menu khusus role `owner` (`403` untuk role lain).
-
-#### `POST /api/menus`
-**Request Body:**
-```json
-{
-  "name": "Soto Ayam",
-  "kategori": "Soto",
-  "price": 10000,
-  "image": null,
-  "aktif": true
-}
-```
-- Validasi: `name` (wajib, 1–100 karakter, unik), `kategori` (wajib, 1–50 karakter), `price` (wajib, integer `>= 0`), `image` (opsional), `aktif` (opsional, default `true`).
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "message": "Menu berhasil ditambahkan",
-  "data": {
-    "id": "M001",
-    "name": "Soto Ayam",
-    "kategori": "Soto",
-    "price": 10000,
-    "image": null,
-    "aktif": true,
-    "createdAt": "2026-12-03T05:00:00.000Z",
-    "updatedAt": "2026-12-03T05:00:00.000Z"
-  }
-}
-```
-
-#### `PUT /api/menus/:id`
-**Request Body** *(minimal 1 field)*:
-```json
-{
-  "price": 12000,
-  "aktif": true
-}
-```
-**Response `200 OK`:** `{ "status": "success", "message": "Menu berhasil diperbarui", "data": { ... } }`.
-
-#### `DELETE /api/menus/:id`
-**Response `200 OK`:** `{ "status": "success", "message": "Menu berhasil dihapus", "data": { ... } }`.
-
----
-
-### 5.4 Catatan Transaksi (`services/Catatan`) *(Aktif)*
-
-#### `GET /api/catatan`
-Mengambil gabungan seluruh catatan pemasukan & pengeluaran (1 baris per item) beserta ringkasan `balance`. Endpoint ini menjadi sumber data halaman **Dashboard** dan **Riwayat** di Frontend.
-Query opsional (divalidasi, `400` jika salah format): `startDate` (`YYYY-MM-DD`), `endDate` (`YYYY-MM-DD`), `sumberData` (`aplikasi` | `chat` | `sintetis` | `primer`).
-Baris pemasukan memuat `namaPembeli`, `menuId`, dan `hargaSatuan`; baris pengeluaran memuat `kategori` dan `keterangan`.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Daftar catatan berhasil diambil",
-  "data": {
-    "balance": {
-      "pemasukan": 8501500,
-      "pengeluaran": 3691500,
-      "selisih": 4810000
-    },
-    "transactions": [
-      {
-        "id": "PJ-01148-01",
-        "transaksiId": "PJ-01148",
-        "tanggal": "2026-12-03",
-        "jam": "12:20",
-        "namaPembeli": "GoFood",
-        "menuId": "M001",
-        "namaItem": "Soto Ayam",
-        "jumlah": 3,
-        "hargaSatuan": 10000,
-        "totalHarga": 30000,
-        "tipe": "pemasukan",
-        "createdAt": "2026-12-03T05:20:00.000Z"
-      },
-      {
-        "id": "PG-00457",
-        "transaksiId": "PG-00457",
-        "tanggal": "2026-12-03",
-        "jam": "07:20",
-        "namaItem": "Ayam 4 kg",
-        "kategori": "Umum",
-        "keterangan": null,
-        "jumlah": 1,
-        "totalHarga": 148000,
-        "tipe": "pengeluaran",
-        "createdAt": "2026-12-03T00:20:00.000Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-#### `GET /api/penjualan`
-Query opsional: `startDate`, `endDate`, `sumberData`.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Daftar pemasukan berhasil diambil",
-  "data": {
-    "totalPemasukan": 26000,
-    "totalTransaksi": 1,
-    "pemasukan": [
-      {
-        "idTransaksi": "PJ-01149",
-        "tanggal": "2026-12-03",
-        "jam": "12:20",
-        "namaPembeli": "Umum",
-        "sumberData": "aplikasi",
-        "totalItem": 4,
-        "totalTransaksi": 26000,
-        "items": [
-          { "idDetail": "PJ-01149-01", "menuId": "M001", "name": "Soto Ayam", "price": 10000, "quantity": 2, "subtotal": 20000 },
-          { "idDetail": "PJ-01149-02", "menuId": "M012", "name": "Teh Es", "price": 3000, "quantity": 2, "subtotal": 6000 }
-        ],
-        "createdAt": "2026-12-03T05:20:00.000Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-#### `POST /api/penjualan`
-Menyimpan 1 nota penjualan. Backend otomatis mengambil `name` & `price` resmi dari tabel `menus`, menghitung `subtotal` & `totalTransaksi`, serta mengisi `sumberData = "aplikasi"`.
-
-**Request Body:**
-```json
-{
-  "tanggal": "2026-12-03",
-  "namaPembeli": "Umum",
-  "items": [
-    { "menuId": "M001", "quantity": 2 },
-    { "menuId": "M012", "quantity": 2 }
-  ]
-}
-```
-- Validasi: `tanggal` (wajib, `YYYY-MM-DD`), `namaPembeli` (opsional, `"Umum"` | `"GoFood"` | `"ShopeeFood"`, default `"Umum"`), `items` (minimal 1 elemen; `menuId` wajib ada & aktif; `quantity` integer `>= 1`).
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "message": "Pesanan berhasil disimpan",
-  "data": {
-    "idTransaksi": "PJ-01149",
-    "tanggal": "2026-12-03",
-    "jam": "12:20",
-    "namaPembeli": "Umum",
-    "sumberData": "aplikasi",
-    "totalItem": 4,
-    "totalTransaksi": 26000,
-    "items": [
-      { "idDetail": "PJ-01149-01", "menuId": "M001", "name": "Soto Ayam", "price": 10000, "quantity": 2, "subtotal": 20000 },
-      { "idDetail": "PJ-01149-02", "menuId": "M012", "name": "Teh Es", "price": 3000, "quantity": 2, "subtotal": 6000 }
-    ],
-    "createdAt": "2026-12-03T05:20:00.000Z"
-  }
-}
-```
-
----
-
-#### `GET /api/penjualan/:id`
-Mengembalikan `200 OK` dengan `data` berbentuk sama seperti 1 elemen `pemasukan` di atas, atau `404`.
-
----
-
-#### `PUT /api/penjualan/:id`
-Mengganti tanggal, pembeli, dan seluruh item nota. Detail nota dibangun ulang dalam 1 transaksi database dan `totalTransaksi` dihitung ulang di Backend.
-- Item **lama** dikirim dengan `idDetail` → nama & harga historis saat nota dibuat **dipertahankan**.
-- Item **baru** dikirim dengan `menuId` → memakai nama & harga menu aktif saat ini.
-
-**Request Body:**
-```json
-{
-  "tanggal": "2026-12-03",
-  "namaPembeli": "ShopeeFood",
-  "items": [
-    { "idDetail": "PJ-01149-01", "quantity": 3 },
-    { "menuId": "M014", "quantity": 1 }
-  ]
-}
-```
-- Validasi: `tanggal` wajib, `namaPembeli` sesuai kanal, `items` minimal 1 elemen; setiap item wajib punya `idDetail` **atau** `menuId`, serta `quantity` integer `>= 1`.
-
-**Response `200 OK`:** `{ "status": "success", "message": "Nota berhasil diperbarui", "data": { ...format GET /api/penjualan/:id } }`.
-**Error:** `404` jika nota, `idDetail`, atau `menuId` (aktif) tidak ditemukan.
-
----
-
-#### `DELETE /api/penjualan/:id`
-Menghapus nota beserta seluruh `penjualan_detail` (cascade).
-**Response `200 OK`:** `{ "status": "success", "message": "Nota berhasil dihapus" }`.
-
----
-
-#### `GET /api/pengeluaran`
-Query opsional: `startDate`, `endDate`, `sumberData`.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Daftar pengeluaran berhasil diambil",
-  "data": {
-    "totalPengeluaran": 91000,
-    "totalItem": 2,
-    "pengeluaran": [
-      {
-        "idPengeluaran": "PG-00458",
-        "batchId": "BATCH-20261203-1234",
-        "tanggal": "2026-12-03",
-        "jam": "08:15",
-        "item": "Ayam 2 kilo",
-        "kategori": "Umum",
-        "keterangan": null,
-        "harga": 74000,
-        "sumberData": "aplikasi",
-        "createdAt": "2026-12-03T01:15:00.000Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-#### `POST /api/pengeluaran`
-Menyimpan 1 atau beberapa item pengeluaran dalam 1 transaksi atomik. Jika lebih dari 1 item, Backend otomatis membuat `batchId`. Seluruh item dalam 1 request memakai `kategori` yang sama.
-
-**Request Body:**
-```json
-{
-  "tanggal": "2026-12-03",
-  "kategori": "Umum",
-  "items": [
-    { "item": "Ayam 2 kilo", "harga": 74000 },
-    { "item": "Bumbu racik", "harga": 15000 }
-  ]
-}
-```
-- Validasi: `tanggal` (wajib, `YYYY-MM-DD`), `kategori` (opsional, `"Umum"` | `"GoFood"` | `"ShopeeFood"`, default `"Umum"`), `items` (minimal 1 elemen; `item` 1–150 karakter; `harga` integer `>= 1`; `keterangan` opsional).
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "message": "Pengeluaran berhasil disimpan",
-  "data": {
-    "batchId": "BATCH-20261203-1234",
-    "tanggal": "2026-12-03",
-    "jam": "08:15",
-    "kategori": "Umum",
-    "sumberData": "aplikasi",
-    "totalItem": 2,
-    "totalBelanja": 89000,
-    "records": [
-      {
-        "idPengeluaran": "PG-00458",
-        "batchId": "BATCH-20261203-1234",
-        "tanggal": "2026-12-03",
-        "jam": "08:15",
-        "item": "Ayam 2 kilo",
-        "kategori": "Umum",
-        "keterangan": null,
-        "harga": 74000,
-        "sumberData": "aplikasi",
-        "createdAt": "2026-12-03T01:15:00.000Z"
-      },
-      {
-        "idPengeluaran": "PG-00459",
-        "batchId": "BATCH-20261203-1234",
-        "tanggal": "2026-12-03",
-        "jam": "08:15",
-        "item": "Bumbu racik",
-        "keterangan": null,
-        "harga": 15000,
-        "sumberData": "aplikasi",
-        "createdAt": "2026-12-03T01:15:00.000Z"
-      }
-    ]
-  }
-}
-```
-
-#### `PUT /api/pengeluaran/:id`
-Memperbarui 1 item pengeluaran. **Request Body** *(minimal 1 field)*:
-```json
-{
-  "tanggal": "2026-12-03",
-  "kategori": "GoFood",
-  "item": "Kemasan GoFood",
-  "harga": 25000,
-  "keterangan": "Kemasan pesanan online"
-}
-```
-**Response `200 OK`:** `{ "status": "success", "message": "Pengeluaran berhasil diperbarui", "data": { ...format item GET /api/pengeluaran } }`. **Error:** `404` jika ID tidak ditemukan.
-
----
-
-#### `DELETE /api/pengeluaran/:id`
-**Response `200 OK`:** `{ "status": "success", "message": "Pengeluaran berhasil dihapus" }`.
-
----
-
-### 5.5 Dashboard & Riwayat (`services/Dashboard`)
-
-> **Status:** Rencana. Selama endpoint ini belum ada, Frontend menghitung saldo, grafik, menu terlaris, dan transaksi terbaru dari `GET /api/catatan`, serta ringkasan sentimen dari `GET /api/ulasan`, untuk rentang tanggal periode yang dipilih.
-
-#### `GET /api/dashboard`
-Query: `period` (`"hari"` | `"minggu"` | `"bulan"` | `"tahun"` | `"custom"`, default `"minggu"`), serta `startDate` & `endDate` (wajib jika `period=custom`).
-
-**Aturan Grafik Adaptif (`data.chart`):**
-- `hari` (atau `custom` 1 hari) → `type: "bar"`, `granularity: "time_slot"` (`Pagi`, `Siang`, `Sore`, `Malam`)
-- `minggu` (atau `custom` 2–14 hari) → `type: "bar"`, `granularity: "day"`
-- `bulan` (atau `custom` 15–62 hari) → `type: "area"`, `granularity: "day"`
-- `tahun` (atau `custom` > 62 hari) → `type: "bar"`, `granularity: "month"` (`Jan`–`Des`)
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Ringkasan dashboard berhasil diambil",
-  "data": {
-    "filter": {
-      "period": "minggu",
-      "startDate": "2026-11-27",
-      "endDate": "2026-12-03"
-    },
-    "balance": {
-      "pemasukan": 3180000,
-      "pengeluaran": 1119000,
-      "selisih": 2061000
-    },
-    "chart": {
-      "type": "bar",
-      "granularity": "day",
-      "series": [
-        { "key": "2026-11-27", "label": "Jum", "fullDate": "Jumat, 27 Nov 2026", "pemasukan": 483000, "pengeluaran": 240000 },
-        { "key": "2026-12-03", "label": "Kam", "fullDate": "Kamis, 3 Des 2026", "pemasukan": 791000, "pengeluaran": 224000 }
-      ]
-    },
-    "topMenus": [
-      { "rank": 1, "menuId": "M001", "name": "Soto Ayam", "sold": 86, "revenue": 860000 },
-      { "rank": 2, "menuId": "M012", "name": "Teh Es", "sold": 79, "revenue": 237000 }
-    ],
-    "recentTransactions": [
-      { "id": "PJ-01149-01", "transaksiId": "PJ-01149", "tanggal": "2026-12-03", "jam": "20:10", "namaItem": "Teh Es", "jumlah": 12, "totalHarga": 36000, "tipe": "pemasukan" }
-    ],
-    "sentiment": {
-      "total": 8,
-      "positif": 5,
-      "negatif": 2,
-      "netral": 1,
-      "positifPct": 63,
-      "negatifPct": 25,
-      "netralPct": 12
-    }
-  }
-}
-```
-
----
-
-#### `GET /api/riwayat`
-Query: `period` (default `"bulan"`), `startDate`, `endDate`, `type` (`"semua"` | `"pemasukan"` | `"pengeluaran"`, default `"semua"`), `page` (default `1`), `limit` (default `50`, maks. `200`).
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Riwayat transaksi berhasil diambil",
-  "data": {
-    "filter": {
-      "period": "bulan",
-      "startDate": "2026-11-04",
-      "endDate": "2026-12-03",
-      "type": "semua"
-    },
-    "balance": {
-      "pemasukan": 8501500,
-      "pengeluaran": 3691500,
-      "selisih": 4810000
-    },
-    "transactions": [
-      {
-        "id": "PJ-01148-01",
-        "transaksiId": "PJ-01148",
-        "tanggal": "2026-12-03",
-        "jam": "12:20",
-        "namaItem": "Soto Ayam",
-        "jumlah": 3,
-        "totalHarga": 30000,
-        "tipe": "pemasukan"
-      }
-    ],
-    "pagination": {
-      "page": 1,
-      "limit": 50,
-      "total": 142,
-      "totalPages": 3
-    }
-  }
-}
-```
-
----
-
-### 5.6 Ulasan Pelanggan & Sentimen (`services/Ulasan`) *(Aktif)*
-
-Kode `sumber`: `google_maps`, `gofood`, `shopeefood`, `manual` (Frontend menampilkan labelnya: Google Maps, GoFood, ShopeeFood, Manual).
-
-#### `GET /api/ulasan`
-Query opsional (divalidasi): `startDate`, `endDate` (`YYYY-MM-DD`), `sentimen` (`positif` | `netral` | `negatif`), `sumber` (kode di atas), `search` (cari di isi ulasan / nama pelanggan). Belum ada pagination.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Daftar ulasan berhasil diambil",
-  "data": {
-    "summary": {
-      "total": 12,
-      "positif": 8,
-      "netral": 0,
-      "negatif": 3,
-      "belumDianalisis": 1,
-      "positifPct": 67,
-      "netralPct": 0,
-      "negatifPct": 25,
-      "averageRating": 4.2
-    },
-    "reviews": [
-      {
-        "id": "REV-00001",
-        "sumber": "google_maps",
-        "namaPelanggan": "Budi Santoso",
-        "rating": 5,
-        "isiUlasan": "Soto ayamnya gurih dan porsinya pas.",
-        "sentimen": "positif",
-        "confidence": 0.94,
-        "tanggal": "2026-12-03",
-        "createdAt": "2026-12-03T05:20:00.000Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-#### `POST /api/ulasan`
-Menyimpan 1–50 ulasan. Backend meneruskan teks ke AI Service (`POST /sentiment`, timeout 8 detik) untuk mengisi `sentimen` & `confidence`. **Jika AI Service belum tersedia, ulasan tetap disimpan dengan `sentimen: null` dan `confidence: null`** (ditampilkan sebagai "Belum dianalisis" di Frontend).
-
-**Request Body:**
-```json
-{
-  "reviews": [
-    {
-      "sumber": "google_maps",
-      "namaPelanggan": "Budi Santoso",
-      "rating": 5,
-      "isiUlasan": "Soto ayamnya gurih dan porsinya pas.",
-      "tanggal": "2026-12-03"
-    }
-  ]
-}
-```
-- Validasi: `sumber` (kode di atas, default `manual`), `namaPelanggan` (opsional, maks. 100), `rating` (opsional, integer 1–5 atau `null`), `isiUlasan` (wajib, 5–2000 karakter), `tanggal` (wajib, `YYYY-MM-DD`).
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "message": "1 ulasan berhasil disimpan",
-  "data": {
-    "saved": [
-      {
-        "id": "REV-00013",
-        "sumber": "google_maps",
-        "namaPelanggan": "Budi Santoso",
-        "rating": 5,
-        "isiUlasan": "Soto ayamnya gurih dan porsinya pas.",
-        "sentimen": "positif",
-        "confidence": 0.94,
-        "tanggal": "2026-12-03",
-        "createdAt": "2026-12-03T05:20:00.000Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-#### `DELETE /api/ulasan/:id` *(Cookie — khusus `owner`)*
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Ulasan berhasil dihapus"
-}
-```
-**Error:** `403` untuk role selain `owner`, `404` jika ID tidak ditemukan.
-
----
-
-### 5.7 AI ChatBot (`services/ChatBot`)
-
-> **Status:** Rencana (Backend belum mengimplementasikan route `/api/chat`). Frontend (`src/apis/chatApi.js`, `src/hooks/useChatBot.js`) sudah memanggil `POST /api/chat` dan `POST /api/chat/confirm` sesuai kontrak di bawah; selama endpoint belum ada, chatbot menampilkan pesan bahwa asisten belum aktif. Respons demo di Frontend sudah dihapus.
-
-#### `POST /api/chat`
-Mengirim teks pesan ke asisten Agentris.
-
-**Request Body:**
-```json
-{
-  "text": "Terjual 3 soto ayam & 2 teh es"
-}
-```
-*(Field opsional: `"tanggal": "2026-12-03"`, default hari ini WIB. Validasi: `text` wajib, 1–500 karakter.)*
-
-##### Kasus 1 — Input berupa Task (Pencatatan Pemasukan / Pengeluaran → Perlu Konfirmasi Tool)
-Contoh `pemasukan`:
-```json
-{
-  "status": "success",
-  "message": "Draft transaksi siap dikonfirmasi",
-  "data": {
-    "reply": "Sebelum dicatat, mohon konfirmasi detail pemasukan berikut:",
-    "confirmation": {
-      "actionId": "ACT-00125",
-      "tool": "create_penjualan",
-      "title": "Tambah catatan pemasukan?",
-      "description": "3x Soto Ayam (Rp30.000), 2x Teh Es (Rp6.000) • Total Rp36.000",
-      "summary": "Catatan pemasukan (Rp36.000)",
-      "status": "pending",
-      "draft": {
-        "tanggal": "2026-12-03",
-        "items": [
-          { "menuId": "M001", "name": "Soto Ayam", "quantity": 3, "price": 10000, "subtotal": 30000 },
-          { "menuId": "M012", "name": "Teh Es", "quantity": 2, "price": 3000, "subtotal": 6000 }
-        ],
-        "total": 36000
-      }
-    }
-  }
-}
-```
-
-Contoh `pengeluaran` (`"Belanja ayam 2 kg 74rb"`):
-```json
-{
-  "status": "success",
-  "message": "Draft transaksi siap dikonfirmasi",
-  "data": {
-    "reply": "Sebelum dicatat, mohon konfirmasi detail pengeluaran berikut:",
-    "confirmation": {
-      "actionId": "ACT-00126",
-      "tool": "create_pengeluaran",
-      "title": "Tambah catatan pengeluaran?",
-      "description": "Ayam 2 kg • Rp74.000 (2026-12-03)",
-      "summary": "Catatan pengeluaran Ayam 2 kg (Rp74.000)",
-      "status": "pending",
-      "draft": {
-        "tanggal": "2026-12-03",
-        "items": [
-          { "item": "Ayam 2 kg", "harga": 74000 }
-        ],
-        "total": 74000
-      }
-    }
-  }
-}
-```
-
-##### Kasus 2 — Input berupa Pertanyaan (Rekap, Klarifikasi, atau Di Luar Konteks)
-Contoh pertanyaan rekap (`"Rekap pemasukan hari ini"`):
-```json
-{
-  "status": "success",
-  "message": "Jawaban asisten berhasil diambil",
-  "data": {
-    "reply": "Ringkasan hari ini (3 Des 2026):\n\n- Total pemasukan: Rp791.000\n- Total pengeluaran: Rp224.000\n- Untung kotor: Rp567.000",
-    "confirmation": null
-  }
-}
-```
-
-Contoh pesan ambigu / di luar konteks:
-```json
-{
-  "status": "success",
-  "message": "Jawaban asisten berhasil diambil",
-  "data": {
-    "reply": "Maaf, saya hanya bisa membantu mencatat pemasukan, pengeluaran, dan melihat rekap warung.",
-    "confirmation": null
-  }
-}
-```
-
-**Error `503 Service Unavailable`:**
-```json
-{
-  "status": "error",
-  "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual"
-}
-```
-
----
-
-#### `POST /api/chat/confirm`
-Menjalankan atau membatalkan tool transaksi berdasarkan `actionId` yang tersimpan di `chat_logs`.
-
-**Request Body:**
-```json
-{
-  "actionId": "ACT-00125",
-  "decision": "approved"
-}
-```
-- Validasi: `actionId` wajib, `decision` wajib (`"approved"` atau `"rejected"`).
-
-**Response `201 Created` (`decision: "approved"`):**
-```json
-{
-  "status": "success",
-  "message": "Transaksi dari chat berhasil disimpan",
-  "data": {
-    "actionId": "ACT-00125",
-    "status": "approved",
-    "reply": "Pemasukan berhasil dicatat untuk 3 Des 2026:\n\n- 3x Soto Ayam (Rp30.000)\n- 2x Teh Es (Rp6.000)\n\nTotal pemasukan: Rp36.000.",
-    "transaction": {
-      "refId": "PJ-01150",
-      "tanggal": "2026-12-03",
-      "total": 36000
-    }
-  }
-}
-```
-
-**Response `200 OK` (`decision: "rejected"`):**
-```json
-{
-  "status": "success",
-  "message": "Pencatatan dibatalkan",
-  "data": {
-    "actionId": "ACT-00125",
-    "status": "rejected",
-    "reply": "Baik, pencatatan pemasukan dibatalkan.",
-    "transaction": null
-  }
-}
-```
-
-**Error `409 Conflict`:** `{ "status": "fail", "message": "Konfirmasi transaksi ini sudah pernah diproses sebelumnya" }`.
-
----
-
-#### `GET /api/chat/history`
-Query opsional: `limit` (default `30`, maks. `100`).
+## 4. Daftar Status Code HTTP
 
 **Response `200 OK`:**
 ```json
@@ -1195,23 +404,80 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 ---
 
 ## 7. Catatan Environment
+| HTTP Status | `status` | Keterangan |
+| :---: | :--- | :--- |
+| `200` | `success` | Request berhasil (`GET`, update, delete, logout, atau konfirmasi chat ditolak). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` register, menu, penjualan, pengeluaran, ulasan, atau konfirmasi chat disetujui). |
+| `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik / nilai kanal di luar daftar resmi. |
+| `401` | `fail` | Tidak terautentikasi (cookie/token tidak ada, salah, atau kedaluwarsa). |
+| `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai, mis. non-`owner` memanggil endpoint khusus `owner`). |
+| `404` | `fail` | Resource, ID transaksi, detail item, atau menu tidak ditemukan. |
+| `409` | `fail` | Konflik data (email atau nama menu sudah terdaftar, atau konfirmasi chat sudah pernah diproses). |
+| `500` | `error` | Kesalahan tak terduga di server. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
 
-- **Backend (`apps/server/.env`, salin dari `apps/server/.env.example`):**
-  ```env
-  NODE_ENV=development
-  HOST=localhost
-  PORT=3000
-  CLIENT_URL=http://localhost:5173
-  AI_SERVICE_URL=http://localhost:8000
-  DATABASE_URL_PRISMA="postgresql://user:password@localhost:5432/agentris?schema=public"
-  ACCESS_TOKEN_KEY=your_access_secret
-  REFRESH_TOKEN_KEY=your_refresh_secret
-  ACCESS_TOKEN_AGE=1h
-  REFRESH_TOKEN_AGE=7d
-  ```
-- **Frontend (`apps/client/.env`, salin dari `apps/client/.env.example`):**
-  ```env
-  VITE_API_BASE_URL=http://localhost:3000/api
-  # Seluruh API data wajib login, jadi biarkan false
-  VITE_DISABLE_AUTH_GUARD=false
-  ```
+Penyebab spesifik tiap status code per modul ada di bagian **"3. Daftar Status Code HTTP"** pada README modul.
+
+> **Error dari AI Service (FastAPI):** AI Service mengembalikan status `422` (`VALIDATION_ERROR`), `503` (`MODEL_NOT_READY`), atau `500` (`INTERNAL_ERROR`). Backend selalu menormalisasi error tersebut ke format `{ "status": "fail" | "error", "message": "..." }` sebelum diteruskan ke Frontend.
+
+---
+
+## 5. Peta Endpoint
+
+### 5.1 Gambaran Fitur API
+
+| No | Fitur | Service / Modul | Status | Deskripsi Singkat |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | [Health Check](../apps/server/README.md#health-check) | Backend (`src/index.js`) | `Aktif` / `Rencana` | Pemeriksaan status hidup server API, koneksi database, dan AI Service. |
+| 2 | Pengguna & Autentikasi ([Users](../apps/server/src/services/Users/docs/README.md), [Authentication](../apps/server/src/services/Authentication/docs/README.md)) | Backend (`services/Users`, `services/Authentication`) | `Aktif` | Registrasi akun, login, refresh token, logout, dan profil pengguna aktif berbasis `HttpOnly` cookie. |
+| 3 | [Katalog Menu](../apps/server/src/services/Menus/docs/README.md) | Backend (`services/Menus`) | `Aktif` | Pengelolaan daftar menu warung (lihat/cari/filter, detail per ID, tambah, ubah, dan hapus menu). |
+| 4 | [Catatan Transaksi](../apps/server/src/services/Catatan/docs/README.md) | Backend (`services/Catatan`) | `Aktif` | Riwayat transaksi gabungan (`/api/catatan`), nota penjualan (`/api/penjualan`), dan pengeluaran (`/api/pengeluaran`). |
+| 5 | [Dashboard & Riwayat](../apps/server/src/services/Dashboard/docs/README.md) | Backend (`services/Dashboard`) | `Aktif` / `Rencana` | Agregasi saldo, highlights, grafik adaptif, top 5 terlaris, transaksi terbaru, & sentimen (`/api/dashboard` aktif; `/api/riwayat` rencana). |
+| 6 | [Ulasan Pelanggan & Sentimen](../apps/server/src/services/Ulasan/docs/README.md) | Backend (`services/Ulasan`) | `Aktif` | Daftar ulasan beserta ringkasan sentimen, penyimpanan ulasan baru (opsional terhubung AI), dan penghapusan ulasan. |
+| 7 | [AI ChatBot](../apps/server/src/services/ChatBot/docs/README.md) | Backend (`services/ChatBot`) | `Rencana` | Asisten percakapan berbasis LLM Tool Calling: penyedia katalog & eksekutor *read tools* (menu, catatan, sentimen) serta konfirmasi *write tools* (kelola menu & catatan). |
+| 8 | [AI Service Internal](../apps/ai-service/README.md#dokumentasi-api) | AI Service (`apps/ai-service`) | `Aktif` / `Rencana` | Orkestrasi LLM Tool Calling (`/chat`), klasifikasi intent (`/classify`), dan analisis sentimen ulasan (`/sentiment`). |
+
+### 5.2 Ringkasan Seluruh Endpoint
+
+Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
+
+| Service | Fitur | Method | Endpoint | Auth / Role | Status | Spesifikasi |
+| :--- | :--- | :---: | :--- | :--- | :---: | :--- |
+| Backend | Health Check | `GET` | `/` | Publik | `Aktif` | [Server README · Health Check](../apps/server/README.md#health-check) |
+| Backend | Health Check | `GET` | `/api/health` | Publik | `Rencana` | [Server README · Health Check](../apps/server/README.md#health-check) |
+| Backend | Autentikasi | `POST` | `/api/auth/register` | Publik | `Aktif` | [Users §5.1](../apps/server/src/services/Users/docs/README.md#51-registrasi-pengguna) |
+| Backend | Autentikasi | `POST` | `/api/auth/login` | Publik | `Aktif` | [Authentication §5.1](../apps/server/src/services/Authentication/docs/README.md#51-login) |
+| Backend | Autentikasi | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | `Aktif` | [Authentication §5.2](../apps/server/src/services/Authentication/docs/README.md#52-perbarui-access-token-refresh) |
+| Backend | Autentikasi | `POST` | `/api/auth/logout` | Cookie `refreshToken` *(opsional)* | `Aktif` | [Authentication §5.3](../apps/server/src/services/Authentication/docs/README.md#53-logout) |
+| Backend | Autentikasi | `GET` | `/api/auth/me` | Cookie `accessToken` | `Aktif` | [Users §5.2](../apps/server/src/services/Users/docs/README.md#52-profil-pengguna-aktif) |
+| Backend | Katalog Menu | `POST` | `/api/menus` | Cookie `accessToken` + role `owner` | `Aktif` | [Menus §5.1](../apps/server/src/services/Menus/docs/README.md#51-tambah-menu) |
+| Backend | Katalog Menu | `GET` | `/api/menus` | Cookie `accessToken` | `Aktif` | [Menus §5.2](../apps/server/src/services/Menus/docs/README.md#52-daftar--filter-menu) |
+| Backend | Katalog Menu | `GET` | `/api/menus/:id` | Cookie `accessToken` | `Aktif` | [Menus §5.3](../apps/server/src/services/Menus/docs/README.md#53-detail-menu) |
+| Backend | Katalog Menu | `PUT` | `/api/menus/:id` | Cookie `accessToken` + role `owner` | `Aktif` | [Menus §5.4](../apps/server/src/services/Menus/docs/README.md#54-perbarui-menu) |
+| Backend | Katalog Menu | `DELETE` | `/api/menus/:id` | Cookie `accessToken` + role `owner` | `Aktif` | [Menus §5.5](../apps/server/src/services/Menus/docs/README.md#55-hapus-menu) |
+| Backend | Catatan | `GET` | `/api/catatan` | Cookie `accessToken` | `Aktif` | [Catatan §5.1](../apps/server/src/services/Catatan/docs/README.md#51-daftar-catatan-gabungan--saldo) |
+| Backend | Catatan | `POST` | `/api/penjualan` | Cookie `accessToken` | `Aktif` | [Catatan §5.2](../apps/server/src/services/Catatan/docs/README.md#52-tambah-nota-penjualan) |
+| Backend | Catatan | `GET` | `/api/penjualan` | Cookie `accessToken` | `Aktif` | [Catatan §5.3](../apps/server/src/services/Catatan/docs/README.md#53-daftar-nota-penjualan) |
+| Backend | Catatan | `GET` | `/api/penjualan/:id` | Cookie `accessToken` | `Aktif` | [Catatan §5.4](../apps/server/src/services/Catatan/docs/README.md#54-detail-nota-penjualan) |
+| Backend | Catatan | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | `Aktif` | [Catatan §5.5](../apps/server/src/services/Catatan/docs/README.md#55-perbarui-nota-penjualan) |
+| Backend | Catatan | `DELETE` | `/api/penjualan/:id` | Cookie `accessToken` | `Aktif` | [Catatan §5.6](../apps/server/src/services/Catatan/docs/README.md#56-hapus-nota-penjualan) |
+| Backend | Catatan | `POST` | `/api/pengeluaran` | Cookie `accessToken` | `Aktif` | [Catatan §5.7](../apps/server/src/services/Catatan/docs/README.md#57-tambah-pengeluaran) |
+| Backend | Catatan | `GET` | `/api/pengeluaran` | Cookie `accessToken` | `Aktif` | [Catatan §5.8](../apps/server/src/services/Catatan/docs/README.md#58-daftar-pengeluaran) |
+| Backend | Catatan | `PUT` | `/api/pengeluaran/:id` | Cookie `accessToken` | `Aktif` | [Catatan §5.9](../apps/server/src/services/Catatan/docs/README.md#59-perbarui-pengeluaran) |
+| Backend | Catatan | `DELETE` | `/api/pengeluaran/:id` | Cookie `accessToken` | `Aktif` | [Catatan §5.10](../apps/server/src/services/Catatan/docs/README.md#510-hapus-pengeluaran) |
+| Backend | Dashboard | `GET` | `/api/dashboard` | Cookie `accessToken` | `Aktif` | [Dashboard §5.1](../apps/server/src/services/Dashboard/docs/README.md#51-ringkasan-dashboard) |
+| Backend | Dashboard | `GET` | `/api/riwayat` | Cookie `accessToken` | `Rencana` | [Dashboard §5.2](../apps/server/src/services/Dashboard/docs/README.md#52-riwayat-transaksi-rencana) |
+| Backend | Ulasan | `POST` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.1](../apps/server/src/services/Ulasan/docs/README.md#51-tambah-ulasan) |
+| Backend | Ulasan | `GET` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.2](../apps/server/src/services/Ulasan/docs/README.md#52-daftar--ringkasan-ulasan) |
+| Backend | Ulasan | `DELETE` | `/api/ulasan/:id` | Cookie `accessToken` + role `owner` | `Aktif` | [Ulasan §5.3](../apps/server/src/services/Ulasan/docs/README.md#53-hapus-ulasan) |
+| Backend | AI ChatBot | `POST` | `/api/chat` | Cookie `accessToken` | `Rencana` | [ChatBot §5.1](../apps/server/src/services/ChatBot/docs/README.md#51-kirim-pesan) |
+| Backend | AI ChatBot | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Rencana` | [ChatBot §5.2](../apps/server/src/services/ChatBot/docs/README.md#52-konfirmasi-eksekusi-aksi) |
+| Backend | AI ChatBot | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` | [ChatBot §5.3](../apps/server/src/services/ChatBot/docs/README.md#53-katalog--skema-tools) |
+| Backend | AI ChatBot | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` | [ChatBot §5.4](../apps/server/src/services/ChatBot/docs/README.md#54-eksekusi-read-tool) |
+| Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat-ditunda--tahap-berikutnya) |
+| AI Service | AI Internal | `GET` | `/health` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
+| AI Service | AI Internal | `POST` | `/classify` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
+| AI Service | AI Internal | `POST` | `/chat` | Internal | `Rencana` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |
+| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Rencana` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+
+> Seluruh endpoint data Backend memakai middleware `authenticateToken`. Endpoint bertanda **+ role `owner`** juga memakai `authorizeRole('owner')`.

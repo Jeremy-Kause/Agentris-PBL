@@ -1,39 +1,8 @@
 import bcrypt from 'bcryptjs'
 import * as userRepository from '../repositories/userRepository.js'
+import { formatUser, generateNextUserId } from '../utils/userFormatter.js'
 import { ConflictError, NotFoundError } from '../../../exceptions/index.js'
 import response from '../../../utils/response.js'
-
-const getInitials = (nama = '') => {
-  const words = nama.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return '?'
-  return words
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join('')
-}
-
-export const formatUser = (user, { includeCreatedAt = false } = {}) => {
-  const formatted = {
-    id: user.id,
-    nama: user.nama,
-    initials: getInitials(user.nama),
-    email: user.email,
-    role: user.role,
-  }
-
-  if (includeCreatedAt) {
-    formatted.createdAt = user.createdAt
-  }
-
-  return formatted
-}
-
-const generateNextUserId = (latestId) => {
-  if (!latestId) return 'USR-001'
-  const numeric = Number.parseInt(latestId.replace(/^USR-/i, ''), 10)
-  const next = Number.isNaN(numeric) ? 1 : numeric + 1
-  return `USR-${String(next).padStart(3, '0')}`
-}
 
 export const register = async (req, res) => {
   const { nama, email, password } = req.validate
