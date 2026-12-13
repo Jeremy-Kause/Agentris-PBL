@@ -1,9 +1,11 @@
+# Skema request dan response Pydantic untuk endpoint Agentris AI Service.
+
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-
 Intent = Literal["pemasukan", "pengeluaran", "rekap", "di_luar_konteks"]
+Sentiment = Literal["positif", "netral", "negatif"]
 ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR"]
 
 
@@ -21,7 +23,40 @@ class ClassifyRequest(BaseModel):
 class ClassifyResponse(BaseModel):
     intent: Intent
     confidence: float = Field(ge=0.0, le=1.0)
-    perlu_konfirmasi: bool = False
+    perlu_konfirmasi: bool = False  # Field kontrak API yang dipakai backend
+
+
+class SentimentReview(BaseModel):
+    id: str = Field(..., strict=True, min_length=1)
+    text: str = Field(..., strict=True, min_length=1, max_length=2000)
+
+    @field_validator("id", "text")
+    @classmethod
+    def validate_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("id dan text wajib berisi karakter selain spasi")
+        return value
+
+
+class SentimentRequest(BaseModel):
+    reviews: list[SentimentReview] = Field(min_length=1, max_length=50)
+
+
+class SentimentResult(BaseModel):
+    id: str
+    sentiment: Sentiment
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
+class SentimentSummary(BaseModel):
+    positif: int = 0
+    netral: int = 0
+    negatif: int = 0
+
+
+class SentimentResponse(BaseModel):
+    results: list[SentimentResult]
+    summary: SentimentSummary
 
 
 class ErrorDetail(BaseModel):

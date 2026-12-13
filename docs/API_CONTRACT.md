@@ -6,6 +6,94 @@ Dokumen ini adalah pintu masuk dokumentasi komunikasi data antara **Frontend (`a
 
 **Spesifikasi lengkap setiap endpoint** (parameter, aturan validasi, contoh request/response, dan error) ada di **README modul** masing-masing.
 
+Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON berikut (sesuai `src/utils/response.js` dan `src/middlewares/error.js`):
+
+**1. Sukses dengan Data (`200` / `201`):**
+```json
+{
+  "status": "success",
+  "message": "Daftar catatan berhasil diambil",
+  "data": {
+    "balance": {},
+    "transactions": []
+  }
+}
+```
+
+**2. Sukses tanpa Data (`200`, mis. logout):**
+```json
+{
+  "status": "success",
+  "message": "Logout berhasil"
+}
+```
+
+**3. Gagal / Error (`4xx` → `"fail"`, `5xx` → `"error"`):**
+```json
+{
+  "status": "fail",
+  "message": "Pesan kesalahan yang jelas"
+}
+```
+*(Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi `400`, rincian kesalahan digabung ke dalam string `message`.)*
+
+### Kode Status HTTP
+
+| HTTP Status | `status` | Keterangan |
+| :---: | :--- | :--- |
+| `200` | `success` | Request berhasil (`GET`, update, delete, logout). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` transaksi/menu/ulasan/register). |
+| `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik. |
+| `401` | `fail` | Tidak terautentikasi (token tidak ada, salah, atau kedaluwarsa). |
+| `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai). |
+| `404` | `fail` | Resource atau ID tidak ditemukan. |
+| `409` | `fail` | Konflik data (email/nama menu sudah terdaftar, atau konfirmasi chat sudah diproses). |
+| `500` | `error` | Kesalahan tak terduga di server. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
+
+---
+
+## 3. Ringkasan Seluruh Endpoint
+
+| Service | Method | Endpoint | Auth | Status | Modul Backend / Keterangan |
+| :--- | :---: | :--- | :--- | :---: | :--- |
+| Backend | `GET` | `/` | Publik | Aktif | `src/index.js` — Cek server hidup |
+| Backend | `GET` | `/api/health` | Publik | Rencana | Cek status server, DB, & AI Service |
+| Backend | `POST` | `/api/auth/register` | Publik | Aktif | `services/Users` — Registrasi akun |
+| Backend | `POST` | `/api/auth/login` | Publik | Aktif | `services/Authentication` — Login JWT |
+| Backend | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | Aktif | `services/Authentication` — Perbarui cookie `accessToken` |
+| Backend | `POST` | `/api/auth/logout` | Cookie `accessToken` | Aktif | `services/Authentication` — Hapus cookie & cabut refresh token |
+| Backend | `GET` | `/api/auth/me` | Cookie `accessToken` | Aktif | `services/Users` — Profil user aktif |
+| Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu (`?search=&kategori=&aktif=`) |
+| Backend | `GET` | `/api/menus/name/:name` | Cookie `accessToken` | Aktif | `services/Menus` — Cari menu berdasarkan nama |
+| Backend | `GET` | `/api/menus/:id` | Cookie `accessToken` | Aktif | `services/Menus` — Detail menu berdasarkan ID |
+| Backend | `POST` | `/api/menus` | Cookie (`owner`) | Aktif | `services/Menus` — Tambah menu baru |
+| Backend | `PUT` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Perbarui menu |
+| Backend | `DELETE` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Hapus menu |
+| Backend | `GET` | `/api/catatan` | Cookie `accessToken` | Aktif | `services/Catatan` — Gabungan pemasukan & pengeluaran per item + `balance` (dipakai Dashboard & Riwayat) |
+| Backend | `GET` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar nota penjualan |
+| Backend | `POST` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan nota pemasukan |
+| Backend | `GET` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Detail 1 nota |
+| Backend | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah tanggal, pembeli, & item nota |
+| Backend | `DELETE` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus nota beserta detailnya |
+| Backend | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar pengeluaran |
+| Backend | `POST` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan pengeluaran (multi-item + `kategori`) |
+| Backend | `PUT` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah 1 item pengeluaran |
+| Backend | `DELETE` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus 1 item pengeluaran |
+| Backend | `GET` | `/api/dashboard` | Cookie `accessToken` | Rencana | `services/Dashboard` — Agregasi di server. Saat ini Dashboard dihitung di Frontend dari `/api/catatan` & `/api/ulasan` |
+| Backend | `GET` | `/api/riwayat` | Cookie `accessToken` | Rencana | `services/Dashboard` — Riwayat + pagination. Saat ini Riwayat memakai `/api/catatan` |
+| Backend | `GET` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Daftar ulasan & ringkasan sentimen |
+| Backend | `POST` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Simpan ulasan + analisis sentimen AI (jika tersedia) |
+| Backend | `DELETE` | `/api/ulasan/:id` | Cookie (`owner`) | Aktif | `services/Ulasan` — Hapus ulasan |
+| Backend | `GET` | `/api/chat/history` | Cookie `accessToken` | Rencana | `services/ChatBot` — Riwayat percakapan & status konfirmasi |
+| Backend | `POST` | `/api/chat` | Cookie `accessToken` | Rencana | `services/ChatBot` — Kirim pesan AI (task konfirmasi atau jawaban pertanyaan) |
+| Backend | `POST` | `/api/chat/confirm` | Cookie `accessToken` | Rencana | `services/ChatBot` — Setujui / batalkan konfirmasi eksekusi tool |
+| AI Service | `GET` | `/health` | Internal | Aktif | Cek proses FastAPI |
+| AI Service | `POST` | `/classify` | Internal | Aktif | Klasifikasi 4 intent (`pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`) |
+| AI Service | `POST` | `/extract` | Internal | Rencana | Ekstraksi item transaksi / parameter query rekap |
+| AI Service | `POST` | `/sentiment` | Internal | Aktif | Klasifikasi sentimen ulasan (`positif`, `negatif`) |
+
+> Seluruh endpoint data memakai middleware `authenticateToken`. Baris bertanda Cookie (`owner`) juga memakai `authorizeRole('owner')`; role lain mendapat `403`.
 > **Aturan sumber kebenaran:** README modul di `apps/server/src/services/<NamaModul>/docs/README.md` adalah **patokan resmi** setiap service. Implementasi kode wajib mengikuti README. Menambah atau mengubah endpoint dimulai dari README modul, lalu kode dan peta endpoint di dokumen ini menyusul. Bila ada perbedaan antara README modul dan kode atau dokumen ini, **README modul yang berlaku**.
 >
 > *Pembaruan 10 Des 2026: spesifikasi detail dipindah dari dokumen ini ke README modul.*
@@ -169,6 +257,153 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 
 ## 4. Daftar Status Code HTTP
 
+**Response `200 OK`:**
+```json
+{
+  "status": "success",
+  "message": "Riwayat chat berhasil diambil",
+  "data": {
+    "messages": [
+      {
+        "id": "msg-101-user",
+        "role": "user",
+        "content": "Terjual 3 soto ayam & 2 teh es",
+        "createdAt": "2026-12-03T05:10:00.000Z"
+      },
+      {
+        "id": "msg-101-assistant",
+        "role": "assistant",
+        "content": "Sebelum dicatat, mohon konfirmasi detail pemasukan berikut:",
+        "confirmation": {
+          "actionId": "ACT-00125",
+          "tool": "create_penjualan",
+          "title": "Tambah catatan pemasukan?",
+          "description": "3x Soto Ayam (Rp30.000), 2x Teh Es (Rp6.000) • Total Rp36.000",
+          "summary": "Catatan pemasukan (Rp36.000)",
+          "status": "approved"
+        },
+        "createdAt": "2026-12-03T05:10:01.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## 6. Spesifikasi AI Service Internal (`http://localhost:8000`)
+
+Kontrak internal antara **Backend (`apps/server`)** dan **AI Service (`apps/ai-service`)**. Endpoint `/health` dan `/classify` mengikuti implementasi aktual di `apps/ai-service/app/main.py`.
+
+### 6.1 `GET /health` *(Aktif)*
+```json
+{
+  "status": "ok"
+}
+```
+
+### 6.2 `POST /classify` *(Aktif)*
+**Request:**
+```json
+{
+  "text": "laku soto ayam 3 porsi 30rb"
+}
+```
+**Response `200 OK`:**
+```json
+{
+  "intent": "pemasukan",
+  "confidence": 0.924,
+  "perlu_konfirmasi": false
+}
+```
+**Error aktual FastAPI:** `422` (`VALIDATION_ERROR`), `503` (`MODEL_NOT_READY`), `500` (`INTERNAL_ERROR`) — Backend menormalisasinya menjadi `{ "status": "fail" | "error", "message": "..." }` sebelum dikirim ke Frontend.
+
+### 6.3 `POST /extract` *(Rencana)*
+**Request (contoh `pemasukan`):**
+```json
+{
+  "text": "Terjual 3 soto ayam & 2 es teh",
+  "intent": "pemasukan",
+  "reference_date": "2026-12-03",
+  "menus": [
+    { "id": "M001", "name": "Soto Ayam", "price": 10000 },
+    { "id": "M012", "name": "Teh Es", "price": 3000 }
+  ]
+}
+```
+
+**Response `200 OK` (`intent: "pemasukan"`):**
+```json
+{
+  "intent": "pemasukan",
+  "tanggal": "2026-12-03",
+  "items": [
+    { "menu_id": "M001", "menu_name": "Soto Ayam", "quantity": 3 },
+    { "menu_id": "M012", "menu_name": "Teh Es", "quantity": 2 }
+  ],
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+
+**Response `200 OK` (`intent: "pengeluaran"`):**
+```json
+{
+  "intent": "pengeluaran",
+  "tanggal": "2026-12-03",
+  "items": [
+    { "item": "Ayam 2 kg", "harga": 74000 },
+    { "item": "Minyak goreng", "harga": 19000 }
+  ],
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+
+**Response `200 OK` (`intent: "rekap"`):**
+```json
+{
+  "intent": "rekap",
+  "period": "minggu",
+  "start_date": "2026-11-27",
+  "end_date": "2026-12-03",
+  "metric": "top_menu",
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+*(Nilai `metric` yang didukung: `"ringkasan"`, `"pemasukan"`, `"pengeluaran"`, `"untung_kotor"`, `"top_menu"`, `"sentimen"`.)*
+
+---
+
+### 6.4 Analisis Sentimen Ulasan *(Untuk Halaman `Ulasan` & Kartu Sentimen `Dashboard`)*
+
+#### `POST /sentiment`
+
+Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model pada probabilitas kelas positif. `confidence` berisi probabilitas kelas yang dipilih. Model saat ini memprediksi `positif` dan `negatif`, dengan `netral: 0` pada ringkasan. Format error mengikuti skema AI Service pada bagian ini.
+
+**Request Body:**
+```json
+{
+  "reviews": [
+    { "id": "REV-001", "text": "Kuah sotonya segar banget, harga ramah di kantong." }
+  ]
+}
+```
+**Response `200 OK`:**
+```json
+{
+  "results": [
+    { "id": "REV-001", "sentiment": "positif", "confidence": 0.94 }
+  ],
+  "summary": { "positif": 1, "netral": 0, "negatif": 0 }
+}
+```
+
+---
+
+## 7. Catatan Environment
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
 | `200` | `success` | Request berhasil (`GET`, update, delete, logout, atau konfirmasi chat ditolak). |

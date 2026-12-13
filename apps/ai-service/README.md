@@ -2,7 +2,26 @@
 
 ## Masalah yang diselesaikan model
 
-Pak Tommy mencatat transaksi warung saat sempat, sehingga sebagian transaksi terlewat ketika warung sibuk. Model mengarahkan pesan chat Agentris ke alur yang sesuai lewat empat label `pemasukan`, `pengeluaran`, `rekap`, dan `di_luar_konteks`.
+Sebelum memakai Agentris, Pak Tommy mencatat penjualan Soto Batok & Penyetan Pak Tris secara manual di Excel saat sempat. Ketika warung sibuk, sebagian transaksi terlewat dan rekap usaha menjadi kurang lengkap. Model intent mengelompokkan pesan Pak Tommy ke dalam empat kategori, yaitu `pemasukan`, `pengeluaran`, `rekap`, dan `di_luar_konteks`. Model sentimen mengelompokkan ulasan pelanggan menjadi `positif` atau `negatif`.
+
+## Model yang dipakai FastAPI
+
+| Endpoint | Model yang diuji di API lokal | File di folder `models/` |
+| :--- | :--- | :--- |
+| `POST /classify` | Intent v5, TF-IDF kata dan karakter, augmentasi, `sublinear_tf=True`, Logistic Regression `C=10`. Ambang konfirmasi 0,66. | `intent_model.joblib` dan [intent_config.json](models/intent_config.json) dari proses training yang sama |
+| `POST /sentiment` | Sentimen V6 gabungan, ambang positif 0,51940 (dibulatkan). | `sentiment_model.joblib` |
+
+**Unduhan model ML di Google Drive.** Tautan unduh belum tersedia. Akses untuk `capstone@student.devacademy.id` belum terverifikasi. Paket untuk menjalankan kedua endpoint memerlukan tiga file pada tabel. Selama tautan belum tersedia, ketiganya dapat dibuat melalui langkah training di bawah.
+
+## Struktur folder
+
+| Folder | Isi |
+| :--- | :--- |
+| `app/` | Endpoint FastAPI, skema API, dan kode inference |
+| `training/` | Skrip pelatihan intent dan sentimen beserta kode tuning |
+| `reports/` | Laporan tuning sentimen V5 dan perbandingan kandidat V6 |
+| `models/` | Joblib aktif dan konfigurasi model |
+| `models/archive/` | Joblib model sebelumnya untuk pembanding dan cadangan |
 
 ## Mulai cepat di Windows
 
@@ -20,11 +39,13 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
    .\venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-   Perintah dalam panduan ini bisa dijalankan langsung dengan Python dari `venv`. Kalau ingin mengaktifkan `venv`, gunakan `.\venv\Scripts\Activate.ps1` di PowerShell atau `venv\Scripts\activate.bat` di CMD.
+   Untuk mengaktifkan `venv` di PowerShell, jalankan `.\venv\Scripts\Activate.ps1`. Jika memakai Command Prompt (CMD), jalankan perintah berikut dari folder `apps\ai-service`.
 
-2. **Siapkan model hasil training.** Taruh `intent_model.joblib` dan `intent_config.json` dari satu proses training di `apps/ai-service/models/`. Jika paket model belum tersedia, kamu bisa membuat kedua file dengan [menjalankan ulang training](#menjalankan-ulang-training).
+   ```cmd
+   venv\Scripts\activate.bat
+   ```
 
-   Tautan unduh Google Drive akan ditambahkan setelah paket model dibagikan.
+2. **Siapkan model.** Letakkan ketiga file pada tabel di atas di `apps/ai-service/models/`. Untuk membuatnya dari dataset repo, ikuti [training intent](#menjalankan-ulang-training) dan [training sentimen V6 gabungan](#melatih-dan-mengevaluasi-v6-gabungan).
 
 3. **Jalankan FastAPI.** Dari `apps/ai-service`, jalankan perintah berikut.
 
@@ -34,13 +55,13 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
 
    Jika `venv` sudah aktif, kamu juga bisa menjalankan `python -m uvicorn app.main:app`. API memuat model dan ambang konfirmasi saat mulai. Mulai ulang API setelah mengganti file model atau konfigurasi.
 
-4. **Coba model lewat Swagger.** Buka dokumentasi interaktif, pilih `POST /classify`, klik **Try it out**, isi JSON, lalu klik **Execute**. [Buka Swagger lokal](http://127.0.0.1:8000/docs)
+4. **Coba model lewat Swagger.** Pilih `POST /classify` untuk intent chat atau `POST /sentiment` untuk ulasan. Klik **Try it out**, isi JSON sesuai contoh di bawah, lalu klik **Execute**. [Buka Swagger lokal](http://127.0.0.1:8000/docs)
 
 ## Dokumentasi API
 
 ### `GET /health`
 
-Mengembalikan `200 OK` dengan `{"status":"ok"}` saat proses API hidup. Untuk memastikan model siap, coba `POST /classify`.
+Mengembalikan `200 OK` dengan `{"status":"ok"}` saat proses API hidup. Untuk memeriksa kesiapan kedua model, kirim contoh permintaan ke `POST /classify` dan `POST /sentiment`.
 
 ### `POST /classify`
 
@@ -64,6 +85,58 @@ Contoh respons `200 OK` dari pengujian lokal dengan model v5 dan ambang 0,66.
 
 Nilai `perlu_konfirmasi` menjadi `true` ketika `confidence` lebih rendah dari ambang di `models/intent_config.json`. Jika ambang gagal dimuat, API memakai nilai bawaan 0,60.
 
+### `POST /sentiment`
+
+Endpoint menerima 1–50 ulasan di dalam `reviews`. Setiap ulasan memerlukan `id` dan `text` sepanjang 1–2.000 karakter. Model memilih label `positif` jika probabilitas positif melebihi ambang yang tersimpan dalam Joblib. Respons mengikuti urutan input. Nilai `confidence` adalah probabilitas kelas yang dipilih, dan `netral` selalu 0 karena model memakai dua kelas. [Kontrak API sentimen](../../docs/API_CONTRACT.md#64-analisis-sentimen-ulasan-untuk-halaman-ulasan--kartu-sentimen-dashboard)
+
+Di Swagger, buka `POST /sentiment`, klik **Try it out**, tempel JSON berikut, lalu klik **Execute**. Model memberi satu label per teks. Untuk mencoba ulasan “sotonya enak, tapi tidak ada tempat parkir”, contoh ini mengirim kedua opini sebagai dua entri terpisah. [Buka Swagger lokal](http://127.0.0.1:8000/docs)
+
+```json
+{
+  "reviews": [
+    { "id": "U1-rasa", "text": "sotonya enak" },
+    { "id": "U1-parkir", "text": "tidak ada tempat parkir" }
+  ]
+}
+```
+
+Contoh respons `200 OK` dari model V6 gabungan yang dimuat FastAPI lokal. `summary` menghitung entri yang dikirim, sehingga satu ulasan yang dipisah seperti di atas menyumbang dua hasil.
+
+```json
+{
+  "results": [
+    { "id": "U1-rasa", "sentiment": "positif", "confidence": 0.9388385544600599 },
+    { "id": "U1-parkir", "sentiment": "negatif", "confidence": 0.8202022558603546 }
+  ],
+  "summary": { "positif": 1, "netral": 0, "negatif": 1 }
+}
+```
+
+#### Melatih dan mengevaluasi V6 gabungan
+
+Jalankan di PowerShell dari folder `apps/ai-service`.
+
+```powershell
+.\venv\Scripts\python.exe training\train_sentiment.py
+```
+
+Skrip memakai **916 contoh latih** yang terdiri dari 92 teks publik SmSA, 800 ulasan sintetis dalam CSV, dan 24 contoh augmentasi tambahan saat training. Model memakai TF-IDF dan Logistic Regression dengan normalisasi teks, penanda negasi, dan pembobotan klausa kontras. Ambang positif dipilih dari prediksi *out-of-fold* pada data latih. Perintah di atas menulis hasil ke `models/sentiment_model.joblib`, menggantikan artefak sentimen yang akan dimuat saat FastAPI dimulai kembali. [Skrip training](training/train_sentiment.py) · [Contoh augmentasi](training/sentiment_augment.py)
+
+Terminal menampilkan akurasi dan Macro F1 untuk validasi silang lima fold, validasi, uji publik, uji skenario, dan uji eksternal. Tambahkan `--verbose` untuk rincian per kelas dan confusion matrix di tiap set evaluasi.
+
+#### Hasil evaluasi sentimen V6
+
+Kolom **API lokal** berasal dari prediksi `POST /sentiment` dengan `sentiment_model.joblib` pada keempat split V6. Kolom **eksperimen** berasal dari entri `evaluation.v6_gabungan` dalam laporan JSON. Eksperimen itu melatih kandidat gabungan pada 892 contoh dengan ambang 0,50. Di antara dua kandidat dalam laporan tersebut, `v6_publik` memperoleh Macro F1 validasi tertinggi. [Laporan perbandingan kandidat V6](reports/sentiment_v6_evaluation.json)
+
+| Set evaluasi | Benar / jumlah (API lokal) | Akurasi API lokal | Macro F1 API lokal | Akurasi eksperimen | Macro F1 eksperimen |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Validasi SmSA | 58/58 | 100% | 1,000 | 89,7% | 0,897 |
+| Uji publik SmSA | 54/56 | 96,4% | 0,964 | 96,4% | 0,964 |
+| Uji skenario sintetis | 34/40 | 85,0% | 0,850 | 77,5% | 0,771 |
+| Uji eksternal Google Maps dan GoFood | 50/50 | 100% | 1,000 | 96,0% | 0,740 |
+
+Uji eksternal berisi **49 ulasan positif dan 1 negatif**. Model aktif mengenali satu-satunya ulasan negatif, sehingga bukti untuk kelas negatif pada pelanggan nyata masih terbatas. SHA-256 `sentiment_model.joblib` yang menghasilkan kolom API lokal adalah `0422d7ddaf5cff610021eb8b7857140e70e0b67d1f7ca250d90f7bace8dd6362`. [Pembagian dataset V6](../../data-science/datasets/sentiment/SPLIT.md)
+
 ### Kode galat
 
 Respons galat memuat `error.code` dan `error.message`.
@@ -81,6 +154,9 @@ Respons galat memuat `error.code` dan `error.message`.
 | Item | Sumber | Catatan |
 | :--- | :--- | :--- |
 | Dataset intent | [CSV dan panduan label](../../data-science/datasets/intent/README.md) | 840 pesan sintetis berdasarkan alur penggunaan Agentris |
+| Ulasan publik SmSA (IndoNLU) | [Sumber dan atribusi](../../data-science/datasets/sentiment/README.md) | V6 memakai 92 teks untuk training, 58 untuk validasi, dan 56 untuk uji publik |
+| Ulasan dan skenario sintetis | [Pembagian CSV](../../data-science/datasets/sentiment/SPLIT.md) · [Augmentasi saat training](training/sentiment_augment.py) | 800 contoh latih dalam CSV, 24 contoh latih tambahan, dan 40 skenario uji terpisah |
+| Ulasan pelanggan Pak Tris | [Dataset sentimen](../../data-science/datasets/sentiment/README.md) | 43 ulasan Google Maps dan 7 GoFood, khusus untuk uji eksternal. CSV memakai ID ulasan tanpa kolom nama akun. |
 | scikit-learn, pandas, NumPy, joblib | PyPI · [versi di requirements.txt](requirements.txt) | Pelatihan, pembacaan CSV, evaluasi ambang, dan penyimpanan model |
 | FastAPI | PyPI · [versi di requirements.txt](requirements.txt) | REST API |
 
@@ -112,7 +188,7 @@ Dari `apps/ai-service`, jalankan perintah berikut di PowerShell. Evaluasi menggu
 .\venv\Scripts\python.exe training\train_intent.py
 ```
 
-Training penuh menampilkan perbandingan macro F1 antarvarian, hasil pada data uji, laporan per kelas, dan daftar salah prediksi. Skrip menyimpan varian terpilih ke `models/intent_model.joblib` dan `models/intent_config.json`. Gunakan opsi `--compare-v3` untuk membandingkan kandidat memakai data latih dan validasi. [Skrip training](training/train_intent.py)
+Output default menampilkan jumlah pesan uji, varian terpilih, Macro F1, akurasi uji, precision, recall, F1-score dan support per kelas, confusion matrix uji, tabel ambang konfirmasi, serta lokasi file hasil. Pada confusion matrix, baris menunjukkan label aktual dan kolom menunjukkan prediksi. Pada tabel ambang, `Akurasi lolos` adalah akurasi pesan yang diproses tanpa konfirmasi. Tambahkan `--verbose` untuk melihat tabel seluruh varian dan daftar salah prediksi. Skrip menyimpan hasil ke `models/intent_model.joblib` dan `models/intent_config.json`. Opsi `--compare-v3` menampilkan tabel perbandingan dari data latih dan validasi. [Skrip training](training/train_intent.py)
 
 ### Perbandingan model hingga v4
 
@@ -157,7 +233,9 @@ Untuk model v4, training memilih ambang dari prediksi *out-of-fold* pada data la
 
 ### Uji 10 pesan di luar konteks
 
-Endpoint `/classify` mengembalikan HTTP 200, intent `di_luar_konteks`, dan `perlu_konfirmasi: false` untuk seluruh **10 dari 10** pesan dengan ID `SYN-LK-175` sampai `SYN-LK-179` dan `SYN-LK-186` sampai `SYN-LK-190`. Uji ini mencatat keluaran AI Service. Respons chat dan pemanggilan tool dicatat pada uji integrasi aplikasi. [Skenario dan hasil yang diharapkan](../../data-science/datasets/intent/SPLIT.md#uji-batas-konteks-aplikasi).
+Dengan model intent v5 dan ambang 0,66, `POST /classify` mengembalikan HTTP 200, intent `di_luar_konteks`, dan `perlu_konfirmasi: false` untuk **10 dari 10** pesan dengan ID `SYN-LK-175` sampai `SYN-LK-179` dan `SYN-LK-186` sampai `SYN-LK-190`. [Skenario uji](../../data-science/datasets/intent/SPLIT.md#uji-batas-konteks-aplikasi)
+
+**Uji chat aplikasi masih tertunda.** Route backend `POST /api/chat` belum tersedia. Uji integrasi perlu memeriksa apakah chat mengarahkan pengguna kembali ke urusan warung dan memastikan tidak ada tool yang membuat draf, menyimpan transaksi, atau menjalankan rekap untuk sepuluh pesan tersebut. [Kontrak alur chat](../../docs/API_CONTRACT.md#4-alur-kerja-ai-chatbot-ringkas)
 
 ### Eksperimen arah uang v5
 
@@ -169,7 +247,7 @@ Jalankan perbandingan dari `apps/ai-service`.
 .\venv\Scripts\python.exe training\train_intent.py --compare-v5
 ```
 
-Kedua varian memakai `C=10`, `sublinear_tf=False`, augmentasi yang sama, dan pembagian *grouped CV* yang sama. Laporan terminal memuat Macro F1, jumlah prediksi `pemasukan` dan `pengeluaran` yang tertukar, dan metrik per kelas pada data validasi. Mode ini memakai data latih dan validasi serta hanya mencetak hasil.
+Kedua varian memakai `C=10`, `sublinear_tf=False`, augmentasi yang sama, dan pembagian *grouped CV* yang sama. Laporan terminal memuat Macro F1 dan jumlah prediksi `pemasukan` dan `pengeluaran` yang tertukar. Tambahkan `--verbose` untuk metrik per kelas dan contoh salah prediksi. Mode ini memakai data latih dan validasi serta hanya mencetak hasil.
 
 | Varian | Macro F1 grouped CV | Macro F1 validasi | Arah uang tertukar (validasi) | F1 di luar konteks (validasi) |
 | :--- | ---: | ---: | ---: | ---: |
@@ -178,10 +256,58 @@ Kedua varian memakai `C=10`, `sublinear_tf=False`, augmentasi yang sama, dan pem
 
 Pada 88 pesan validasi, Macro F1 v5 naik dari 0,929 ke 0,931 dan kesalahan arah uang turun dari tiga menjadi dua. Satu pesan pengeluaran lain terbaca sebagai `di_luar_konteks`, sehingga kedua varian memperoleh akurasi yang sama, 93,2% (82 dari 88 pesan). Data validasi ini juga dipakai untuk meninjau aturan v5.
 
-Berdasarkan perbandingan ini, v4 dipilih untuk deployment API. V5 tetap menjadi kandidat untuk diuji pada pesan baru.
+**Hasil intent v5 yang dipakai API lokal.** Artefak aktif memakai normalisasi v5, n-gram karakter, augmentasi, `sublinear_tf=True`, `C=10`, dan ambang konfirmasi **0,66**. Pada 144 pesan di `intent_test.csv`, endpoint `/classify` memberi **140 prediksi benar (akurasi 97,2%, Macro F1 0,971)**. Set uji sintetis ini juga dipakai dalam evaluasi v4. [Konfigurasi aktif](models/intent_config.json) · [Data uji](../../data-science/datasets/intent/intent_test.csv)
 
-## Fitur tambahan
+## Arsip evaluasi model sentimen V5
 
-### Model sentimen ulasan
+Eksperimen V5 memakai 200 baris dengan `source == "public_smsa"` dari split `train`, terdiri dari 68 ulasan utuh dan 132 kutipan kata demi kata. Pipeline menerima `text` sebagai fitur dan `sentiment` sebagai label. Evaluasi versi yang dipakai FastAPI tercantum di [hasil sentimen V6](#hasil-evaluasi-sentimen-v6).
 
-Klasifikasi sentimen ulasan merupakan fitur tambahan pada Project Plan.
+Untuk mengulangi eksperimen V5, gunakan salinan repo dengan riwayat Git dan folder `models/` tanpa model sentimen terpasang, lalu jalankan `.\venv\Scripts\python.exe training\train_sentiment.py --v5` dari `apps/ai-service`. Mode V5 membaca dataset dari commit lokal `18743db` dan menulis ke lokasi artefak yang juga dipakai V6. Jika memakai folder CSV V5 lokal, berikan lokasinya lewat `--data`.
+
+Output default menampilkan keputusan model, ambang sentimen, jumlah data dan metrik tiap set evaluasi, serta laporan per kelas dan confusion matrix uji publik. Tambahkan `--verbose` untuk melihat detail kandidat, laporan semua set, dan contoh salah prediksi di terminal. Laporan JSON V5 memuat konfigurasi, hasil tiap fold, pemindaian ambang OOF, metrik per kelas, confusion matrix, dan ID salah prediksi validasi. [Skrip training](training/train_sentiment.py) · [Laporan lengkap tuning V5](reports/sentiment_tuning_report.json)
+
+### Pencarian bertahap dan threshold
+
+Audit V5 memakai 200 data latih SmSA, 100 validation, 100 test, dan 50 external test. Distribusi external test terdiri dari 49 positif dan satu negatif. Pemeriksaan lintas split mencakup `id`, `group_id`, dan kesamaan teks setelah NFKC, casefold, serta normalisasi spasi. Hash setiap CSV dicatat di laporan. [Laporan dataset dan evaluasi V5](reports/sentiment_tuning_report.json)
+
+Seluruh fold memakai `StratifiedGroupKFold` lima fold dengan seed 42. Setiap fit menjalankan preprocessing, TF-IDF, dan classifier di dalam pipeline pada bagian latih fold. Pencarian memakai Python 3.13.2 dan scikit-learn 1.9.1.
+
+1. **Penyaringan fitur** menguji 51 konfigurasi. Fitur kata memakai rentang `(1,1)`, `(1,2)`, dan `(1,3)`. Fitur karakter memakai `(2,5)`, `(2,6)`, `(3,5)`, `(3,6)`, dan `(4,6)` dengan analyzer `char` dan `char_wb`. Varian preprocessing mencakup dasar, normalisasi penuh, dan normalisasi selektif.
+2. **Tuning parameter** menambahkan 269 konfigurasi unik. Pencarian parameter memakai perubahan satu parameter dan sampling ber-seed. Rentang `C` mencakup 0,05 hingga 32 untuk Logistic Regression dan Linear SVM. Pengujian mencakup `sublinear_tf`, `min_df` 1–3, `max_df` 0,75–1, norma L1 dan L2 serta tanpa normalisasi, dan empat pilihan `class_weight`. Gabungan TF-IDF menggunakan FeatureUnion dengan bobot kata 1 dan bobot karakter 0,25–2,5. Lima belas konfigurasi tambahan memakai TF-IDF unigram–bigram dari 24 kata terakhir sebagai fitur tersendiri, dengan bobot 0,25–1,5 dan `C` 0,5, 1 atau 3.
+3. **Negasi** diuji sebagai opsi. Pemrosesan mempertahankan teks dan menambahkan penanda untuk kata yang tercakup negator, misalnya `neg_tidak_manis` pada «nggak terlalu manis». Cakupan maksimal tiga token dan berhenti pada tanda baca atau penghubung seperti «tapi». Frasa seperti «tidak cuma» dan «tidak sengaja» dikecualikan. [Kode preprocessing](app/sentiment_preprocessing.py)
+4. **Evaluasi shortlist** menerapkan kalibrasi sigmoid pada Linear SVM dengan split grup di dalam data latih. Ambang dipilih dengan Macro F1 dari prediksi OOF training. Pencarian mencoba titik tengah probabilitas berurutan dalam rentang 0,30–0,70 serta 0,50. Jika skornya seri, accuracy dan jarak ke 0,50 menentukan pilihan. Untuk skor CV kandidat berambang, setiap fold luar memakai ambang yang dipilih dari OOF bagian latih fold itu. Threshold untuk validation dan deployment dihitung dari OOF seluruh data latih. Jika kandidat tunggal belum memenuhi kriteria promosi dan target 90% pada validation, skrip menguji dua ensemble soft voting dengan bobot 50:50 dan 75:25.
+
+Laporan menampilkan skor setiap kandidat shortlist pada ambang 0,50 dan ambang hasil OOF. Macro F1 CV dan validation memiliki bobot sama dalam pemilihan, lalu standar deviasi CV yang lebih rendah dan accuracy dipakai saat seri. Promosi mensyaratkan Macro F1 CV dan validation minimal setara dengan model pembanding aktif serta kenaikan rata-rata keduanya. Skor CV berperan dalam pencarian konfigurasi. Test dan external test dibaca oleh skrip setelah keputusan final ditetapkan. Kedua set uji V5 pernah dipakai pada evaluasi model sebelumnya.
+
+### Hasil pemilihan dan evaluasi
+
+Model final memakai Logistic Regression `C=3` dengan TF-IDF kata `(1,2)` dan karakter `(3,5)` dengan `char_wb` dari seluruh ulasan. Cabang tambahan memakai TF-IDF kata `(1,2)` dari 24 kata terakhir dengan bobot 1,5. Konfigurasi memakai preprocessing dasar, `sublinear_tf=False`, `min_df=1`, `max_df=1.0`, norma L2, bobot kelas bawaan, dan threshold 0,50. Model sebelumnya memakai fitur seluruh ulasan yang sama dengan `C=1`. Baseline memakai unigram–bigram kata dan `C=1`.
+
+Pada eksperimen V5, skor pemilihan model sebelumnya adalah 0,866 dan model final 0,882. Macro F1 CV dan validation naik, dengan keputusan dikunci sebelum evaluasi holdout. Standar deviasi antar-fold naik dari 0,034 ke 0,071. Pada pengulangan yang tercatat di laporan tuning, skrip mempertahankan model V5 terpasang.
+
+| Evaluasi | Macro F1 baseline | Macro F1 sebelumnya | Macro F1 final | Accuracy sebelumnya → final |
+| :--- | ---: | ---: | ---: | ---: |
+| 5-fold CV, rata-rata ± SD | 0,838 ± 0,068 | 0,843 ± 0,034 | 0,854 ± 0,071 | 84,5% → 85,5% |
+| Validation (100) | 0,869 | 0,889 | 0,910 | 89% → 91% |
+| Test publik (100) | 0,840 | 0,850 | 0,860 | 85% → 86% |
+| External test Pak Tris (50) | 0,616 | 0,684 | 0,479 | 94% → 92% |
+
+| Set | Kelas | Precision | Recall | F1 | Support |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Validation | Negatif | 0,860 | 0,980 | 0,916 | 50 |
+| Validation | Positif | 0,977 | 0,840 | 0,903 | 50 |
+| Test | Negatif | 0,846 | 0,880 | 0,863 | 50 |
+| Test | Positif | 0,875 | 0,840 | 0,857 | 50 |
+| External test | Negatif | 0,000 | 0,000 | 0,000 | 1 |
+| External test | Positif | 0,979 | 0,939 | 0,958 | 49 |
+
+Confusion matrix final memakai urutan `[negatif, positif]` untuk baris aktual dan kolom prediksi. Validation menghasilkan `[[49, 1], [8, 42]]`, test publik `[[44, 6], [8, 42]]`, dan external test `[[0, 1], [3, 46]]`. Pada test publik, jumlah ulasan positif yang benar naik dari 40 ke 42 dan jumlah ulasan negatif yang benar turun dari 45 ke 44. Pada external test, model final melewatkan satu-satunya ulasan negatif. Target Macro F1 dan accuracy 90% tercapai pada validation. Accuracy test publik 86% dan Macro F1 0,860 masih di bawah target.
+
+### Analisis kesalahan validation
+
+Baseline salah pada 13 ulasan, model sebelumnya pada 11, dan model final pada 9. Pada model final, delapan ulasan positif terbaca negatif dan satu ulasan negatif terbaca positif.
+
+- `SMSA-TR-06598` berlabel positif dan menyebut tempat yang remang-remang sekaligus suasana yang nyaman. Model final memperbaiki prediksi menjadi positif.
+- `SMSA-TR-03325` berlabel negatif. Ulasan memuji tempat untuk nongkrong, lalu mengeluhkan makanan dan waktu penyajian. Model final memperbaiki prediksi menjadi negatif.
+- `SMSA-TR-08936` berlabel positif dan memuat ejaan informal seperti «ampe» serta perbandingan ukuran paket. Model final memprediksi negatif.
+- `SMSA-TR-03912` berlabel negatif. Ulasan menggambarkan suasana tenang yang berubah menjadi tidak nyaman. Model sebelumnya memprediksi negatif, dan model final memprediksi positif.
