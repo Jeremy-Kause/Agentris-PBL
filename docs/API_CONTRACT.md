@@ -141,7 +141,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | AI Service | `GET` | `/health` | Internal | Aktif | Cek proses FastAPI |
 | AI Service | `POST` | `/classify` | Internal | Aktif | Klasifikasi 4 intent (`pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`) |
 | AI Service | `POST` | `/extract` | Internal | Rencana | Ekstraksi item transaksi / parameter query rekap |
-| AI Service | `POST` | `/sentiment` | Internal | Rencana | Klasifikasi sentimen ulasan (`positif`, `netral`, `negatif`) |
+| AI Service | `POST` | `/sentiment` | Internal | Aktif | Klasifikasi sentimen ulasan (`positif`, `negatif`) |
 
 > Seluruh endpoint data memakai middleware `authenticateToken`. Baris bertanda Cookie (`owner`) juga memakai `authorizeRole('owner')`; role lain mendapat `403`.
 >
@@ -1123,13 +1123,58 @@ Kontrak internal antara **Backend (`apps/server`)** dan **AI Service (`apps/ai-s
   ]
 }
 ```
-**Response `200 OK`:**
-- `pemasukan`: `{ "intent": "pemasukan", "tanggal": "2026-12-03", "items": [{ "menu_id": "M001", "menu_name": "Soto Ayam", "quantity": 3 }], "needs_clarification": false }`
-- `pengeluaran`: `{ "intent": "pengeluaran", "tanggal": "2026-12-03", "items": [{ "item": "Ayam 2 kg", "harga": 74000 }], "needs_clarification": false }`
-- `rekap`: `{ "intent": "rekap", "period": "minggu", "start_date": "2026-11-27", "end_date": "2026-12-03", "metric": "ringkasan", "needs_clarification": false }`
 
-### 6.4 `POST /sentiment` *(Rencana)*
-**Request:**
+**Response `200 OK` (`intent: "pemasukan"`):**
+```json
+{
+  "intent": "pemasukan",
+  "tanggal": "2026-12-03",
+  "items": [
+    { "menu_id": "M001", "menu_name": "Soto Ayam", "quantity": 3 },
+    { "menu_id": "M012", "menu_name": "Teh Es", "quantity": 2 }
+  ],
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+
+**Response `200 OK` (`intent: "pengeluaran"`):**
+```json
+{
+  "intent": "pengeluaran",
+  "tanggal": "2026-12-03",
+  "items": [
+    { "item": "Ayam 2 kg", "harga": 74000 },
+    { "item": "Minyak goreng", "harga": 19000 }
+  ],
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+
+**Response `200 OK` (`intent: "rekap"`):**
+```json
+{
+  "intent": "rekap",
+  "period": "minggu",
+  "start_date": "2026-11-27",
+  "end_date": "2026-12-03",
+  "metric": "top_menu",
+  "needs_clarification": false,
+  "clarification_reason": null
+}
+```
+*(Nilai `metric` yang didukung: `"ringkasan"`, `"pemasukan"`, `"pengeluaran"`, `"untung_kotor"`, `"top_menu"`, `"sentimen"`.)*
+
+---
+
+### 6.4 Analisis Sentimen Ulasan *(Untuk Halaman `Ulasan` & Kartu Sentimen `Dashboard`)*
+
+#### `POST /sentiment`
+
+Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model pada probabilitas kelas positif. `confidence` berisi probabilitas kelas yang dipilih. Model saat ini memprediksi `positif` dan `negatif`, dengan `netral: 0` pada ringkasan. Format error mengikuti skema AI Service pada bagian ini.
+
+**Request Body:**
 ```json
 {
   "reviews": [

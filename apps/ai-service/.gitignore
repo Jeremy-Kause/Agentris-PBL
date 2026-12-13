@@ -6,8 +6,8 @@ __pycache__/
 !.env.example
 
 # artefak model (dibagikan lewat Google Drive, bukan Git)
-models/*.joblib
-models/*.pkl
+models/**/*.joblib
+models/**/*.pkl
 
 # alat bantu
 .pytest_cache/

@@ -1,143 +1,205 @@
+# Pipeline normalisasi teks untuk klasifikasi intent.
+# Penting: fungsi `normalize_text*` di level modul direferensikan langsung oleh file
+# joblib scikit-learn, sehingga nama dan perilakunya harus tetap sama agar model lama tetap bisa dimuat.
+
 import re
 
-# Satu fungsi ini dipakai saat training DAN saat API berjalan,
-# supaya pipeline teksnya identik.
-_NOMINAL = re.compile(r"\b\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)?\b")
-_NON_WORD = re.compile(r"[^a-z\s]")
-_SPACES = re.compile(r"\s+")
+_NUMBER_WORDS = (
+    r"(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|"
+    r"sepuluh|sebelas|seratus|belas|puluh|ratus)"
+)
+
+_NON_WORD_PATTERN = re.compile(r"[^a-z\s]")
+_WHITESPACE_PATTERN = re.compile(r"\s+")
+_REPEATED_CHAR_PATTERN = re.compile(r"([a-z])\1{2,}")
+
+# --- V1 & V2: normalisasi nominal angka dan nominal huruf (baseline lama) ---
+
+_BASIC_NOMINAL_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)?\b")
+_SPELLED_NOMINAL_PATTERN = re.compile(rf"\b(?:{_NUMBER_WORDS}\s+)+(?:ribu|juta)\b")
 
 
+# V1 baseline: ubah ke huruf kecil, ganti nominal angka ("20rb", "17.000", "15k") jadi "nominal", lalu bersihkan simbol.
 def normalize_text(text: str) -> str:
     text = text.lower().strip()
-    text = _NOMINAL.sub(" nominal ", text)  # "20rb", "17.000", "15k" -> "nominal"
-    text = _NON_WORD.sub(" ", text)
-    return _SPACES.sub(" ", text).strip()
-
-# angka dalam huruf ("tujuh puluh dua ribu") dianggap nominal ---
-_KATA_ANGKA = r"(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|seratus|belas|puluh|ratus)"
-_HURUF = re.compile(rf"\b(?:{_KATA_ANGKA}\s+)+(?:ribu|juta)\b")
+    text = _BASIC_NOMINAL_PATTERN.sub(" nominal ", text)
+    text = _NON_WORD_PATTERN.sub(" ", text)
+    return _WHITESPACE_PATTERN.sub(" ", text).strip()
 
 
+# V2: perluas V1 dengan mengenali nominal dalam bentuk huruf (mis. "tujuh puluh dua ribu").
 def normalize_text_v2(text: str) -> str:
-    text = _HURUF.sub(" nominal ", text.lower())
+    text = _SPELLED_NOMINAL_PATTERN.sub(" nominal ", text.lower())
     return normalize_text(text)
 
 
-_HARI_TANGGAL = r"(?:0?[1-9]|[12]\d|3[01])"
-_BULAN_TANGGAL = r"(?:0?[1-9]|1[0-2])"
-_TANGGAL_V3 = re.compile(
-    rf"\b(?:(?:(?:tgl|tanggal)\s+)?{_HARI_TANGGAL}[/-]{_BULAN_TANGGAL}[/-]20\d{{2}}"
-    rf"|(?:tgl|tanggal)\s+{_HARI_TANGGAL})\b(?![.,/:-]\d)"
+# --- V3: tanggal, waktu, tahun, awalan Rp, huruf berulang, dan singkatan ---
+
+_DAY_PATTERN = r"(?:0?[1-9]|[12]\d|3[01])"
+_MONTH_PATTERN = r"(?:0?[1-9]|1[0-2])"
+
+_DATE_V3_PATTERN = re.compile(
+    rf"\b(?:(?:(?:tgl|tanggal)\s+)?{_DAY_PATTERN}[/-]{_MONTH_PATTERN}[/-]20\d{{2}}"
+    rf"|(?:tgl|tanggal)\s+{_DAY_PATTERN})\b(?![.,/:-]\d)"
 )
-_WAKTU_V3 = re.compile(r"\b(?:jam|pukul)\s+(?:[01]?\d|2[0-3])(?:[.:][0-5]\d)?\b(?![.:]\d)")
-_TAHUN_V3 = re.compile(r"\b(?:tahun|thn)\s+20\d{2}\b(?![.,]\d)")
-_NOMINAL_DIGIT_V3 = re.compile(r"\b(?:rp\.?\s*)?\d+(?:[.,]\d+)*(?:\s*(?:ribu|juta|rb|jt|k))?\b")
-_NOMINAL_HURUF_V3 = re.compile(
-    rf"\b(?:rp\.?\s*)?(?:seribu|sejuta|(?:{_KATA_ANGKA}\s+)+(?:ribu|juta|rb|jt|k))\b"
+_TIME_V3_PATTERN = re.compile(r"\b(?:jam|pukul)\s+(?:[01]?\d|2[0-3])(?:[.:][0-5]\d)?\b(?![.:]\d)")
+_YEAR_V3_PATTERN = re.compile(r"\b(?:tahun|thn)\s+20\d{2}\b(?![.,]\d)")
+_DIGIT_NOMINAL_V3_PATTERN = re.compile(
+    r"\b(?:rp\.?\s*)?\d+(?:[.,]\d+)*(?:\s*(?:ribu|juta|rb|jt|k))?\b"
 )
-_HURUF_BERULANG = re.compile(r"([a-z])\1{2,}")
-_SINGKATAN_V3 = {
-    "tlg": "tolong", "tolg": "tolong", "tlong": "tolong",
-    "ctt": "catat", "catet": "catat", "ctat": "catat",
-    "blnja": "belanja", "belnja": "belanja",
-    "trf": "transfer", "tf": "transfer", "brp": "berapa",
-    "ga": "tidak", "gak": "tidak", "nggak": "tidak", "gk": "tidak",
-    "udh": "sudah", "sdh": "sudah", "dgn": "dengan", "yg": "yang", "utk": "untuk",
-    "td": "tadi", "bln": "bulan", "rkap": "rekap",
-    "pngeluaran": "pengeluaran", "pengluaran": "pengeluaran", "pngluaran": "pengeluaran",
-    "pmasukan": "pemasukan", "pemasukn": "pemasukan",
-    "bru": "baru", "byr": "bayar", "nti": "nanti",
+_SPELLED_NOMINAL_V3_PATTERN = re.compile(
+    rf"\b(?:rp\.?\s*)?(?:seribu|sejuta|(?:{_NUMBER_WORDS}\s+)+(?:ribu|juta|rb|jt|k))\b"
+)
+
+_SLANG_MAP_V3: dict[str, str] = {
+    "tlg": "tolong",
+    "tolg": "tolong",
+    "tlong": "tolong",
+    "ctt": "catat",
+    "catet": "catat",
+    "ctat": "catat",
+    "blnja": "belanja",
+    "belnja": "belanja",
+    "trf": "transfer",
+    "tf": "transfer",
+    "brp": "berapa",
+    "ga": "tidak",
+    "gak": "tidak",
+    "nggak": "tidak",
+    "gk": "tidak",
+    "udh": "sudah",
+    "sdh": "sudah",
+    "dgn": "dengan",
+    "yg": "yang",
+    "utk": "untuk",
+    "td": "tadi",
+    "bln": "bulan",
+    "rkap": "rekap",
+    "pngeluaran": "pengeluaran",
+    "pengluaran": "pengeluaran",
+    "pngluaran": "pengeluaran",
+    "pmasukan": "pemasukan",
+    "pemasukn": "pemasukan",
+    "bru": "baru",
+    "byr": "bayar",
+    "nti": "nanti",
 }
-_ORG_LAIN = re.compile(
+
+
+def _normalize_text_v3(text: str, *, include_question_token: bool) -> str:
+    text = text.lower()
+    text = _DATE_V3_PATTERN.sub(" tanggal ", text)
+    text = _TIME_V3_PATTERN.sub(" waktu ", text)
+    text = _YEAR_V3_PATTERN.sub(" tahun ", text)
+    text = _SPELLED_NOMINAL_V3_PATTERN.sub(" nominal ", text)
+    text = _DIGIT_NOMINAL_V3_PATTERN.sub(" nominal ", text)
+    if include_question_token:
+        text = text.replace("?", " tanya ")
+    text = _REPEATED_CHAR_PATTERN.sub(r"\1", text)
+    tokens = _NON_WORD_PATTERN.sub(" ", text).split()
+    return " ".join(_SLANG_MAP_V3.get(token, token) for token in tokens)
+
+
+# V3: normalisasi tanggal, waktu, nominal, huruf berulang, dan singkatan umum.
+def normalize_text_v3(text: str) -> str:
+    return _normalize_text_v3(text, include_question_token=False)
+
+
+# Varian V3 yang mempertahankan tanda tanya '?' sebagai token "tanya".
+def normalize_text_v3_tanya(text: str) -> str:
+    return _normalize_text_v3(text, include_question_token=True)
+
+
+# --- V4: penanda konteks non-warung (organisasi lain, matematika, nominal belum disebut) ---
+
+_EXTERNAL_ORG_PATTERN = re.compile(
     r"\b(?:masjid|takmir|dkm|majelis|gereja|vihara|posyandu|osis|bem|ukm|panti|yayasan|"
     r"serikat|teater|komunitas|komite|koperasi|bumdes|arisan|karang taruna|pkk|dasawisma|"
     r"pramuka|gugus|desa|dusun|kelurahan|ormas|perkumpulan|paguyuban|himpunan|ikatan|"
     r"rt|rw|panitia|alumni|reuni)\b"
 )
-_PECAHAN = re.compile(rf"\b{_KATA_ANGKA}\s+per\s+{_KATA_ANGKA}\b")
-_NON_UANG = re.compile(r"\b(?:kalori|persen|penjumlahan|pengurangan|pecahan)\b")
-_TANPA_NOMINAL = re.compile(
-    r"\b(?:nominal|nomnl|jumlah|angka|harga)\w*\s+(?:\w+\s+){0,2}?(?:belum|nanti|nti|nyusul|menyusul)\b")
-
-def _normalize_text_v3(text: str, token_tanya: bool) -> str:
-    text = text.lower()
-    text = _TANGGAL_V3.sub(" tanggal ", text)
-    text = _WAKTU_V3.sub(" waktu ", text)
-    text = _TAHUN_V3.sub(" tahun ", text)
-    text = _NOMINAL_HURUF_V3.sub(" nominal ", text)
-    text = _NOMINAL_DIGIT_V3.sub(" nominal ", text)
-    if token_tanya:
-        text = text.replace("?", " tanya ")
-    text = _HURUF_BERULANG.sub(r"\1", text)
-    tokens = _NON_WORD.sub(" ", text).split()
-    return " ".join(_SINGKATAN_V3.get(token, token) for token in tokens)
+_FRACTION_PATTERN = re.compile(rf"\b{_NUMBER_WORDS}\s+per\s+{_NUMBER_WORDS}\b")
+_NON_FINANCE_UNIT_PATTERN = re.compile(r"\b(?:kalori|persen|penjumlahan|pengurangan|pecahan)\b")
+_DEFERRED_NOMINAL_PATTERN = re.compile(
+    r"\b(?:nominal|nomnl|jumlah|angka|harga)\w*\s+(?:\w+\s+){0,2}?(?:belum|nanti|nti|nyusul|menyusul)\b"
+)
 
 
-def normalize_text_v3(text: str) -> str:
-    return _normalize_text_v3(text, token_tanya=False)
-
-
-def normalize_text_v3_tanya(text: str) -> str:
-    return _normalize_text_v3(text, token_tanya=True)
-
+# V4: tandai organisasi non-warung, topik matematika, dan nominal yang belum disebut sebelum V3.
 def normalize_text_v4(text: str) -> str:
     text = text.lower()
-    text = _ORG_LAIN.sub(" organisasilain ", text)
-    text = _PECAHAN.sub(" matematika ", text)
-    text = _NON_UANG.sub(" matematika ", text)
-    text = _TANPA_NOMINAL.sub(" tanpanominal ", text)
-    return _normalize_text_v3(text, token_tanya=False)
+    text = _EXTERNAL_ORG_PATTERN.sub(" organisasilain ", text)
+    text = _FRACTION_PATTERN.sub(" matematika ", text)
+    text = _NON_FINANCE_UNIT_PATTERN.sub(" matematika ", text)
+    text = _DEFERRED_NOMINAL_PATTERN.sub(" tanpanominal ", text)
+    return _normalize_text_v3(text, include_question_token=False)
 
 
-_PELANGGAN = r"(?:pelanggan|pembeli|customer|konsumen|pemesan)"
-_PEMASOK = r"(?:pemasok|supplier|grosir|agen|distributor|penjual|vendor)"
-_PIHAK_LAIN = rf"(?:{_PELANGGAN}|{_PEMASOK})"
-_KAS_USAHA = (
+# --- V5 (aktif di produksi): penanda arah aliran uang dari sudut pandang warung ---
+
+_CUSTOMER = r"(?:pelanggan|pembeli|customer|konsumen|pemesan)"
+_SUPPLIER = r"(?:pemasok|supplier|grosir|agen|distributor|penjual|vendor)"
+_COUNTERPARTY = rf"(?:{_CUSTOMER}|{_SUPPLIER})"
+
+_BUSINESS_ACCOUNT = (
     r"(?:kas|rekening|saldo(?: rekening| kas)?|laci(?: kas)?|dompet digital)"
     r"\s+(?:warung|usaha|toko|kedai|jualan|dagang|lapak)"
 )
-_WARUNG = rf"(?:{_KAS_USAHA}|warung|kedai|lapak)"
-_PEMBAYARAN = (
-    r"(?:bayar|membayar|dibayar|kubayar|kirim|ngirim|mengirim|dikirim|transfer|mentransfer|ditransfer|setor|menyetor)"
+_WARUNG = rf"(?:{_BUSINESS_ACCOUNT}|warung|kedai|lapak)"
+
+_PAYMENT_VERBS = (
+    r"(?:bayar|membayar|dibayar|kubayar|kirim|ngirim|mengirim|dikirim|"
+    r"transfer|mentransfer|ditransfer|setor|menyetor)"
 )
-_PENGEMBALIAN = (
+_REFUND_VERBS = (
     r"(?:refund|mengembalikan|dikembalikan|kukembalikan|kembalikan|balikin|dibalikin|dibalikkan|"
     r"(?:kirim|transfer|dikirim|ditransfer)\s+(?:balik|kembali)|(?:uang|dana|nominal)\s+kembali)"
 )
-_PERPINDAHAN_UANG = rf"(?:{_PEMBAYARAN}|{_PENGEMBALIAN})"
-_JEDA_ARAH = r"(?:\s+\w+){0,6}\s+"
-_KLAUSA_ARAH = re.compile(r"[^.!?;,\r\n]+\??")
-_ARAH_AMBIGU = re.compile(
+_MONEY_TRANSFER = rf"(?:{_PAYMENT_VERBS}|{_REFUND_VERBS})"
+
+# Izinkan jeda maksimal 6 kata antara pelaku, kata kerja transaksi, dan kas warung dalam satu klausa.
+_WORD_GAP = r"(?:\s+\w+){0,6}\s+"
+_CLAUSE_SPLIT_PATTERN = re.compile(r"[^.!?;,\r\n]+\??")
+_AMBIGUOUS_CLAUSE_PATTERN = re.compile(
     r"\b(?:apakah|berapa|kapan|bagaimana|gimana|rekap|jumlahkan|hitung total|"
     r"belum|tidak|tak|bukan|jangan|jika|kalau|akan)\b"
 )
-_ARAH_MASUK = re.compile(
-    rf"\b(?:{_PIHAK_LAIN}{_JEDA_ARAH}{_PERPINDAHAN_UANG}{_JEDA_ARAH}ke\s+{_WARUNG}"
-    rf"|{_PEMASOK}{_JEDA_ARAH}{_PENGEMBALIAN}{_JEDA_ARAH}ke\s+kas$"
-    rf"|(?:{_PERPINDAHAN_UANG}|masuk|mendarat){_JEDA_ARAH}ke\s+{_KAS_USAHA}"
-    rf"|{_KAS_USAHA}{_JEDA_ARAH}(?:bertambah|nambah|ketambahan|naik))\b"
+
+_INFLOW_PATTERN = re.compile(
+    rf"\b(?:{_COUNTERPARTY}{_WORD_GAP}{_MONEY_TRANSFER}{_WORD_GAP}ke\s+{_WARUNG}"
+    rf"|{_SUPPLIER}{_WORD_GAP}{_REFUND_VERBS}{_WORD_GAP}ke\s+kas$"
+    rf"|(?:{_MONEY_TRANSFER}|masuk|mendarat){_WORD_GAP}ke\s+{_BUSINESS_ACCOUNT}"
+    rf"|{_BUSINESS_ACCOUNT}{_WORD_GAP}(?:bertambah|nambah|ketambahan|naik))\b"
 )
-_ARAH_KELUAR = re.compile(
-    rf"\b(?:{_WARUNG}{_JEDA_ARAH}{_PERPINDAHAN_UANG}{_JEDA_ARAH}ke\s+(?:rekening\s+)?{_PIHAK_LAIN}"
-    rf"|{_PELANGGAN}{_JEDA_ARAH}{_PENGEMBALIAN}{_JEDA_ARAH}dari\s+{_WARUNG}"
-    rf"|(?:{_PERPINDAHAN_UANG}|keluar|diambil|ditarik){_JEDA_ARAH}dari\s+{_KAS_USAHA}"
-    rf"|{_KAS_USAHA}{_JEDA_ARAH}(?:berkurang|kepotong|terpotong|turun))\b"
+_OUTFLOW_PATTERN = re.compile(
+    rf"\b(?:{_WARUNG}{_WORD_GAP}{_MONEY_TRANSFER}{_WORD_GAP}ke\s+(?:rekening\s+)?{_COUNTERPARTY}"
+    rf"|{_CUSTOMER}{_WORD_GAP}{_REFUND_VERBS}{_WORD_GAP}dari\s+{_WARUNG}"
+    rf"|(?:{_MONEY_TRANSFER}|keluar|diambil|ditarik){_WORD_GAP}dari\s+{_BUSINESS_ACCOUNT}"
+    rf"|{_BUSINESS_ACCOUNT}{_WORD_GAP}(?:berkurang|kepotong|terpotong|turun))\b"
 )
 
+
+# V5: tambahkan token ctx_uang_masuk atau ctx_uang_keluar jika klausa menunjukkan arah uang yang jelas.
 def normalize_text_v5(text: str) -> str:
-    normal = normalize_text_v4(text)
-    # Ganti nominal dulu agar titik desimal dan ribuan tidak memutus klausa.
-    tanpa_nominal = _NOMINAL_DIGIT_V3.sub(" nominal ", text.lower())
-    masuk = keluar = False
-    for klausa in _KLAUSA_ARAH.findall(tanpa_nominal):
-        if klausa.endswith("?"):
-            continue
-        klausa = _normalize_text_v3(klausa, token_tanya=False)
-        if _ARAH_AMBIGU.search(klausa):
-            continue
-        masuk |= bool(_ARAH_MASUK.search(klausa))
-        keluar |= bool(_ARAH_KELUAR.search(klausa))
+    normalized = normalize_text_v4(text)
 
-    if masuk == keluar:
-        return normal
-    return f"{normal} {'ctx_uang_masuk' if masuk else 'ctx_uang_keluar'}"
+    # Ganti nominal dulu agar titik desimal dan ribuan tidak memutus klausa.
+    masked_text = _DIGIT_NOMINAL_V3_PATTERN.sub(" nominal ", text.lower())
+    has_inflow = False
+    has_outflow = False
+
+    for raw_clause in _CLAUSE_SPLIT_PATTERN.findall(masked_text):
+        if raw_clause.endswith("?"):
+            continue
+        clause = _normalize_text_v3(raw_clause, include_question_token=False)
+        if _AMBIGUOUS_CLAUSE_PATTERN.search(clause):
+            continue
+        has_inflow |= bool(_INFLOW_PATTERN.search(clause))
+        has_outflow |= bool(_OUTFLOW_PATTERN.search(clause))
+
+    # Hanya beri penanda jika arah yang terdeteksi konsisten satu arah.
+    if has_inflow == has_outflow:
+        return normalized
+    direction_token = "ctx_uang_masuk" if has_inflow else "ctx_uang_keluar"
+    return f"{normalized} {direction_token}"
+
