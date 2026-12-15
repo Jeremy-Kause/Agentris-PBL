@@ -81,6 +81,14 @@ export function useChatBot() {
       setConfirmationStatus(messageId, data.status)
       appendAssistant(data.reply)
     } catch (error) {
+      // 404 di sini berarti draft tidak bisa dipakai lagi (kedaluwarsa, server restart, atau menu dinonaktifkan).
+      if (error?.response?.status === 404) {
+        setConfirmationStatus(messageId, 'expired')
+        appendAssistant(
+          'Draft ini sudah tidak berlaku. Kirim ulang pesannya untuk membuat draft baru.',
+        )
+        return
+      }
       setConfirmationStatus(messageId, 'pending')
       appendAssistant(getChatErrorMessage(error))
     }

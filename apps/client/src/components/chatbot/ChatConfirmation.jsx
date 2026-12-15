@@ -10,6 +10,11 @@ import {
 } from '@/components/ui/item'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 
+const STATUS_LABELS = {
+  approved: 'Dikonfirmasi:',
+  expired: 'Tidak berlaku:',
+}
+
 function ChatConfirmation({
   title,
   description,
@@ -67,7 +72,7 @@ function ChatConfirmation({
           {isApproved ? <CircleCheck /> : <CircleX />}
         </TraceIcon>
         <TraceTitle>
-          {isApproved ? 'Dikonfirmasi:' : 'Dibatalkan:'} {summary || title}
+          {STATUS_LABELS[status] ?? 'Dibatalkan:'} {summary || title}
         </TraceTitle>
       </TraceLine>
     </Trace>

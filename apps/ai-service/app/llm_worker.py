@@ -165,20 +165,20 @@ def extract_transaction(text: str, intent: str):
             "reply": response.text or "Mohon lengkapi informasi transaksi."
         }
 
-    if len(calls) != 1:
-        raise RuntimeError("Jumlah function call tidak valid")
-
-    function_call = calls[0]
-
-    if function_call.name != selected_tool.name:
+    if any(call.name != selected_tool.name for call in calls):
         raise RuntimeError("Tool yang dipanggil tidak sesuai")
 
-    # Validasi hasil ekstraksi Gemini
+    # Gemini bisa mengirim tiap item sebagai function call terpisah.
+    # Setiap panggilan divalidasi dulu, lalu item-itemnya digabung.
     try:
-        validated_data = validate_draft(
-            intent,
-            dict(function_call.args or {})
-        )
+        items = [
+            item
+            for call in calls
+            for item in validate_draft(
+                intent,
+                dict(call.args or {})
+            )["items"]
+        ]
     except ValidationError:
         return {
             "status": "needs_clarification",
@@ -192,8 +192,8 @@ def extract_transaction(text: str, intent: str):
     return {
         "status": "draft",
         "intent": intent,
-        "tool": function_call.name,
-        "data": validated_data,
+        "tool": selected_tool.name,
+        "data": {"items": items},
     }
 
 # Model validasi draft transaksi
