@@ -9,13 +9,21 @@ import joblib
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from google.genai.errors import APIError
 
+from app.backend_client import BackendClientError
+from app.chat_orchestrator import process_transaction
+from app.llm_worker import extract_transaction
 from app.schemas import (
+    ChatReplyResponse,
+    ChatRequest,
+    ChatToolResponse,
     ClassifyRequest,
     ClassifyResponse,
     ErrorCode,
     ErrorDetail,
     ErrorResponse,
+    ExtractRequest,
     Intent,
     SentimentRequest,
     SentimentResponse,
@@ -162,3 +170,93 @@ def sentiment(req: SentimentRequest, request: Request) -> SentimentResponse | JS
     except Exception:
         logger.exception("Gagal memprediksi sentimen")
         return error_response(500, "INTERNAL_ERROR", "Klasifikasi sentimen gagal")
+
+
+# Endpoint ekstraksi draft transaksi menggunakan Gemini
+@app.post(
+    "/extract",
+    responses={
+        422: {
+            "model": ErrorResponse,
+            "description": "Input tidak valid",
+        },
+        500: {
+            "model": ErrorResponse,
+            "description": "Ekstraksi transaksi gagal",
+        },
+    },
+)
+def extract(req: ExtractRequest):
+    try:
+        return extract_transaction(req.text, req.intent)
+
+    except Exception as exc:
+        logger.error(
+            "Ekstraksi transaksi gagal: %s",
+            type(exc).__name__,
+        )
+
+        return error_response(
+            500,
+            "INTERNAL_ERROR",
+            "Ekstraksi transaksi gagal",
+        )
+
+
+@app.post(
+    "/chat",
+    response_model=ChatReplyResponse | ChatToolResponse,
+    responses={
+        422: {
+            "model": ErrorResponse,
+            "description": "Input tidak valid",
+        },
+        500: {
+            "model": ErrorResponse,
+            "description": "Pemrosesan chat gagal",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "Layanan AI tidak tersedia",
+        },
+    },
+)
+def chat(req: ChatRequest, request: Request):
+    try:
+        classification = classify(
+            ClassifyRequest(text=req.text),
+            request,
+        )
+
+        if isinstance(classification, JSONResponse):
+            return classification
+
+        return process_transaction(
+            req,
+            classification,
+        )
+
+    except (APIError, BackendClientError) as exc:
+        logger.warning(
+            "Layanan chat tidak tersedia: %s",
+            type(exc).__name__,
+        )
+
+        return error_response(
+            503,
+            "INTERNAL_ERROR",
+            "Layanan AI sedang tidak tersedia, "
+            "silakan coba kembali atau gunakan pencatatan manual",
+        )
+
+    except Exception as exc:
+        logger.error(
+            "Pemrosesan chat gagal: %s",
+            type(exc).__name__,
+        )
+
+        return error_response(
+            500,
+            "INTERNAL_ERROR",
+            "Pemrosesan chat gagal",
+        )
