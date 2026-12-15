@@ -20,9 +20,25 @@ export function useChatBot() {
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState([])
   const [isSending, setIsSending] = useState(false)
+  const [focusRequest, setFocusRequest] = useState(null)
 
-  const toggleOpen = () => setIsOpen((prev) => !prev)
-  const close = () => setIsOpen(false)
+  const toggleOpen = () => {
+    setFocusRequest(null)
+    setIsOpen((prev) => !prev)
+  }
+
+  const close = () => {
+    setFocusRequest(null)
+    setIsOpen(false)
+  }
+
+  // Buka chat dan langsung siap mengetik. Pada contoh kalimat, teks setelah kata pertama
+  // ikut terpilih supaya ketikan pengguna langsung menggantikannya.
+  const openChat = (example = '') => {
+    if (example) setInput(example)
+    setFocusRequest({ selectFrom: example ? example.indexOf(' ') + 1 : null })
+    setIsOpen(true)
+  }
 
   const appendAssistant = (content, extra = {}) => {
     setMessages((prev) => [
@@ -89,7 +105,9 @@ export function useChatBot() {
   return {
     isOpen,
     toggleOpen,
+    openChat,
     close,
+    focusRequest,
     input,
     setInput,
     messages,

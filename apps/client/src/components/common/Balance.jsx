@@ -9,9 +9,10 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
     <section
       aria-label="Ringkasan saldo"
       aria-busy={loading}
-      className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-6"
+      className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 md:gap-6"
     >
       <BalanceCard
+        compact
         loading={loading}
         label="Pemasukan"
         description="Total uang masuk"
@@ -22,6 +23,7 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
       />
 
       <BalanceCard
+        compact
         loading={loading}
         label="Pengeluaran"
         description="Total biaya & belanja"
@@ -39,6 +41,7 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
         valueClass={isNegative ? 'text-rose-600' : 'text-foreground'}
         iconClass="bg-secondary text-foreground"
         icon={<Wallet className="h-5 w-5" />}
+        className="min-[360px]:max-md:col-span-2"
       />
     </section>
   )

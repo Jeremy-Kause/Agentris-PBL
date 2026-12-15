@@ -1,15 +1,17 @@
 import { useId } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useChatBot } from '@/hooks/useChatBot'
+import { useChat } from '@/hooks/useChat'
+import { cn } from '@/lib/utils'
 import { CHAT_SUGGESTIONS } from '@/utils/constants'
 import ChatInput from './ChatInput'
 import ChatMessageList from './ChatMessageList'
 import ChatSuggestions from './ChatSuggestions'
 import ChatToggleButton from './ChatToggleButton'
+import ChatWelcome from './ChatWelcome'
 import ChatWindow from './ChatWindow'
 
-function ChatBot() {
+function ChatBot({ buttonClassName = '' }) {
   const windowId = useId()
   const {
     isOpen,
@@ -21,7 +23,8 @@ function ChatBot() {
     isSending,
     handleSend,
     handleConfirmDecision,
-  } = useChatBot()
+    focusRequest,
+  } = useChat()
 
   return (
     // Di HP jendela chat memenuhi layar, di layar lebih besar mengambang di atas tombolnya.
@@ -53,14 +56,19 @@ function ChatBot() {
                 onChange={setInput}
                 onSend={handleSend}
                 disabled={isSending}
+                focusRequest={focusRequest}
               />
             </div>
           }
         >
-          <ChatMessageList
-            messages={messages}
-            onConfirmDecision={handleConfirmDecision}
-          />
+          {messages.length === 0 ? (
+            <ChatWelcome />
+          ) : (
+            <ChatMessageList
+              messages={messages}
+              onConfirmDecision={handleConfirmDecision}
+            />
+          )}
         </ChatWindow>
       )}
 
@@ -68,7 +76,7 @@ function ChatBot() {
         isOpen={isOpen}
         onClick={toggleOpen}
         controlsId={windowId}
-        className={isOpen ? 'max-sm:hidden short:hidden' : undefined}
+        className={cn(buttonClassName, isOpen && 'max-sm:hidden short:hidden')}
       />
     </div>
   )

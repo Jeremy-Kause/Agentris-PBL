@@ -5,44 +5,43 @@ import { cn } from '@/lib/utils'
 function ChatToggleButton({
   isOpen = false,
   onClick,
-  label = 'Tanya Agentris',
+  label = 'Catat lewat chat',
   controlsId,
   className = '',
 }) {
   return (
-    <div className={cn('group relative flex items-center', className)}>
-      {!isOpen && label && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none mr-3 hidden translate-x-1 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-foreground opacity-0 shadow-md transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 sm:inline-flex"
-        >
+    <Button
+      type="button"
+      onClick={onClick}
+      aria-expanded={isOpen}
+      aria-controls={controlsId}
+      aria-label={isOpen ? 'Tutup jendela chat' : label}
+      className={cn(
+        // Menciut jadi ikon di layar pendek dan saat bar pesanan tampil di HP/tablet.
+        'short:w-14 short:px-0 in-[html:has([data-basket-bar])]:max-lg:w-14 in-[html:has([data-basket-bar])]:max-lg:px-0',
+        'relative h-14 gap-2 rounded-full bg-primary px-4 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition-all duration-200 hover:scale-105 hover:bg-primary/90 active:scale-95 cursor-pointer',
+        isOpen && 'w-14 px-0',
+        className,
+      )}
+    >
+      <MessageCircle
+        className={cn(
+          'size-6 transition-all duration-200',
+          isOpen ? 'scale-0 rotate-90 opacity-0' : 'scale-100 rotate-0 opacity-100',
+        )}
+      />
+      {!isOpen && (
+        <span className="pr-1 short:hidden in-[html:has([data-basket-bar])]:max-lg:hidden">
           {label}
         </span>
       )}
-
-      <Button
-        type="button"
-        size="icon-lg"
-        onClick={onClick}
-        aria-expanded={isOpen}
-        aria-controls={controlsId}
-        aria-label={isOpen ? 'Tutup jendela chatbot' : 'Buka jendela chatbot'}
-        className="relative size-14 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-all duration-200 hover:scale-105 hover:bg-primary/90 active:scale-95 cursor-pointer"
-      >
-        <MessageCircle
-          className={cn(
-            'size-6 transition-all duration-200',
-            isOpen ? 'scale-0 rotate-90 opacity-0' : 'scale-100 rotate-0 opacity-100',
-          )}
-        />
-        <X
-          className={cn(
-            'absolute size-6 transition-all duration-200',
-            isOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-0 -rotate-90 opacity-0',
-          )}
-        />
-      </Button>
-    </div>
+      <X
+        className={cn(
+          'absolute size-6 transition-all duration-200',
+          isOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-0 -rotate-90 opacity-0',
+        )}
+      />
+    </Button>
   )
 }
 

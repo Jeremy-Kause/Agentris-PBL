@@ -122,7 +122,7 @@ Aplikasi menggunakan kombinasi dua keluarga huruf dari Google Fonts (`apps/clien
 
 ### 4.2 Domain Components
 
-- **Balance KPI Card (`BalanceCard.jsx`)**: Ikon terbungkus kotak `40×40px` `rounded-xl` di kanan atas; label `16px` di kiri atas; nilai Rupiah `24px extrabold tabular-nums` di tengah; deskripsi singkat `14px` di bawah.
+- **Balance KPI Card (`BalanceCard.jsx`)**: Ikon terbungkus kotak `40×40px` `rounded-xl` di kanan atas; label `16px` di kiri atas; nilai Rupiah `24px extrabold tabular-nums` di tengah; deskripsi singkat `14px` di bawah. Pada mobile (`< 768px`), **Pemasukan** dan **Pengeluaran** bersebelahan (mode `compact`: tanpa ikon, nilai `18px`) dan **Untung Kotor** selebar penuh di bawahnya.
 - **POS Menu Tile (`Menu.jsx`)**: Kartu klik penuh `rounded-2xl`, opsional rasio gambar `4:3`, judul menu maksimal 2 baris (`line-clamp-2`), harga `extrabold`. Saat item sudah ada di keranjang, tampilkan **lencana jumlah (`2x`)** berwarna **Espresso Ink (`#1F1A17`)** teks terang di pojok kanan atas dan garis batas `border-[#1F1A17]/40` *(tetap netral tanpa warna biru)* agar kasir langsung tahu item terpilih.
 - **AI Confirmation Card (`ChatConfirmation.jsx`)**: Kartu human-in-the-loop di dalam gelembung asisten (`rounded-xl border border-border bg-card`). Saat `pending`, menampilkan ikon catatan, judul aksi, ringkasan detail, serta tombol `Batal` (outline) dan `Konfirmasi` (primary `#2563EB`). Setelah diputuskan, menciut rapi menjadi satu baris `Trace` berstatus hijau (`Dikonfirmasi: ...`) atau merah (`Dibatalkan: ...`).
 
@@ -136,7 +136,7 @@ Aplikasi menggunakan kombinasi dua keluarga huruf dari Google Fonts (`apps/clien
   - Jarak vertikal antar blok utama & gutter grid: `24px` (`gap-6`).
   - Jarak internal kartu: `16px–24px` (`p-4` hingga `p-6`).
 - **Dua Mode Halaman (`PageLayout.jsx`)**:
-  1. **Scrollable Analytics & Management Page** (`Dashboard`, `Kelola Menu`, `Ulasan`): `min-h-screen`, padding bawah `96px` (`pb-24`) sebagai zona aman agar konten terbawah tidak tertutup tombol FAB Chatbot di kanan bawah.
+  1. **Scrollable Analytics & Management Page** (`Dashboard`, `Kelola Menu`, `Ulasan`): `min-h-screen`, padding bawah `96px` (`pb-24`) sebagai zona aman agar konten terbawah tidak tertutup tombol `Catat lewat chat` di kanan bawah.
   2. **Full-Height Operational Workspace** (`Catatan`, `Riwayat`): di desktop (`lg:h-dvh lg:overflow-hidden`), header tetap diam dan panel daftar/keranjang memiliki *scroll* internal sendiri sehingga kasir tidak kehilangan tombol konfirmasi.
 - **Responsive Breakpoints**:
   - **Mobile (`< 640px`)**: Semua grid 3 kolom kolaps menjadi 1 kolom; grid menu POS menjadi 2 kolom; baris riwayat transaksi bertumpuk rapi seperti kartu mini; jendela Chatbot melebar penuh (`calc(100vw - 24px)` atau *full-screen sheet*).
@@ -231,19 +231,22 @@ Aplikasi membagi pengguna menjadi dua role: **`owner` (Pemilik / Admin — mis. 
 Memberi gambaran kesehatan usaha warung secara instan dalam 5 detik pertama setelah login, sekaligus menjawab 5 pertanyaan bisnis tim Data Science (`PB-01` s.d. `PB-05`).
 
 #### Struktur Layout Saat Ini
-1. **Header**: Sapaan personal (`Halo, Pak Tommy`) + `DropdownSelect` filter periode (`Hari Ini`, `Minggu Ini`, `Bulan Ini`, `Tahun Ini`, `Custom` → memunculkan `DateRangeFilter`).
-2. **Row 1 — Ringkasan Saldo (`Balance`, 3 kolom)**:
+1. **Header**: Sapaan personal (`Halo, Pak Tommy`).
+2. **Kotak Catat (`ChatQuickEntry`)**: Mencatat lewat chat adalah fitur utama, jadi selalu menjadi blok pertama di bawah sapaan, sebelum laporan apa pun.
+   - Judul `Mau catat apa hari ini?` + kolom mirip input yang langsung membuka jendela chat dengan kursor siap mengetik.
+   - Tombol `Catat penjualan` dan `Catat belanja` membuka chat berisi contoh kalimat; bagian yang perlu diganti sudah terpilih sehingga bisa langsung ditimpa. Contoh tidak terkirim otomatis.
+3. **Row 1 — Ringkasan Saldo (`Balance`, 3 kolom)**: Judul `Ringkasan` + `DropdownSelect` filter periode (`Hari Ini`, `Minggu Ini`, `Bulan Ini`, `Tahun Ini`, `Custom` → memunculkan `DateRangeFilter`), lalu:
    - **Pemasukan** (Emerald, ikon `TrendingUp`, `PB-01`)
    - **Pengeluaran** (Rose, ikon `TrendingDown`, `PB-02`)
    - **Untung Kotor** (Netral/Rose jika minus, ikon `Wallet`, `PB-03`)
-3. **Row 2 — Performa Utama (Grid 2:1)**:
+4. **Row 2 — Performa Utama (Grid 2:1)**:
    - **Kiri (2 kolom) — Grafik `Pemasukan & Pengeluaran` (`RevenueChart`)**: Adaptif otomatis terhadap rentang waktu:
      - 1 hari → Grouped Bar per slot waktu (`Pagi`, `Siang`, `Sore`, `Malam`)
      - 2–14 hari → Grouped Bar harian
      - 15–62 hari → Area Chart harian dengan gradien halus
      - > 62 hari / Tahun Ini → Grouped Bar bulanan (`Jan–Des`)
    - **Kanan (1 kolom) — `Top 5 Terlaris` (`Terlaris`, `PB-05`)**: Daftar peringkat 1–5 menu berdasarkan jumlah porsi terjual dilengkapi progress bar proporsional.
-4. **Row 3 — Aktivitas & Pelanggan (Grid 2:1)**:
+5. **Row 3 — Aktivitas & Pelanggan (Grid 2:1)**:
    - **Kiri (2 kolom) — `Transaksi Terbaru` / `Transaksi Hari Ini` (`RecentTransactions`)**: 5 transaksi terakhir + tautan `Lihat semua` ke `/riwayat`.
    - **Kanan (1 kolom) — `Sentimen Ulasan` (`ReviewSentiment`)**: Bar proporsi 3 warna (Positif/Netral/Negatif), total ulasan, dan 2 sub-kartu persentase `Positif` & `Negatif`.
 
@@ -269,7 +272,7 @@ Memberi gambaran kesehatan usaha warung secara instan dalam 5 detik pertama sete
 Halaman `/catat` difokuskan murni untuk **kecepatan pencatatan transaksi harian** (baik oleh `owner` maupun `staff`), terpisah dari pengelolaan katalog menu agar tampilan kasir selalu ringkas dan bebas gangguan.
 
 #### Struktur Saat Ini
-- **Header**: Judul `Catatan` + `PillBar` switcher (`Pemasukan` | `Pengeluaran`).
+- **Header**: Judul `Catatan` + `PillBar` switcher (`Pemasukan` | `Pengeluaran`), diikuti kotak `Catat lewat chat` (`ChatPromptButton`, panah netral `#1F1A17`) sebagai jalur cepat; form di bawahnya tetap menjadi cara manual.
 - **Tab Pemasukan (`IncomeSection`)**:
   - Layout desktop `2:1` terkunci tinggi layar (`fullHeight`).
   - *Kiri*: `DateInput` (tanggal transaksi, dukung *backdate*), `Search` (cari nama menu), dan grid kartu `Menu` (2 kolom mobile, 3 kolom `sm+`, hanya menampilkan menu dengan `aktif: true`).
@@ -447,7 +450,10 @@ Berdasarkan analisis `data-science/datasets/sentiment/` (Dataset V5), model klas
 ### 8.7 Fitur Chatbot Asisten AI (`ChatBot.jsx`)
 
 #### Struktur Saat Ini
-- **Entry Point**: Floating Action Button (`56×56px`, `#2563EB`, `rounded-full`) di kanan bawah layar (`z-40`) di seluruh halaman terautentikasi, dengan tooltip hover `Tanya Agentris` dan animasi transisi ikon `MessageCircle` ↔ `X`.
+- **Entry Point** (semuanya membuka percakapan yang sama lewat `ChatProvider`):
+  - *Kotak Catat* di Dasbor (`ChatQuickEntry`) dan di halaman Catat (`ChatPromptButton`).
+  - *Tombol melayang* (`ChatToggleButton`, tinggi `56px`, `#2563EB`, `rounded-full`) di kanan bawah layar (`z-40`) dengan teks yang selalu terlihat `Catat lewat chat`; jangan hanya ikon, karena mudah dikira tombol bantuan. Tombol menciut menjadi ikon di layar pendek (HP posisi *landscape*) dan saat bar pesanan tampil di mobile/tablet, serta disembunyikan di halaman Catat versi desktop agar tidak menutupi `Konfirmasi Pesanan`.
+- **Sambutan (`ChatWelcome`)**: Selama percakapan masih kosong, tampil sapaan singkat `Mau catat apa hari ini?` beserta penjelasan bahwa catatan dicek dulu sebelum disimpan.
 - **ChatWindow**: Panel melayang `560×720px` (desktop), `max-h-[calc(100dvh-7rem)]`, header `Asisten Agentris`, daftar pesan dengan `MessageScroller` auto-scroll, `ChatSuggestions` (chip perintah cepat geser horizontal), dan `ChatInput` (Enter untuk kirim, Shift+Enter baris baru).
 - **Alur Human-in-the-Loop (`ChatConfirmation.jsx`)**:
   - *Task Mutasi* (`pemasukan` / `pengeluaran`): AI menampilkan ringkasan draft → pengguna wajib menekan `Konfirmasi` atau `Batal` → berubah menjadi baris jejak (`Trace`) hijau/merah.

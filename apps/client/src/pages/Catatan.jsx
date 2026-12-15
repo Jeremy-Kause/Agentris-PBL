@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import IncomeSection from '@/components/catatan/pemasukan/IncomeSection'
 import ExpenseForm from '@/components/catatan/pengeluaran/ExpenseForm'
+import ChatPromptButton from '@/components/chatbot/ChatPromptButton'
 import PageHeader from '@/components/common/PageHeader'
 import PillBar from '@/components/common/PillBar'
 import Toast from '@/components/common/Toast'
@@ -16,6 +17,11 @@ const CATATAN_TABS = [
   { label: 'Pemasukan', value: 'pemasukan' },
   { label: 'Pengeluaran', value: 'pengeluaran' },
 ]
+
+const CHAT_HINTS = {
+  pemasukan: 'terjual 3 soto',
+  pengeluaran: 'beli ayam 2 kg',
+}
 
 function Catatan() {
   const [activeTab, setActiveTab] = useState('pemasukan')
@@ -67,6 +73,8 @@ function Catatan() {
     <PageLayout
       fullHeight
       overlay={<Toast alert={alert} onClose={clearAlert} />}
+      // Di desktop kotak catat selalu terlihat, jadi tombol chat tidak perlu menutupi tombol konfirmasi.
+      chatButtonClassName="lg:hidden"
     >
       <PageHeader
         title="Catatan"
@@ -78,7 +86,12 @@ function Catatan() {
             ariaLabel="Jenis catatan"
           />
         }
-      />
+      >
+        <ChatPromptButton>
+          <span className="font-semibold text-foreground">Catat lewat chat:</span>{' '}
+          {CHAT_HINTS[activeTab]}
+        </ChatPromptButton>
+      </PageHeader>
 
       {activeTab === 'pemasukan' ? (
         <IncomeSection
