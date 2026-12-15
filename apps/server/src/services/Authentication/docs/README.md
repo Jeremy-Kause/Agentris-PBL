@@ -30,7 +30,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 
 ### Mekanisme Cookie `HttpOnly` & Token
 - **`accessToken`:** Cookie `HttpOnly` dengan `path: '/'`, masa berlaku mengikuti `ACCESS_TOKEN_AGE` (default `1h`). Dikirim otomatis browser ke seluruh endpoint `/api/*` saat `withCredentials: true`.
-- **`refreshToken`:** Cookie `HttpOnly` dengan `path: '/api/auth'`, masa berlaku mengikuti `REFRESH_TOKEN_AGE` (default `7d`). Hanya dikirim browser ke `/api/auth/*` (`/api/auth/refresh` & `/api/auth/logout`) dan hash SHA-256-nya dicatat pada tabel `refresh_tokens`.
+- **`refreshToken`:** Cookie `HttpOnly` dengan `path: '/api/auth'`, masa berlaku mengikuti `REFRESH_TOKEN_AGE` (default `7d`). Hanya dikirim browser ke `/api/auth/*` (`/api/auth/refresh` & `/api/auth/logout`) dan hash SHA-256-nya dicatat pada tabel `refresh_tokens`. Setiap token memuat `jti` acak, sehingga dua login pada detik yang sama tetap menghasilkan sesi terpisah.
 - **Opsi Environment ([`cookieOptions.js`](../../../security/cookieOptions.js)):**
   - `development`: `httpOnly: true`, `secure: false`, `sameSite: 'lax'`.
   - `production`: `httpOnly: true`, `secure: true`, `sameSite: 'none'`.
