@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Layar pendek, mis. HP dalam posisi landscape. */
+@custom-variant short (@media (height < 30rem));
 
 @theme {
   --font-sans: 'Inter', system-ui, sans-serif;
@@ -128,5 +130,39 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Cegah zoom saat tombol diketuk cepat berulang kali (mis. menambah porsi di kasir). */
+  a,
+  button,
+  [role='option'] {
+    touch-action: manipulation;
+  }
+  /* iOS memberi lebar minimum sendiri pada input tanggal sehingga bisa keluar dari kartu. */
+  input[type='date'] {
+    min-width: 0;
+  }
+}
+
+/* Memperluas area sentuh tombol kecil tanpa mengubah ukuran visualnya.
+   Elemennya harus sudah ber-position (relative/absolute). */
+@utility touch-target {
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -0.625rem;
+    }
+  }
+}
+
+/* Kunci scroll halaman di belakang modal, sheet pesanan, dan chat layar penuh. */
+@media (width < 64rem) {
+  html:has([data-scroll-lock='modal']) {
+    overflow: hidden;
+  }
+}
+@media (width < 40rem) or (height < 30rem) {
+  html:has([data-scroll-lock='chat']) {
+    overflow: hidden;
   }
 }

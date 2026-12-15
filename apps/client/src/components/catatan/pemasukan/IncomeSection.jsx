@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import DateInput from '@/components/common/DateInput'
 import EmptyState from '@/components/common/EmptyState'
+import FilterChips from '@/components/common/FilterChips'
+import Modal from '@/components/common/Modal'
 import Search from '@/components/common/Search'
 import { useBasket } from '@/hooks/useBasket'
 import { useMenus } from '@/hooks/useMenus'
-import { cn } from '@/lib/utils'
 import { DEFAULT_CHANNEL } from '@/utils/channels'
 import { getTodayLocalDate } from '@/utils/date'
 import Basket from './Basket'
+import BasketBar from './BasketBar'
 import MenuItems from './MenuItems'
 
 function IncomeSection({ onSubmit, onInteract }) {
@@ -28,6 +30,8 @@ function IncomeSection({ onSubmit, onInteract }) {
   const [transactionDate, setTransactionDate] = useState(getTodayLocalDate)
   const [buyer, setBuyer] = useState(DEFAULT_CHANNEL)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isBasketOpen, setIsBasketOpen] = useState(false)
+  const basketTitleId = useId()
   const basket = useBasket(activeMenus)
 
   const effectiveCategory = categories.includes(activeCategory)
@@ -86,7 +90,26 @@ function IncomeSection({ onSubmit, onInteract }) {
     if (saved) {
       basket.reset()
       setBuyer(DEFAULT_CHANNEL)
+      setIsBasketOpen(false)
     }
+  }
+
+  const handleReset = () => {
+    basket.reset()
+    setIsBasketOpen(false)
+  }
+
+  const basketProps = {
+    items: basket.items,
+    totalItems: basket.totalItems,
+    totalPrice: basket.totalPrice,
+    onIncrease: handleIncrease,
+    onDecrease: handleDecrease,
+    buyer,
+    onBuyerChange: setBuyer,
+    isSubmitting,
+    onConfirm: handleConfirmOrder,
+    onReset: handleReset,
   }
 
   return (
@@ -97,36 +120,21 @@ function IncomeSection({ onSubmit, onInteract }) {
             id="transaction-date"
             value={transactionDate}
             onChange={setTransactionDate}
+            className="w-full sm:w-auto"
           />
           <Search value={searchQuery} onChange={setSearchQuery} />
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Filter kategori menu"
-          className="mb-4 flex shrink-0 flex-wrap items-center gap-2"
-        >
-          {categories.map((category) => {
-            const isActive = effectiveCategory === category
-            return (
-              <button
-                key={category}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveCategory(category)}
-                className={cn(
-                  'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer',
-                  isActive
-                    ? 'bg-foreground text-background'
-                    : 'border border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                )}
-              >
-                {category}
-              </button>
-            )
-          })}
-        </div>
+        <FilterChips
+          items={categories.map((category) => ({
+            label: category,
+            value: category,
+          }))}
+          value={effectiveCategory}
+          onChange={setActiveCategory}
+          ariaLabel="Filter kategori menu"
+          className="mb-4 shrink-0 max-sm:-mx-4 max-sm:px-4"
+        />
 
         <div className="flex-1 min-h-0">
           {error || loading || filteredMenus.length === 0 ? (
@@ -139,23 +147,40 @@ function IncomeSection({ onSubmit, onInteract }) {
               }
             />
           ) : (
-            <MenuItems items={filteredMenus} onAdd={handleIncrease} />
+            <MenuItems
+              items={filteredMenus}
+              quantities={basket.quantities}
+              onAdd={handleIncrease}
+            />
           )}
         </div>
       </div>
 
-      <div className="min-h-0 lg:col-span-1">
-        <Basket
-          items={basket.items}
-          onIncrease={handleIncrease}
-          onDecrease={handleDecrease}
-          buyer={buyer}
-          onBuyerChange={setBuyer}
-          isSubmitting={isSubmitting}
-          onConfirm={handleConfirmOrder}
-          onReset={basket.reset}
-        />
+      <div className="hidden min-h-0 lg:col-span-1 lg:block">
+        <Basket {...basketProps} />
       </div>
+
+      {basket.totalItems > 0 && (
+        <BasketBar
+          totalItems={basket.totalItems}
+          totalPrice={basket.totalPrice}
+          onOpen={() => setIsBasketOpen(true)}
+        />
+      )}
+
+      {isBasketOpen && (
+        <Modal
+          labelledBy={basketTitleId}
+          onClose={() => setIsBasketOpen(false)}
+        >
+          <Basket
+            {...basketProps}
+            titleId={basketTitleId}
+            onClose={() => setIsBasketOpen(false)}
+            className="h-auto min-h-0 flex-1 rounded-none border-0 shadow-none"
+          />
+        </Modal>
+      )}
     </div>
   )
 }

@@ -9,7 +9,7 @@ function SelectTrigger({ className, children, ...props }) {
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'inline-flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-secondary/50 focus-visible:border-foreground/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-base cursor-pointer',
+        'inline-flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-secondary/50 focus-visible:border-foreground/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11 sm:text-base cursor-pointer',
         className,
       )}
       {...props}
@@ -50,12 +50,12 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            'min-w-(--anchor-width) overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none transition-[transform,opacity] duration-150 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+            'max-w-(--available-width) min-w-(--anchor-width) overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none transition-[transform,opacity] duration-150 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
             className,
           )}
           {...props}
         >
-          <SelectPrimitive.List className="max-h-64 overflow-y-auto">
+          <SelectPrimitive.List className="max-h-[min(16rem,var(--available-height))] overflow-y-auto overscroll-contain">
             {children}
           </SelectPrimitive.List>
         </SelectPrimitive.Popup>
@@ -69,7 +69,7 @@ function SelectItem({ className, children, ...props }) {
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground outline-none select-none cursor-pointer data-[highlighted]:bg-secondary data-[selected]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground outline-none pointer-coarse:min-h-11 select-none cursor-pointer data-[highlighted]:bg-secondary data-[selected]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}

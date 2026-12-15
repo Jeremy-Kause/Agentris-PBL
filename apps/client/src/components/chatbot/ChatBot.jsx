@@ -24,11 +24,15 @@ function ChatBot() {
   } = useChatBot()
 
   return (
-    <div className="fixed right-6 bottom-6 z-40 flex flex-col items-end gap-3 sm:right-8 sm:bottom-8 lg:right-10 lg:bottom-8">
+    // Di HP jendela chat memenuhi layar, di layar lebih besar mengambang di atas tombolnya.
+    <div
+      data-scroll-lock={isOpen ? 'chat' : undefined}
+      className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-3 sm:right-8 sm:bottom-8 lg:right-10 lg:bottom-8"
+    >
       {isOpen && (
         <ChatWindow
           id={windowId}
-          className="h-[720px] max-h-[calc(100dvh-7rem)] w-[calc(100vw-3rem)] shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-200 sm:w-[500px] lg:w-[560px]"
+          className="fixed inset-0 h-dvh rounded-none border-0 shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-200 sm:not-short:static sm:not-short:h-[720px] sm:not-short:max-h-[calc(100dvh-7rem)] sm:not-short:w-[500px] sm:not-short:rounded-2xl sm:not-short:border lg:not-short:w-[560px]"
           headerAction={
             <Button
               type="button"
@@ -36,9 +40,9 @@ function ChatBot() {
               size="icon-sm"
               onClick={close}
               aria-label="Tutup jendela chatbot"
-              className="rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+              className="rounded-full text-muted-foreground hover:text-foreground max-sm:size-11 cursor-pointer"
             >
-              <X className="size-4" />
+              <X className="size-5 sm:size-4" />
             </Button>
           }
           footer={
@@ -64,6 +68,7 @@ function ChatBot() {
         isOpen={isOpen}
         onClick={toggleOpen}
         controlsId={windowId}
+        className={isOpen ? 'max-sm:hidden short:hidden' : undefined}
       />
     </div>
   )

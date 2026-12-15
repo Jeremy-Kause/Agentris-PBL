@@ -31,32 +31,32 @@ function MenuSummary({ total = 0, aktifCount = 0, nonaktifCount = 0 }) {
   return (
     <section
       aria-label="Ringkasan katalog menu"
-      className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6"
+      className="grid grid-cols-3 gap-2.5 md:gap-6"
     >
       {cards.map(
         ({ label, description, value, valueClass, iconClass, icon: Icon }) => (
           <div
             key={label}
-            className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-xs"
+            className="flex flex-col justify-between rounded-2xl border border-border bg-card px-3 py-3.5 shadow-xs md:p-5"
           >
             <div className="flex items-center justify-between gap-3">
-              <p className="truncate text-base font-semibold text-muted-foreground">
+              <p className="text-xs font-semibold text-muted-foreground md:truncate md:text-base">
                 {label}
               </p>
               <div
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconClass}`}
+                className={`hidden h-10 w-10 shrink-0 place-items-center rounded-xl md:grid ${iconClass}`}
               >
                 <Icon className="h-5 w-5" />
               </div>
             </div>
 
-            <div className="mt-3">
+            <div className="mt-1 md:mt-3">
               <p
-                className={`text-2xl font-extrabold tracking-tight tabular-nums ${valueClass}`}
+                className={`text-base font-extrabold tracking-tight whitespace-nowrap tabular-nums md:text-2xl ${valueClass}`}
               >
                 {value} menu
               </p>
-              <p className="mt-1 truncate text-sm text-muted-foreground">
+              <p className="mt-1 hidden truncate text-sm text-muted-foreground md:block">
                 {description}
               </p>
             </div>

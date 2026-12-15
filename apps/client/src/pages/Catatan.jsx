@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import IncomeSection from '@/components/catatan/pemasukan/IncomeSection'
 import ExpenseForm from '@/components/catatan/pengeluaran/ExpenseForm'
-import Alert from '@/components/common/Alert'
 import PageHeader from '@/components/common/PageHeader'
 import PillBar from '@/components/common/PillBar'
+import Toast from '@/components/common/Toast'
 import PageLayout from '@/components/layout/PageLayout'
 import { useAlert } from '@/hooks/useAlert'
 import {
@@ -66,18 +66,7 @@ function Catatan() {
   return (
     <PageLayout
       fullHeight
-      overlay={
-        alert && (
-          <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
-            <Alert
-              type={alert.type}
-              message={alert.message}
-              onClose={clearAlert}
-              className="shadow-lg"
-            />
-          </div>
-        )
-      }
+      overlay={<Toast alert={alert} onClose={clearAlert} />}
     >
       <PageHeader
         title="Catatan"

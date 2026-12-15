@@ -39,15 +39,15 @@ function ChatInput({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="min-h-10 max-h-28 px-3 py-2.5 text-sm focus-visible:border-0 focus-visible:ring-0 focus-visible:outline-none"
+          className="min-h-10 max-h-28 px-3 py-2.5 text-sm pointer-coarse:text-base max-sm:min-h-12 max-sm:py-3 focus-visible:border-0 focus-visible:ring-0 focus-visible:outline-none"
         />
-        <InputGroupAddon align="inline-end" className="self-end pb-1.5">
+        <InputGroupAddon align="inline-end" className="self-end pb-1.5 max-sm:pb-1">
           <InputGroupButton
             type="submit"
             size="icon-sm"
             disabled={!canSend}
             aria-label="Kirim pesan"
-            className="rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-40 cursor-pointer"
+            className="rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-40 max-sm:size-10 cursor-pointer"
           >
             <ArrowUp className="size-4" />
           </InputGroupButton>

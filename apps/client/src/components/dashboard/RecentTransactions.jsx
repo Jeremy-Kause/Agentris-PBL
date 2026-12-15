@@ -9,12 +9,12 @@ function RecentTransactions({ items = [], isToday = false, loading = false }) {
       action={
         <Link
           to="/riwayat"
-          className="text-sm font-semibold text-primary hover:underline"
+          className="touch-target relative text-sm font-semibold text-primary hover:underline"
         >
           Lihat semua
         </Link>
       }
-      contentClassName="overflow-y-auto px-1 sm:px-2"
+      contentClassName="sm:overflow-y-auto sm:px-2"
     >
       <TransaksiList
         items={items}

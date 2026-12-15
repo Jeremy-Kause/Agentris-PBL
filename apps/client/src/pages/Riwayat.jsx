@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Calendar } from 'lucide-react'
-import Alert from '@/components/common/Alert'
 import Balance from '@/components/common/Balance'
 import DateRangeFilter from '@/components/common/DateRangeFilter'
 import DropdownSelect from '@/components/common/DropdownSelect'
 import PageHeader from '@/components/common/PageHeader'
+import Toast from '@/components/common/Toast'
 import PageLayout from '@/components/layout/PageLayout'
 import DeleteTransactionDialog from '@/components/riwayat/DeleteTransactionDialog'
 import EditTransactionModal from '@/components/riwayat/EditTransactionModal'
@@ -94,16 +94,7 @@ function Riwayat() {
       fullHeight
       overlay={
         <>
-          {alert && (
-            <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
-              <Alert
-                type={alert.type}
-                message={alert.message}
-                onClose={clearAlert}
-                className="shadow-lg"
-              />
-            </div>
-          )}
+          <Toast alert={alert} onClose={clearAlert} />
 
           {editingTx && (
             <EditTransactionModal

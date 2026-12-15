@@ -22,7 +22,7 @@ function StarRating({
       <div
         role="radiogroup"
         aria-label="Pilih rating bintang"
-        className={cn('inline-flex items-center gap-1', className)}
+        className={cn('inline-flex items-center sm:gap-1', className)}
       >
         {[1, 2, 3, 4, 5].map((star) => {
           const isFilled = star <= value
@@ -34,7 +34,7 @@ function StarRating({
               aria-checked={value === star}
               aria-label={`${star} bintang`}
               onClick={() => onChange?.(star)}
-              className="rounded-lg p-1 transition-transform hover:scale-110 active:scale-95 cursor-pointer"
+              className="rounded-lg p-2 transition-transform sm:p-1 hover:scale-110 active:scale-95 cursor-pointer"
             >
               <Star
                 className={cn(

@@ -31,28 +31,28 @@ function RatingSummary({
           className="mt-4"
         />
       ) : (
-        <div className="mt-5 flex flex-1 flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
-          <div className="flex shrink-0 flex-col justify-center">
+        <div className="mt-4 flex flex-1 flex-col gap-4 sm:mt-5 sm:flex-row sm:items-center sm:gap-7">
+          <div className="flex shrink-0 items-center gap-4 sm:flex-col sm:items-start sm:justify-center sm:gap-2.5">
             <span className="text-4xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-5xl">
               {formattedAvg}
             </span>
 
-            <div className="mt-2.5">
+            <div>
               <StarRating value={averageRating} size="sm" />
-            </div>
 
-            <p className="mt-2 text-sm text-muted-foreground tabular-nums">
-              {total} ulasan
-            </p>
-            {unratedCount > 0 && (
-              <p className="text-xs text-muted-foreground/80 tabular-nums">
-                {unratedCount} tanpa rating
+              <p className="text-sm text-muted-foreground tabular-nums sm:mt-2">
+                {total} ulasan
               </p>
-            )}
+              {unratedCount > 0 && (
+                <p className="text-xs text-muted-foreground/80 tabular-nums">
+                  {unratedCount} tanpa rating
+                </p>
+              )}
+            </div>
           </div>
 
           <ul
-            className="flex-1 space-y-2"
+            className="flex-1 space-y-2 pointer-coarse:space-y-0"
             aria-label="Distribusi rating bintang"
           >
             {distribution.map(({ star, count, percentage }) => {
@@ -65,7 +65,7 @@ function RatingSummary({
                     aria-pressed={isActive}
                     title={`Filter ulasan bintang ${star}`}
                     className={cn(
-                      'flex w-full items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors cursor-pointer',
+                      'flex w-full items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors pointer-coarse:min-h-10 cursor-pointer',
                       isActive
                         ? 'bg-secondary ring-1 ring-foreground/25'
                         : 'hover:bg-background',

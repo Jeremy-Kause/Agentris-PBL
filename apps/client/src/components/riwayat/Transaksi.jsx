@@ -1,5 +1,6 @@
 import { Filter } from 'lucide-react'
 import DropdownSelect from '@/components/common/DropdownSelect'
+import FilterChips from '@/components/common/FilterChips'
 import Panel from '@/components/common/Panel'
 import Search from '@/components/common/Search'
 import { cn } from '@/lib/utils'
@@ -35,11 +36,11 @@ function Transaksi({
     <Panel
       title="Riwayat Transaksi"
       action={
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
           <div
             role="tablist"
             aria-label="Mode tampilan riwayat"
-            className="inline-flex items-center gap-1 rounded-xl bg-secondary p-1"
+            className="flex w-full items-center gap-1 rounded-xl bg-secondary p-1 sm:inline-flex sm:w-auto"
           >
             {VIEW_MODES.map(({ label, value }) => {
               const isActive = viewMode === value
@@ -51,7 +52,7 @@ function Transaksi({
                   aria-selected={isActive}
                   onClick={() => onViewModeChange?.(value)}
                   className={cn(
-                    'rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
+                    'flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors pointer-coarse:min-h-10 sm:flex-none cursor-pointer',
                     isActive
                       ? 'bg-foreground text-background shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground',
@@ -69,49 +70,30 @@ function Transaksi({
             options={TYPE_FILTERS}
             ariaLabel="Filter jenis transaksi"
             icon={<Filter className="h-4 w-4" />}
-            className="min-w-36"
+            className="w-full min-w-36 sm:w-auto"
           />
         </div>
       }
-      contentClassName="flex flex-col overflow-hidden"
+      contentClassName="flex flex-col sm:overflow-hidden"
     >
-      <div className="mb-3 flex shrink-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-3 flex shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Search
           value={searchQuery}
           onChange={onSearchChange}
           placeholder="Cari menu, belanja, atau pembeli..."
-          className="w-full sm:w-full md:w-96"
+          className="w-full sm:w-full md:w-full lg:w-96"
         />
 
-        <div
-          role="tablist"
-          aria-label="Filter pembeli"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {CHANNEL_FILTER_OPTIONS.map(({ label, value }) => {
-            const isActive = buyerFilter === value
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onBuyerFilterChange?.(value)}
-                className={cn(
-                  'rounded-full px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer',
-                  isActive
-                    ? 'bg-foreground text-background'
-                    : 'border border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                )}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
+        <FilterChips
+          items={CHANNEL_FILTER_OPTIONS}
+          value={buyerFilter}
+          onChange={onBuyerFilterChange}
+          ariaLabel="Filter pembeli"
+          className="max-sm:-mx-5 max-sm:px-5"
+        />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-1 pb-4 sm:px-2">
+      <div className="flex-1 min-h-0 overflow-y-auto sm:px-2 sm:pb-4">
         <TransaksiList
           items={items}
           emptyMessage={

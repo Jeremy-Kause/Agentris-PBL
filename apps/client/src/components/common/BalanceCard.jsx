@@ -10,17 +10,18 @@ function BalanceCard({
   loading = false,
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-xs">
-      <div className="flex items-center justify-between gap-3">
-        <p className="truncate text-base font-semibold text-muted-foreground">{label}</p>
-        <div
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconClass}`}
-        >
-          {icon}
-        </div>
+    // Mobile: ringkas, ikon di kanan sejajar label + nominal. Mulai `md`: label + ikon di atas nominal.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] content-between items-center gap-x-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-xs md:gap-y-3 md:py-5">
+      <p className="truncate text-sm font-semibold text-muted-foreground md:text-base">
+        {label}
+      </p>
+      <div
+        className={`row-span-2 grid h-10 w-10 place-items-center rounded-xl md:row-span-1 ${iconClass}`}
+      >
+        {icon}
       </div>
 
-      <div className="mt-3">
+      <div className="min-w-0 md:col-span-2">
         {loading ? (
           <p className="flex h-8 items-center">
             <span className="sr-only">Memuat {label}</span>
@@ -36,7 +37,9 @@ function BalanceCard({
             {formatRupiah(value)}
           </p>
         )}
-        <p className="mt-1 truncate text-sm text-muted-foreground">{description}</p>
+        <p className="mt-1 hidden truncate text-sm text-muted-foreground md:block">
+          {description}
+        </p>
       </div>
     </div>
   )

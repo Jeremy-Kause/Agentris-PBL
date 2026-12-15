@@ -45,6 +45,7 @@ function Dashboard() {
             options={PERIOD_OPTIONS}
             ariaLabel="Filter waktu"
             icon={<Calendar className="h-4 w-4" />}
+            className="w-full sm:w-auto"
           />
         }
       >
@@ -68,8 +69,8 @@ function Dashboard() {
         loading={loading}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <RevenueChart
             data={chartData}
             chartType={chartType}
@@ -83,8 +84,8 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <RecentTransactions
             items={recentTransactions}
             isToday={period === 'hari'}

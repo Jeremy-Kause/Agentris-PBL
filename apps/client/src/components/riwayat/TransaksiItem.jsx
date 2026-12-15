@@ -23,26 +23,37 @@ function TransaksiItem({
   const channel = isIncome ? item?.namaPembeli : item?.kategori
   const keterangan = item?.keterangan
 
+  // Wadah sempit: kartu dua kolom (nama + meta di kiri, total + tombol edit di kanan).
+  // Wadah lebar (`@2xl`): elemen yang sama tersusun berurutan sebagai kolom tabel.
   return (
     <li>
       <div
         onClick={editable ? () => onEdit?.(item) : undefined}
         className={cn(
-          'grid grid-cols-1 gap-2 px-2 py-4 sm:items-center sm:gap-3 md:gap-4',
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 py-3.5 @2xl:items-center @2xl:gap-4 @2xl:px-2 @2xl:py-4',
           editable
-            ? 'rounded-xl transition-colors hover:bg-background/70 sm:grid-cols-[120px_1fr_80px_130px_56px] md:grid-cols-[150px_1fr_100px_150px_64px] cursor-pointer'
-            : 'sm:grid-cols-[110px_1fr_72px_130px] md:grid-cols-[140px_1fr_100px_160px]',
+            ? 'rounded-xl transition-colors hover:bg-background/70 @2xl:grid-cols-[150px_1fr_100px_150px_64px] cursor-pointer'
+            : '@2xl:grid-cols-[140px_1fr_100px_160px]',
         )}
       >
-        <span className="text-sm font-medium text-muted-foreground tabular-nums">
-          {tanggal}
-        </span>
+        <div
+          className={cn(
+            'flex flex-wrap gap-x-2.5 text-sm font-medium text-muted-foreground tabular-nums @max-2xl:col-start-1 @max-2xl:row-start-2',
+            !editable && '@max-2xl:col-span-2',
+          )}
+        >
+          <span>{tanggal}</span>
+          <span className="@2xl:hidden">
+            {jumlah}x{channel ? ` · ${channel}` : ''}
+          </span>
+        </div>
 
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 @max-2xl:col-start-1 @max-2xl:row-start-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 @2xl:flex-nowrap">
+            {/* Pada kartu, jenis transaksi sudah terbaca dari tanda +/- dan warna total. */}
             <span
               className={cn(
-                'inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-sm font-medium',
+                'hidden shrink-0 rounded-full px-2.5 py-0.5 text-sm font-medium @2xl:inline-flex',
                 isIncome
                   ? 'bg-emerald-50 text-emerald-700'
                   : 'bg-rose-50 text-rose-700',
@@ -51,7 +62,7 @@ function TransaksiItem({
               {isIncome ? 'Masuk' : 'Keluar'}
             </span>
 
-            <span className="truncate text-base font-semibold text-foreground">
+            <span className="text-base font-semibold text-foreground @max-2xl:line-clamp-2 @2xl:truncate">
               {namaItem}
             </span>
 
@@ -64,7 +75,7 @@ function TransaksiItem({
                 }}
                 aria-expanded={expanded}
                 aria-label={expanded ? 'Tutup rincian nota' : 'Lihat rincian nota'}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                className="touch-target relative inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground @2xl:px-2 @2xl:py-0.5 cursor-pointer"
               >
                 <span>{subItems.length} menu</span>
                 <ChevronDown
@@ -78,7 +89,7 @@ function TransaksiItem({
           </div>
 
           {channel && (
-            <p className="mt-1 text-xs font-medium text-muted-foreground">
+            <p className="mt-1 hidden text-xs font-medium text-muted-foreground @2xl:block">
               {isIncome ? 'Pembeli' : 'Kategori'}: {channel}
             </p>
           )}
@@ -89,13 +100,13 @@ function TransaksiItem({
           )}
         </div>
 
-        <span className="text-base font-medium text-muted-foreground tabular-nums sm:text-center">
+        <span className="hidden text-center text-base font-medium text-muted-foreground tabular-nums @2xl:block">
           {jumlah}x
         </span>
 
         <span
           className={cn(
-            'text-base font-bold tabular-nums sm:text-right',
+            'text-right text-base font-bold tabular-nums @max-2xl:col-start-2 @max-2xl:row-start-1',
             isIncome ? 'text-emerald-700' : 'text-rose-600',
           )}
         >
@@ -104,7 +115,7 @@ function TransaksiItem({
         </span>
 
         {editable && (
-          <div className="flex justify-end">
+          <div className="flex justify-end @max-2xl:col-start-2 @max-2xl:row-span-2 @max-2xl:row-start-1 @max-2xl:mt-7 @max-2xl:self-end">
             <button
               type="button"
               onClick={(event) => {
@@ -113,7 +124,7 @@ function TransaksiItem({
               }}
               aria-label={`Edit transaksi ${namaItem}`}
               title="Edit transaksi"
-              className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+              className="grid h-9 w-9 place-items-center pointer-coarse:h-11 pointer-coarse:w-11 rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -122,7 +133,7 @@ function TransaksiItem({
       </div>
 
       {canExpand && expanded && (
-        <div className="mx-2 mb-3 rounded-xl border border-border bg-background/60 px-4 py-2.5 sm:ml-40">
+        <div className="mb-3 rounded-xl border border-border bg-background/60 px-4 py-2.5 @2xl:mr-2 @2xl:ml-40">
           <ul className="divide-y divide-border/70 text-sm">
             {subItems.map((sub) => (
               <li

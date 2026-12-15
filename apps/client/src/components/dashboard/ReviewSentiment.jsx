@@ -21,7 +21,7 @@ function ReviewSentiment({ sentiment, loading = false }) {
       action={
         <Link
           to="/ulasan"
-          className="text-sm font-semibold text-primary hover:underline"
+          className="touch-target relative text-sm font-semibold text-primary hover:underline"
         >
           Lihat semua
         </Link>

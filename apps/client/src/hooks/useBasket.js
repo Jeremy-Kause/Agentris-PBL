@@ -28,5 +28,19 @@ export function useBasket(menus = []) {
     .filter((item) => (quantities[item.id] ?? 0) > 0)
     .map((item) => ({ ...item, quantity: quantities[item.id] }))
 
-  return { items, increase, decrease, reset }
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
+  const totalPrice = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0,
+  )
+
+  return {
+    items,
+    quantities,
+    totalItems,
+    totalPrice,
+    increase,
+    decrease,
+    reset,
+  }
 }

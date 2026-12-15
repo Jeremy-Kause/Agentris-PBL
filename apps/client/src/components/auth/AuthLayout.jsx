@@ -1,6 +1,6 @@
 function AuthLayout({ title, description, children, footer }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <p className="mb-6 text-center font-brand text-3xl font-extrabold tracking-tight text-foreground select-none">
           AGENTRIS

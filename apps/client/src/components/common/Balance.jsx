@@ -9,7 +9,7 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
     <section
       aria-label="Ringkasan saldo"
       aria-busy={loading}
-      className="grid grid-cols-1 gap-6 md:grid-cols-3"
+      className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-6"
     >
       <BalanceCard
         loading={loading}

@@ -40,7 +40,7 @@ function ReviewStats({
 
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
         <h2 className="text-lg font-bold text-foreground sm:text-xl">
           Analisis Sentimen AI
         </h2>
@@ -59,7 +59,7 @@ function ReviewStats({
           className="mt-4"
         />
       ) : (
-        <div className="mt-5 flex flex-1 flex-col justify-between gap-4">
+        <div className="mt-4 flex flex-1 sm:mt-5 flex-col justify-between gap-4">
           {unlabeledNote && (
             <p className="text-sm text-muted-foreground tabular-nums">
               {unlabeledNote}
@@ -83,7 +83,7 @@ function ReviewStats({
             )}
           </div>
 
-          <div className="grid flex-1 grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:gap-3.5">
             {sentimentTiles.map(
               ({
                 key,
@@ -102,7 +102,7 @@ function ReviewStats({
                     onClick={() => onToggleSentiment?.(key)}
                     aria-pressed={isActive}
                     className={cn(
-                      'flex flex-col justify-center rounded-xl px-5 py-4 text-left transition-all cursor-pointer',
+                      'flex flex-col justify-center rounded-xl px-4 py-3.5 text-left sm:px-5 sm:py-4 transition-all cursor-pointer',
                       surfaceClass,
                       isActive && activeRingClass,
                     )}

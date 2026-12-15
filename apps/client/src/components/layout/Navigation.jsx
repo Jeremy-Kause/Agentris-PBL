@@ -25,7 +25,8 @@ function Navigation() {
   const navItems = isOwner ? OWNER_NAV_ITEMS : BASE_NAV_ITEMS
 
   return (
-    <header className="w-full px-4 py-4 sm:px-6 lg:px-8">
+    // Di mobile baris logo ikut tergulung, sedangkan bar navigasi tetap menempel di atas.
+    <header className="sticky -top-16 z-30 w-full bg-background px-4 pt-4 pb-2 sm:px-6 md:static md:pb-4 lg:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
         <div className="flex items-center justify-between md:justify-start">
           <Link

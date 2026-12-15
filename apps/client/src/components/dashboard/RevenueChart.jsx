@@ -39,7 +39,7 @@ function RevenueChart({
       ) : (
         <div className="flex flex-col gap-4">
           {totalNota > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 rounded-xl bg-background px-4 py-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-background px-4 py-3 sm:grid-cols-3">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
                   Total Nota Penjualan
@@ -58,7 +58,7 @@ function RevenueChart({
                 </p>
               </div>
 
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <p className="text-xs font-medium text-muted-foreground">
                   Hari Transaksi Tertinggi
                 </p>

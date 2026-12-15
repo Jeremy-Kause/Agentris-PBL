@@ -1,6 +1,6 @@
 import Menu from './Menu'
 
-function MenuItems({ items = [], onAdd }) {
+function MenuItems({ items = [], quantities = {}, onAdd }) {
   if (items.length === 0) {
     return (
       <div className="flex h-full min-h-48 items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
@@ -13,7 +13,7 @@ function MenuItems({ items = [], onAdd }) {
 
   return (
     <div className="lg:h-full lg:overflow-y-auto lg:pr-2">
-      <div className="grid grid-cols-2 gap-4 pb-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 pb-4 sm:gap-4 sm:grid-cols-3">
         {items.map((item) => (
           <Menu
             key={item.id}
@@ -21,6 +21,7 @@ function MenuItems({ items = [], onAdd }) {
             price={item.price} 
             image={item.image}
             showImage={hasAnyImage}
+            quantity={quantities[item.id]}
             onAdd={() => onAdd?.(item.id)}
           />
         ))}

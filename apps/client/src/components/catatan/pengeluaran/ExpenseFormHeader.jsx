@@ -23,25 +23,26 @@ function ExpenseFormHeader({
           label="Tanggal"
           value={tanggal}
           onChange={onTanggalChange}
+          className="w-full sm:w-auto"
         />
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
             onClick={onClearItems}
             disabled={!hasAnyItemInput}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-base font-medium text-muted-foreground transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2.5 text-sm whitespace-nowrap pointer-coarse:min-h-11 sm:px-4 sm:text-base font-medium text-muted-foreground transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4 shrink-0 max-[359px]:hidden" />
             <span>Hapus Semua</span>
           </button>
 
           <button
             type="button"
             onClick={onAddRow}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2.5 text-base font-semibold text-foreground transition-colors hover:bg-foreground hover:text-background cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-secondary px-2 py-2.5 text-sm whitespace-nowrap pointer-coarse:min-h-11 sm:px-4 sm:text-base font-semibold text-foreground transition-colors hover:bg-foreground hover:text-background cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0 max-[359px]:hidden" />
             <span>Tambah Item</span>
           </button>
         </div>
@@ -66,7 +67,7 @@ function ExpenseFormHeader({
                 aria-checked={isActive}
                 onClick={() => onKategoriChange?.(channel)}
                 className={cn(
-                  'rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer',
+                  'flex-auto rounded-xl px-2 py-2 text-sm font-semibold transition-colors pointer-coarse:min-h-11 sm:flex-none sm:px-4 cursor-pointer',
                   isActive
                     ? 'bg-foreground text-background'
                     : 'border border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
@@ -79,7 +80,11 @@ function ExpenseFormHeader({
         </div>
       </div>
 
-      <QuickChips items={EXPENSE_QUICK_ITEMS} onSelect={onSelectQuickItem} />
+      <QuickChips
+        items={EXPENSE_QUICK_ITEMS}
+        onSelect={onSelectQuickItem}
+        className="max-sm:-mx-5 max-sm:px-5"
+      />
     </div>
   )
 }
