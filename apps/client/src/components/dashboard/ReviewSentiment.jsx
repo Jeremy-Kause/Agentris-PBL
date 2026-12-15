@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import EmptyState from '@/components/common/EmptyState'
 import Panel from '@/components/common/Panel'
+import { getUnlabeledSentimentNote } from '@/utils/reviews'
 
-function ReviewSentiment({ sentiment }) {
+function ReviewSentiment({ sentiment, loading = false }) {
   const {
     total = 0,
     positif = 0,
@@ -11,6 +12,7 @@ function ReviewSentiment({ sentiment }) {
     positifPct = 0,
     negatifPct = 0,
   } = sentiment ?? {}
+  const unlabeledNote = getUnlabeledSentimentNote(sentiment)
 
   return (
     <Panel
@@ -19,13 +21,15 @@ function ReviewSentiment({ sentiment }) {
       action={
         <Link
           to="/ulasan"
-          className="text-sm font-semibold text-primary hover:underline"
+          className="touch-target relative text-sm font-semibold text-primary hover:underline"
         >
           Lihat semua
         </Link>
       }
     >
-      {total === 0 ? (
+      {loading ? (
+        <EmptyState message="Memuat ulasan..." />
+      ) : total === 0 ? (
         <EmptyState message="Belum ada ulasan pada periode ini." />
       ) : (
         <div className="flex flex-col gap-4">
@@ -50,6 +54,12 @@ function ReviewSentiment({ sentiment }) {
               />
             )}
           </div>
+
+          {unlabeledNote && (
+            <p className="-mt-2 text-xs text-muted-foreground tabular-nums">
+              {unlabeledNote}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-border p-4">

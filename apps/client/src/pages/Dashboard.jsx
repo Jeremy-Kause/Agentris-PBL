@@ -1,4 +1,5 @@
 import { Calendar } from 'lucide-react'
+import ChatQuickEntry from '@/components/chatbot/ChatQuickEntry'
 import Alert from '@/components/common/Alert'
 import Balance from '@/components/common/Balance'
 import DateRangeFilter from '@/components/common/DateRangeFilter'
@@ -16,6 +17,8 @@ import { PERIOD_OPTIONS } from '@/utils/periodFilter'
 function Dashboard() {
   const { user } = useAuth()
   const {
+    loading,
+    reviewsLoading,
     error,
     period,
     setPeriod,
@@ -34,9 +37,17 @@ function Dashboard() {
 
   return (
     <PageLayout>
-      <PageHeader
-        title={user?.nama ? `Halo, ${user.nama}` : 'Halo'}
-        actions={
+      <PageHeader title={user?.nama ? `Halo, ${user.nama}` : 'Halo'} />
+
+      <ChatQuickEntry />
+
+      {error && <Alert type="error" message={error} />}
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            Ringkasan
+          </h2>
           <DropdownSelect
             value={period}
             onChange={setPeriod}
@@ -44,8 +55,8 @@ function Dashboard() {
             ariaLabel="Filter waktu"
             icon={<Calendar className="h-4 w-4" />}
           />
-        }
-      >
+        </div>
+
         {period === 'custom' && (
           <DateRangeFilter
             idPrefix="dashboard"
@@ -55,40 +66,41 @@ function Dashboard() {
             onEndDateChange={setEndDate}
           />
         )}
-      </PageHeader>
 
-      {error && <Alert type="error" message={error} />}
+        <Balance
+          pemasukan={balance.pemasukan}
+          pengeluaran={balance.pengeluaran}
+          selisih={balance.selisih}
+          loading={loading}
+        />
+      </section>
 
-      <Balance
-        pemasukan={balance.pemasukan}
-        pengeluaran={balance.pengeluaran}
-        selisih={balance.selisih}
-      />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <RevenueChart
             data={chartData}
             chartType={chartType}
             highlights={highlights}
+            loading={loading}
           />
         </div>
 
         <div className="lg:col-span-1">
-          <Terlaris items={topMenus} />
+          <Terlaris items={topMenus} loading={loading} />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <RecentTransactions
             items={recentTransactions}
             isToday={period === 'hari'}
+            loading={loading}
           />
         </div>
 
         <div className="lg:col-span-1">
-          <ReviewSentiment sentiment={sentiment} />
+          <ReviewSentiment sentiment={sentiment} loading={reviewsLoading} />
         </div>
       </div>
     </PageLayout>

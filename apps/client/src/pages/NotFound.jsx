@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
       <p className="font-brand text-6xl font-extrabold text-foreground">404</p>
       <h1 className="text-xl font-bold text-foreground">Halaman tidak ditemukan</h1>
       <p className="max-w-sm text-sm text-muted-foreground">

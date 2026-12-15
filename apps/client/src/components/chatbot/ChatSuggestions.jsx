@@ -17,7 +17,7 @@ function ChatSuggestions({ items = [], onSelect, className = '' }) {
           type="button"
           variant="outline"
           size="sm"
-          className="shrink-0 rounded-full border-border bg-card text-foreground hover:bg-muted cursor-pointer"
+          className="shrink-0 rounded-full border-border bg-card text-foreground hover:bg-muted pointer-coarse:h-10 pointer-coarse:px-4 cursor-pointer"
           onClick={() => onSelect?.(suggestion)}
         >
           {suggestion}

@@ -59,14 +59,14 @@ function ExpenseForm({ onSubmit }) {
         onSelectQuickItem={selectQuickItem}
       />
 
-      <div className="flex-1 min-h-0 overflow-y-auto py-4 pr-1">
+      <div className="flex-1 min-h-0 overflow-y-auto py-4 sm:pr-1">
         <div className="mb-2.5 hidden grid-cols-[1fr_240px_44px] gap-3 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
           <span>Item</span>
           <span>Harga</span>
           <span className="sr-only">Aksi</span>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-5 sm:space-y-3">
           {rows.map((row, index) => (
             <ExpenseItemRow
               key={row.id}

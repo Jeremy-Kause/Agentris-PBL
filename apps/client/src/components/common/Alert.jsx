@@ -38,7 +38,7 @@ function Alert({ type = 'success', title, message, onClose, className = '' }) {
           type="button"
           onClick={onClose}
           aria-label="Tutup notifikasi"
-          className="rounded-lg p-0.5 opacity-70 transition-opacity hover:opacity-100 cursor-pointer"
+          className="touch-target relative rounded-lg p-0.5 opacity-70 transition-opacity hover:opacity-100 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>

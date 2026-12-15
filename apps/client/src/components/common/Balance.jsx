@@ -1,16 +1,19 @@
 import { TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import BalanceCard from './BalanceCard'
 
-function Balance({ pemasukan = 0, pengeluaran = 0, selisih }) {
+function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
   const computedSelisih = selisih ?? pemasukan - pengeluaran
   const isNegative = computedSelisih < 0
 
   return (
     <section
       aria-label="Ringkasan saldo"
-      className="grid grid-cols-1 gap-6 md:grid-cols-3"
+      aria-busy={loading}
+      className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 md:gap-6"
     >
       <BalanceCard
+        compact
+        loading={loading}
         label="Pemasukan"
         description="Total uang masuk"
         value={pemasukan}
@@ -20,6 +23,8 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih }) {
       />
 
       <BalanceCard
+        compact
+        loading={loading}
         label="Pengeluaran"
         description="Total biaya & belanja"
         value={pengeluaran}
@@ -29,12 +34,14 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih }) {
       />
 
       <BalanceCard
+        loading={loading}
         label="Untung Kotor"
         description="Selisih pemasukan & pengeluaran"
         value={computedSelisih}
         valueClass={isNegative ? 'text-rose-600' : 'text-foreground'}
         iconClass="bg-secondary text-foreground"
         icon={<Wallet className="h-5 w-5" />}
+        className="min-[360px]:max-md:col-span-2"
       />
     </section>
   )

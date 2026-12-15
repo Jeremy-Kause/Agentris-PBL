@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Calendar, Plus } from 'lucide-react'
-import Alert from '@/components/common/Alert'
 import DateRangeFilter from '@/components/common/DateRangeFilter'
 import DropdownSelect from '@/components/common/DropdownSelect'
 import PageHeader from '@/components/common/PageHeader'
+import Toast from '@/components/common/Toast'
 import PageLayout from '@/components/layout/PageLayout'
 import AddReviewModal from '@/components/ulasan/AddReviewModal'
 import DeleteReviewDialog from '@/components/ulasan/DeleteReviewDialog'
@@ -85,16 +85,7 @@ function Ulasan() {
     <PageLayout
       overlay={
         <>
-          {alert && (
-            <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
-              <Alert
-                type={alert.type}
-                message={alert.message}
-                onClose={clearAlert}
-                className="shadow-lg"
-              />
-            </div>
-          )}
+          <Toast alert={alert} onClose={clearAlert} />
 
           {isAddOpen && (
             <AddReviewModal
@@ -114,19 +105,20 @@ function Ulasan() {
       <PageHeader
         title="Ulasan"
         actions={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full items-center gap-2.5 sm:w-auto sm:gap-3">
             <DropdownSelect
               value={period}
               onChange={setPeriod}
               options={PERIOD_OPTIONS}
               ariaLabel="Filter periode ulasan"
               icon={<Calendar className="h-4 w-4" />}
+              className="min-w-0 flex-1 sm:min-w-40 sm:flex-none"
             />
 
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:text-base cursor-pointer"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 whitespace-nowrap pointer-coarse:min-h-11 sm:flex-none sm:px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:text-base cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Ulasan</span>
@@ -145,7 +137,7 @@ function Ulasan() {
         )}
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <RatingSummary
             averageRating={summary.averageRating}
@@ -155,12 +147,14 @@ function Ulasan() {
             distribution={summary.ratingDistribution}
             activeStar={ratingFilter}
             onSelectStar={toggleRatingFilter}
+            loading={loading}
           />
         </div>
 
         <div className="lg:col-span-7">
           <ReviewStats
             summary={summary}
+            loading={loading}
             activeSentiment={sentimentFilter}
             onToggleSentiment={toggleSentimentFilter}
           />

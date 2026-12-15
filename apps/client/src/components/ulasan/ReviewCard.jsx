@@ -45,7 +45,7 @@ function ReviewCard({ review, canDelete = false, onRequestDelete }) {
   return (
     <article
       className={cn(
-        'rounded-2xl border border-border bg-card px-5 py-5 shadow-xs transition-colors hover:border-foreground/20 sm:px-6',
+        'rounded-2xl border border-border bg-card p-4 shadow-xs sm:py-5 transition-colors hover:border-foreground/20 sm:px-6',
         isNegative && 'border-l-[3px] border-l-rose-500',
       )}
     >
@@ -68,7 +68,7 @@ function ReviewCard({ review, canDelete = false, onRequestDelete }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-1 max-sm:justify-between">
           <span
             title={
               confidencePct !== null
@@ -90,7 +90,7 @@ function ReviewCard({ review, canDelete = false, onRequestDelete }) {
               onClick={() => onRequestDelete?.(review)}
               aria-label={`Hapus ulasan dari ${displayName}`}
               title="Hapus ulasan"
-              className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+              className="grid h-9 w-9 place-items-center pointer-coarse:h-11 pointer-coarse:w-11 rounded-xl text-muted-foreground transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>

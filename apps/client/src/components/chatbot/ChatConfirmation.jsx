@@ -40,7 +40,7 @@ function ChatConfirmation({
             variant="outline"
             disabled={isProcessing}
             onClick={onReject}
-            className="cursor-pointer"
+            className="pointer-coarse:h-11 pointer-coarse:flex-1 cursor-pointer"
           >
             Batal
           </Button>
@@ -49,7 +49,7 @@ function ChatConfirmation({
             size="sm"
             disabled={isProcessing}
             onClick={onApprove}
-            className="cursor-pointer"
+            className="pointer-coarse:h-11 pointer-coarse:flex-1 cursor-pointer"
           >
             {isProcessing ? 'Memproses...' : 'Konfirmasi'}
           </Button>

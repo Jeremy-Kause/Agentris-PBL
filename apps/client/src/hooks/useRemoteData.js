@@ -21,7 +21,8 @@ export function useRemoteData(fetcher, key, initialData) {
       .catch((error) => {
         if (!cancelled) {
           setState((prev) => ({
-            data: prev.data,
+            // Data lama hanya dipertahankan bila masih untuk key yang sama (gagal reload).
+            data: prev.resolvedKey === key ? prev.data : initialData,
             error: getErrorMessage(error, 'Gagal memuat data.'),
             resolvedKey: key,
           }))
@@ -37,11 +38,15 @@ export function useRemoteData(fetcher, key, initialData) {
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
+  const isResolved = state.resolvedKey === key
+
   return {
-    data: state.data,
-    error: state.error,
+    // Saat key berganti (mis. periode baru) data key lama tidak ditampilkan,
+    // supaya angka periode sebelumnya tidak terbaca sebagai angka periode baru.
+    data: isResolved ? state.data : initialData,
+    error: isResolved ? state.error : null,
     // Reload setelah mutasi tidak menampilkan status loading agar daftar tidak berkedip.
-    loading: state.resolvedKey !== key,
+    loading: !isResolved,
     reload,
   }
 }
