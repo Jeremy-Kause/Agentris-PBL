@@ -16,7 +16,7 @@ Spesifikasi API modul **Autentikasi Sesi (`Authentication`)** pada `apps/server/
 ### Struktur Lapisan
 | Lapisan | File | Tanggung Jawab |
 | :--- | :--- | :--- |
-| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint HTTP (`/auth/login`, `/auth/refresh`, `/auth/logout`) dan middleware validasi (`validate`). |
+| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint HTTP (`/auth/login`, `/auth/refresh`, `/auth/logout`), middleware validasi (`validate`), dan pembatas percobaan login (`loginRateLimiter` dari [`middlewares/rateLimit.js`](../../../middlewares/rateLimit.js)). |
 | **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `loginSchema` dan `refreshTokenSchema`. |
 | **Controller** | [controller/authController.js](../controller/authController.js) | Handler HTTP `login`, `refreshToken`, dan `logout` (verifikasi `bcryptjs`, penerbitan JWT, validasi/pencabutan sesi). |
 | **Utils** | [utils/authHelpers.js](../utils/authHelpers.js) | Helper `hashToken` (SHA-256), `setAuthCookies`, `clearAuthCookies`, dan `resolveRefreshTokenExpiry`. |
@@ -45,6 +45,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 | `200` | `success` | Login berhasil, `accessToken` berhasil diperbarui (`refresh`), atau sesi berhasil diakhiri (`logout`). |
 | `400` | `fail` | Validasi Joi gagal (`loginSchema` atau `refreshTokenSchema`), mis. format `email` tidak valid, `password` kosong, atau `refreshToken` di body berupa string kosong/bukan string. |
 | `401` | `fail` | Email/password salah saat login, atau `refreshToken` tidak ada, tidak valid, kedaluwarsa, sudah dicabut, atau pengguna tidak ditemukan saat refresh. |
+| `429` | `fail` | Percobaan login gagal dari IP yang sama sudah mencapai batas (lihat [5.1 Login](#51-login)). |
 | `500` | `error` | Kesalahan internal server / database yang tidak tertangani. |
 
 ---
@@ -81,6 +82,13 @@ Memverifikasi `email` dan `password` pengguna, menyimpan hash SHA-256 `refreshTo
   | `email` | Ya | `string`, trimmed, lowercase, format email valid | Dicocokkan terhadap kolom `users.email`. |
   | `password` | Ya | `string` | Diverifikasi terhadap `users.passwordHash` memakai `bcryptjs`. |
 
+- **Batas Percobaan Login (`loginRateLimiter`):**
+  - Maksimal **5 login gagal per 15 menit untuk setiap IP**. Percobaan berikutnya ditolak dengan `429` sampai jendela 15 menit selesai, termasuk bila password-nya benar.
+  - Hanya respons `401` yang dihitung. Login berhasil, body tidak valid (`400`), dan gangguan server (`500`) tidak dihitung.
+  - Sisa waktu tunggu tersedia di `message` dan header `Retry-After` (detik).
+  - Hitungan disimpan di memori proses, sehingga kembali ke nol saat server di-restart.
+  - Di balik proxy hosting, `TRUST_PROXY_HOPS` pada `.env` wajib sesuai jumlah proxy. Jika tetap `0`, IP yang terbaca adalah IP proxy sehingga semua pengguna berbagi batas yang sama.
+
 - **Response `200 OK`:**
   Backend menyertakan header `Set-Cookie: accessToken=...; HttpOnly; Path=/` dan `Set-Cookie: refreshToken=...; HttpOnly; Path=/api/auth`.
   ```json
@@ -101,6 +109,7 @@ Memverifikasi `email` dan `password` pengguna, menyimpan hash SHA-256 `refreshTo
 - **Error Umum:**
   - `400 Bad Request`: format email salah atau field wajib tidak diisi.
   - `401 Unauthorized`: `{ "status": "fail", "message": "Email atau password salah" }`.
+  - `429 Too Many Requests`: `{ "status": "fail", "message": "Terlalu banyak percobaan login yang gagal. Coba lagi dalam 15 menit." }`.
 
 ---
 
