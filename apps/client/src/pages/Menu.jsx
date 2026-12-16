@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import Alert from '@/components/common/Alert'
 import PageHeader from '@/components/common/PageHeader'
+import Toast from '@/components/common/Toast'
 import PageLayout from '@/components/layout/PageLayout'
 import DeleteMenuDialog from '@/components/menu/DeleteMenuDialog'
 import MenuFormModal from '@/components/menu/MenuFormModal'
@@ -91,16 +91,7 @@ function MenuPage() {
     <PageLayout
       overlay={
         <>
-          {alert && (
-            <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
-              <Alert
-                type={alert.type}
-                message={alert.message}
-                onClose={clearAlert}
-                className="shadow-lg"
-              />
-            </div>
-          )}
+          <Toast alert={alert} onClose={clearAlert} />
 
           {modalState && (
             <MenuFormModal
@@ -115,7 +106,7 @@ function MenuPage() {
 
           {pendingDelete && (
             <DeleteMenuDialog
-              key={pendingDelete.id}
+              key={`del-${pendingDelete.id}`}
               menu={pendingDelete}
               onCancel={() => setPendingDelete(null)}
               onDeactivateInstead={handleDeactivateInstead}
@@ -131,7 +122,7 @@ function MenuPage() {
           <button
             type="button"
             onClick={() => setModalState({ menu: null })}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:text-base cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary pointer-coarse:min-h-11 px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:text-base cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Tambah Menu</span>

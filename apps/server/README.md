@@ -228,6 +228,10 @@ apps/server/
 ├── prisma/
 │   ├── migrations/
 │   │   ├── 20261203094458_init/
+│   │   │   └── migration.sql        # DDL awal 8 tabel database
+│   │   └── migration_lock.toml      # Pengunci provider database (postgresql)
+│   ├── schema.prisma                # Definisi model & relasi Prisma
+│   └── seed.js                      # Seed akun pemilik dari .env
 │   │   │   └── migration.sql                    # DDL awal 8 tabel database
 │   │   ├── 20261207000000_add_pengeluaran_kategori/
 │   │   │   └── migration.sql                    # Penambahan kolom pengeluaran.kategori
@@ -243,11 +247,13 @@ apps/server/
 │   │   ├── AuthorizationError.js    # 403 Forbidden
 │   │   ├── NotFoundError.js         # 404 Not Found
 │   │   ├── ConflictError.js         # 409 Conflict
+│   │   ├── TooManyRequestsError.js  # 429 Too Many Requests
 │   │   └── index.js                 # Barrel export semua exception
 │   │
 │   ├── middlewares/
 │   │   ├── auth.js                  # authenticateToken (cek access token dari cookie/Bearer)
 │   │   ├── error.js                 # Global error handler Express
+│   │   ├── rateLimit.js             # loginRateLimiter (batas percobaan login gagal per IP)
 │   │   └── validate.js              # Middleware validasi request berbasis Joi
 │   │
 │   ├── routes/
@@ -293,9 +299,11 @@ apps/server/
 | :--- | :--- |
 | `src/index.js` | Inisialisasi Express, middleware global (`cors`, `express.json`, `cookie-parser`), mounting `/api`, dan `errorHandler`. |
 | `src/routes/index.js` | Menghubungkan seluruh route dari setiap folder di `src/services/`. |
-| `src/middlewares/` | Middleware lintas fitur (validasi Joi, `authenticateToken`, dan penanganan error global). |
+| `src/middlewares/` | Middleware lintas fitur (validasi Joi, `authenticateToken`, batas percobaan login, dan penanganan error global). |
 | `src/security/` | Pembuatan/verifikasi token JWT (`tokenManager.js`) dan konfigurasi cookie `HttpOnly` (`cookieOptions.js`). |
 | `src/exceptions/` | Kumpulan class error terstruktur agar controller cukup `throw new ...Error()` tanpa kirim manual `res.status()`. |
+| `src/utils/` | Utilitas bersama (`prisma.js` untuk koneksi DB, `response.js` untuk format JSON sukses/error). |
+| `prisma/` | Skema database (`schema.prisma`), riwayat migrasi SQL (`migrations/`), dan seed akun pemilik (`seed.js`). |
 | `src/utils/` | Utilitas bersama (`prisma.js` untuk koneksi DB, `response.js` untuk format JSON sukses/error, helper tanggal/durasi/transaksi). |
 | `prisma/` | Skema database (`schema.prisma`) dan riwayat migrasi SQL (`migrations/`). |
 
@@ -311,6 +319,97 @@ Selain 4 lapisan kode, setiap modul memiliki **`docs/README.md`** berisi spesifi
 
 ---
 
+## 2. Prasyarat
+
+Pastikan perangkat sudah terpasang:
+- **Node.js (LTS)** & **npm**
+- **PostgreSQL** (lokal atau layanan cloud seperti Prisma Postgres / Supabase / Neon)
+
+---
+
+## 3. Cara Memulai (di Path `apps/server`)
+
+Semua perintah berikut dijalankan dari dalam direktori **`apps/server`**:
+
+### Langkah 1 — Masuk ke folder `apps/server` & install dependencies
+```bash
+cd apps/server
+npm install
+```
+
+### Langkah 2 — Siapkan file `.env`
+Salin file `.env.example` menjadi `apps/server/.env`, lalu sesuaikan nilainya:
+```env
+NODE_ENV=development
+HOST=localhost
+PORT=3000
+CLIENT_URL=http://localhost:5173
+AI_SERVICE_URL=http://localhost:8000
+TRUST_PROXY_HOPS=0
+
+DATABASE_URL_PRISMA="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
+
+ACCESS_TOKEN_KEY=ganti_dengan_secret_access_token_acak
+REFRESH_TOKEN_KEY=ganti_dengan_secret_refresh_token_acak
+ACCESS_TOKEN_AGE=1h
+REFRESH_TOKEN_AGE=7d
+
+SEED_OWNER_NAMA="Nama Pemilik"
+SEED_OWNER_EMAIL=pemilik@contoh.com
+SEED_OWNER_PASSWORD="ganti_minimal_8_karakter"
+```
+> **Catatan:** Jangan pernah melakukan `commit` file `.env` yang berisi kredensial/password asli ke Git.
+
+### Langkah 3 — Terapkan migrasi & generate Prisma Client
+Jalankan perintah berikut untuk membuat tabel di PostgreSQL sesuai riwayat di `prisma/migrations/` dan menyiapkan `@prisma/client`:
+```bash
+npm run prisma:deploy
+npm run prisma:generate
+```
+
+### Langkah 4 — Buat akun pemilik
+Isi `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, dan `SEED_OWNER_PASSWORD` di `.env`, lalu jalankan:
+```bash
+npm run prisma:seed
+```
+Perintah ini membuat satu akun dengan role `owner` dan menyimpan password sebagai hash `bcrypt`. Jika email tersebut sudah terdaftar, akunnya tidak diubah, sehingga seed aman dijalankan berulang kali.
+
+### Langkah 5 — Jalankan server
+- **Mode Development** (auto-reload dengan `nodemon`):
+  ```bash
+  npm run dev
+  ```
+- **Mode Production / Normal**:
+  ```bash
+  npm start
+  ```
+
+### Langkah 6 — Cek server aktif
+Buka `http://localhost:3000/` di browser atau Postman/cURL. Jika berhasil, server akan merespons:
+```json
+{
+  "status": "ok",
+  "message": "Agentris API is running"
+}
+```
+
+---
+
+## 4. Daftar Script (`package.json`)
+
+| Script | Perintah Asli | Kegunaan |
+| :--- | :--- | :--- |
+| `npm start` | `node src/index.js` | Menjalankan server Express secara normal. |
+| `npm run dev` | `nodemon src/index.js` | Menjalankan server dengan auto-reload saat file berubah. |
+| `npm run prisma:generate` | `prisma generate` | Membangun ulang `@prisma/client` sesuai isi `prisma/schema.prisma`. |
+| `npm run prisma:migrate` | `prisma migrate dev` | Membuat file migrasi baru saat development setelah mengubah `schema.prisma`. |
+| `npm run prisma:deploy` | `prisma migrate deploy` | Menerapkan migrasi yang sudah ada di `prisma/migrations/` ke database. |
+| `npm run prisma:seed` | `prisma db seed` | Membuat akun pemilik dari `SEED_OWNER_*` di `.env` (dilewati jika email sudah terdaftar). |
+| `npm run prisma:studio` | `prisma studio` | Membuka antarmuka web lokal untuk melihat & mengelola isi tabel database. |
+
+---
+
+## 5. Dokumentasi Endpoint per Modul
 ## 7. Dokumentasi Endpoint per Modul
 
 Spesifikasi lengkap setiap endpoint (parameter, validasi, contoh request/response, dan error) ada di README modul. README modul adalah **acuan utama**: kode wajib mengikuti isinya. Peta seluruh endpoint, konvensi umum, dan status code ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../docs/API_CONTRACT.md).
@@ -334,6 +433,7 @@ Seluruh endpoint selain `/`, `/api/auth/register`, `/api/auth/login`, `/api/auth
 | `GET` | `/` | Publik | `Aktif` | Cek server hidup (didefinisikan di `src/index.js`). |
 | `GET` | `/api/health` | Publik | `Rencana` | Cek status server, koneksi database, dan AI Service. |
 
+- **`GET /` — Response `200 OK`:** `{ "status": "ok", "message": "Agentris API is running" }` *(lihat [Langkah 6](#langkah-6--cek-server-aktif))*.
 - **`GET /` — Response `200 OK`:** `{ "status": "ok", "message": "Agentris API is running" }` *(lihat [Langkah 7](#langkah-7--verifikasi-server-berjalan))*.
 - **`GET /api/health` *(Rencana)* — Response `200 OK`:**
   ```json

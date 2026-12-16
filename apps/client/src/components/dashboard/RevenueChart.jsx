@@ -12,7 +12,12 @@ function formatBusiestDates(dates = []) {
   return `${formatted.join(', ')}${suffix}`
 }
 
-function RevenueChart({ data = [], chartType = 'bar', highlights }) {
+function RevenueChart({
+  data = [],
+  chartType = 'bar',
+  highlights,
+  loading = false,
+}) {
   const {
     totalNota = 0,
     averageOrderValue = 0,
@@ -22,15 +27,19 @@ function RevenueChart({ data = [], chartType = 'bar', highlights }) {
 
   return (
     <Panel title="Pemasukan & Pengeluaran">
-      {data.length === 0 ? (
+      {loading || data.length === 0 ? (
         <EmptyState
-          message="Belum ada data transaksi pada periode ini."
+          message={
+            loading
+              ? 'Memuat data transaksi...'
+              : 'Belum ada data transaksi pada periode ini.'
+          }
           className="h-[280px]"
         />
       ) : (
         <div className="flex flex-col gap-4">
           {totalNota > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 rounded-xl bg-background px-4 py-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-background px-4 py-3 sm:grid-cols-3">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
                   Total Nota Penjualan
@@ -49,7 +58,7 @@ function RevenueChart({ data = [], chartType = 'bar', highlights }) {
                 </p>
               </div>
 
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <p className="text-xs font-medium text-muted-foreground">
                   Hari Transaksi Tertinggi
                 </p>

@@ -38,9 +38,14 @@ export function useDashboard() {
   const {
     transactions: periodTransactions,
     loading,
-    error,
+    error: transactionsError,
   } = useCatatanData({ period, startDate, endDate })
-  const { reviews } = useUlasanData({ period, startDate, endDate })
+  const {
+    reviews,
+    loading: reviewsLoading,
+    error: reviewsError,
+  } = useUlasanData({ period, startDate, endDate })
+  const error = transactionsError || reviewsError
 
   const balance = useMemo(
     () => computeBalance(periodTransactions),
@@ -217,6 +222,7 @@ export function useDashboard() {
 
   return {
     loading,
+    reviewsLoading,
     error,
     period,
     setPeriod,

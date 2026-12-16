@@ -1,5 +1,6 @@
 # Skema request dan response Pydantic untuk endpoint Agentris AI Service.
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -66,3 +67,52 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+
+# Skema request ekstraksi transaksi
+class ExtractRequest(ClassifyRequest):
+    intent: Literal["pemasukan", "pengeluaran"]
+
+
+
+# Skema request percakapan AI Worker
+class ChatRequest(ClassifyRequest):
+    referenceDate: str = Field(
+        strict=True,
+        pattern=r"^\d{4}-\d{2}-\d{2}$"
+    )
+
+    userRole: Literal["owner", "staff"]
+
+    @field_validator("referenceDate")
+    @classmethod
+    def validate_reference_date(cls, value: str) -> str:
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            raise ValueError("referenceDate bukan tanggal yang valid")
+
+        return value
+
+
+# Skema respons percakapan biasa
+class ChatReplyResponse(BaseModel):
+    type: Literal["reply"] = "reply"
+    reply: str
+
+
+# Skema pemanggilan tool
+class ChatToolCall(BaseModel):
+    name: Literal[
+        "create_penjualan",
+        "create_pengeluaran"
+    ]
+    arguments: dict
+
+
+# Skema respons pemanggilan tool
+class ChatToolResponse(BaseModel):
+    type: Literal["tool_call"] = "tool_call"
+    reply: str
+    tool: ChatToolCall

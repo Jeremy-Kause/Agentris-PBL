@@ -1,12 +1,15 @@
-import { ShoppingBag } from 'lucide-react'
+import { ShoppingBag, X } from 'lucide-react'
 import DropdownSelect from '@/components/common/DropdownSelect'
 import EmptyState from '@/components/common/EmptyState'
+import { cn } from '@/lib/utils'
 import { CHANNEL_OPTIONS } from '@/utils/channels'
 import { formatRupiah } from '@/utils/formatRupiah'
 import MenuBasket from './MenuBasket'
 
 function Basket({
   items = [],
+  totalItems = 0,
+  totalPrice = 0,
   onIncrease,
   onDecrease,
   buyer,
@@ -14,33 +17,50 @@ function Basket({
   isSubmitting = false,
   onConfirm,
   onReset,
+  onClose,
+  titleId,
+  className = '',
 }) {
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
-  const totalPrice = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  )
-
   return (
-    <aside className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-xs">
+    <aside
+      className={cn(
+        'flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-xs short:overflow-y-auto',
+        className,
+      )}
+    >
       <div className="flex shrink-0 items-center justify-between border-b border-border pb-3.5">
         <div className="flex items-center gap-2">
           <ShoppingBag className="h-5 w-5 text-foreground" />
-          <h2 className="text-xl font-bold text-foreground">Pesanan</h2>
+          <h2 id={titleId} className="text-xl font-bold text-foreground">
+            Pesanan
+          </h2>
         </div>
 
-        {totalItems > 0 && onReset && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            Hapus semua
-          </button>
-        )}
+        <div className="flex items-center gap-4">
+          {totalItems > 0 && onReset && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="touch-target relative text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Hapus semua
+            </button>
+          )}
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pesanan"
+              className="-my-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 short:flex-none short:overflow-visible">
         {items.length === 0 ? (
           <EmptyState message="Belum ada pesanan. Klik menu untuk menambahkan." />
         ) : (

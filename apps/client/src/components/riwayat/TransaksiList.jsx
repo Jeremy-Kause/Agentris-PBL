@@ -16,13 +16,13 @@ function TransaksiList({ items = [], viewMode = 'item', onEdit, emptyMessage }) 
   const isNotaMode = viewMode === 'nota'
 
   return (
-    <div>
+    <div className="@container">
       <div
         className={cn(
-          'sticky top-0 z-10 hidden gap-3 border-b border-border bg-card px-2 py-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground sm:grid md:gap-4',
+          'sticky top-0 z-10 hidden gap-4 border-b border-border bg-card px-2 py-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground @2xl:grid',
           editable
-            ? 'sm:grid-cols-[120px_1fr_80px_130px_56px] md:grid-cols-[150px_1fr_100px_150px_64px]'
-            : 'sm:grid-cols-[110px_1fr_72px_130px] md:grid-cols-[140px_1fr_100px_160px]',
+            ? '@2xl:grid-cols-[150px_1fr_100px_150px_64px]'
+            : '@2xl:grid-cols-[140px_1fr_100px_160px]',
         )}
       >
         <span>Tanggal</span>

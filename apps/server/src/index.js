@@ -10,6 +10,12 @@ const app = express()
 const HOST = process.env.HOST || 'localhost'
 const PORT = process.env.PORT || 3000
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173'
+const TRUST_PROXY_HOPS = Number.parseInt(process.env.TRUST_PROXY_HOPS, 10) || 0
+
+// Di balik proxy hosting, IP asli pengguna ada di header X-Forwarded-For.
+if (TRUST_PROXY_HOPS > 0) {
+  app.set('trust proxy', TRUST_PROXY_HOPS)
+}
 
 app.use(cors({ origin: CLIENT_URL, credentials: true }))
 app.use(express.json())

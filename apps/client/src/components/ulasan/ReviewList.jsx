@@ -36,7 +36,7 @@ function ReviewList({
         <div
           role="tablist"
           aria-label="Filter sentimen ulasan"
-          className="inline-flex shrink-0 items-center gap-1 self-start rounded-xl bg-secondary p-1"
+          className="flex w-full shrink-0 items-center gap-1 rounded-xl bg-secondary p-1 sm:inline-flex sm:w-auto sm:self-start"
         >
           {sentimentTabs.map(({ label, value, count }) => {
             const isActive = sentimentFilter === value
@@ -48,7 +48,7 @@ function ReviewList({
                 aria-selected={isActive}
                 onClick={() => onSentimentFilterChange?.(value)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer',
+                  'inline-flex flex-auto items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold transition-colors pointer-coarse:min-h-10 sm:flex-none sm:px-3.5 cursor-pointer',
                   isActive
                     ? 'bg-foreground text-background shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -80,7 +80,7 @@ function ReviewList({
           onChange={onSourceFilterChange}
           options={SOURCE_FILTER_OPTIONS}
           ariaLabel="Filter sumber ulasan"
-          className="min-w-44 shrink-0"
+          className="w-full min-w-44 shrink-0 lg:w-auto"
         />
       </div>
 
@@ -94,7 +94,7 @@ function ReviewList({
                 type="button"
                 onClick={onClearRatingFilter}
                 aria-label="Hapus filter rating"
-                className="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                className="touch-target relative ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -105,7 +105,7 @@ function ReviewList({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-muted-foreground transition-colors pointer-coarse:min-h-10 hover:bg-secondary hover:text-foreground cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset filter</span>
@@ -127,7 +127,7 @@ function ReviewList({
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:gap-4">
           {reviews.map((review) => (
             <ReviewCard
               key={review.id}

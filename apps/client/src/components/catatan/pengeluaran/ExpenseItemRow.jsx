@@ -11,14 +11,14 @@ function ExpenseItemRow({
   onRemove,
 }) {
   return (
-    <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_240px_auto]">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[1fr_240px_auto] sm:gap-3">
       <input
         type="text"
         value={item}
         onChange={handleInputChange(onItemChange)}
         placeholder="Contoh: Ayam 2 kilo"
         aria-label={`Item ${index + 1}`}
-        className="w-full rounded-xl border border-border bg-card px-4 py-3 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-foreground/50 focus:outline-none"
+        className="col-span-2 w-full rounded-xl border border-border bg-card px-4 py-3 sm:col-span-1 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-foreground/50 focus:outline-none"
       />
 
       <div className="relative">

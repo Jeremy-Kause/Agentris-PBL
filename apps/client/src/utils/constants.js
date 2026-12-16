@@ -8,10 +8,16 @@ export const EXPENSE_QUICK_ITEMS = [
   'Kemasan',
 ]
 
+// Contoh kalimat untuk mencatat lewat chat.
+export const CHAT_EXAMPLES = {
+  pemasukan: 'Terjual 3 soto ayam & 2 teh es',
+  pengeluaran: 'Belanja ayam 2 kg 74rb',
+}
+
 // Contoh perintah yang bisa diklik di jendela chatbot.
 export const CHAT_SUGGESTIONS = [
-  'Terjual 3 soto ayam & 2 teh es',
-  'Belanja ayam 2 kg 74rb',
+  CHAT_EXAMPLES.pemasukan,
+  CHAT_EXAMPLES.pengeluaran,
   'Rekap pemasukan hari ini',
   'Pengeluaran bulan ini berapa?',
 ]

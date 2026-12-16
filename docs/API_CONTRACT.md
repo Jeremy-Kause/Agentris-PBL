@@ -48,6 +48,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai). |
 | `404` | `fail` | Resource atau ID tidak ditemukan. |
 | `409` | `fail` | Konflik data (email/nama menu sudah terdaftar, atau konfirmasi chat sudah diproses). |
+| `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama. |
 | `500` | `error` | Kesalahan tak terduga di server. |
 | `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
 
@@ -413,6 +414,7 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai, mis. non-`owner` memanggil endpoint khusus `owner`). |
 | `404` | `fail` | Resource, ID transaksi, detail item, atau menu tidak ditemukan. |
 | `409` | `fail` | Konflik data (email atau nama menu sudah terdaftar, atau konfirmasi chat sudah pernah diproses). |
+| `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama (maksimal 5 per 15 menit). |
 | `500` | `error` | Kesalahan tak terduga di server. |
 | `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
 

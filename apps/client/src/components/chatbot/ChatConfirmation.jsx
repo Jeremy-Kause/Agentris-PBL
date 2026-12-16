@@ -10,6 +10,11 @@ import {
 } from '@/components/ui/item'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 
+const STATUS_LABELS = {
+  approved: 'Dikonfirmasi:',
+  expired: 'Tidak berlaku:',
+}
+
 function ChatConfirmation({
   title,
   description,
@@ -40,7 +45,7 @@ function ChatConfirmation({
             variant="outline"
             disabled={isProcessing}
             onClick={onReject}
-            className="cursor-pointer"
+            className="pointer-coarse:h-11 pointer-coarse:flex-1 cursor-pointer"
           >
             Batal
           </Button>
@@ -49,7 +54,7 @@ function ChatConfirmation({
             size="sm"
             disabled={isProcessing}
             onClick={onApprove}
-            className="cursor-pointer"
+            className="pointer-coarse:h-11 pointer-coarse:flex-1 cursor-pointer"
           >
             {isProcessing ? 'Memproses...' : 'Konfirmasi'}
           </Button>
@@ -67,7 +72,7 @@ function ChatConfirmation({
           {isApproved ? <CircleCheck /> : <CircleX />}
         </TraceIcon>
         <TraceTitle>
-          {isApproved ? 'Dikonfirmasi:' : 'Dibatalkan:'} {summary || title}
+          {STATUS_LABELS[status] ?? 'Dibatalkan:'} {summary || title}
         </TraceTitle>
       </TraceLine>
     </Trace>

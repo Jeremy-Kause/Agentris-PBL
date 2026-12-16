@@ -1,10 +1,16 @@
 import EmptyState from '@/components/common/EmptyState'
 import TerlarisItem from './TerlarisItem'
 
-function TerlarisList({ items = [], limit = 5 }) {
-  if (items.length === 0) {
+function TerlarisList({ items = [], limit = 5, loading = false }) {
+  if (loading || items.length === 0) {
     return (
-      <EmptyState message="Belum ada data penjualan pada periode ini." />
+      <EmptyState
+        message={
+          loading
+            ? 'Memuat data penjualan...'
+            : 'Belum ada data penjualan pada periode ini.'
+        }
+      />
     )
   }
 

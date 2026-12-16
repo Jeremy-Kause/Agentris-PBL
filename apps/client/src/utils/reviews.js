@@ -37,3 +37,16 @@ export function computeSentimentSummary(reviews = []) {
     negatifPct: toPct(negatif, total),
   }
 }
+
+// Ulasan netral / belum dilabeli AI tidak punya kartu sendiri, jadi disebutkan
+// agar persentase positif + negatif yang < 100% tidak membingungkan.
+export function getUnlabeledSentimentNote({ netral = 0, belumDianalisis = 0 } = {}) {
+  const parts = []
+  if (belumDianalisis > 0) {
+    parts.push(`${belumDianalisis} ulasan belum dianalisis AI`)
+  }
+  if (netral > 0) {
+    parts.push(`${netral} ulasan netral`)
+  }
+  return parts.length > 0 ? parts.join(' · ') : null
+}

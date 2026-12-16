@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { handleInputChange } from '@/utils/handleInputChange'
 
 function DateInput({
@@ -14,7 +15,7 @@ function DateInput({
     <div
       className={
         isStacked
-          ? `flex flex-col gap-1.5 ${className}`
+          ? `flex min-w-0 flex-col gap-1.5 ${className}`
           : `flex items-center gap-2 ${className}`
       }
     >
@@ -33,7 +34,10 @@ function DateInput({
         type="date"
         value={value}
         onChange={handleInputChange(onChange)}
-        className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-base text-foreground focus:border-foreground/50 focus:outline-none"
+        className={cn(
+          'min-w-0 rounded-xl border border-border bg-card px-3.5 py-2.5 text-base text-foreground focus:border-foreground/50 focus:outline-none',
+          isStacked ? 'w-full' : 'flex-1 sm:flex-none',
+        )}
       />
     </div>
   )
