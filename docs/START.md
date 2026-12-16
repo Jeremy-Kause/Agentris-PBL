@@ -61,9 +61,9 @@ agentris/
 │   │       ├── index.js                # Entry point Express (CORS, express.json, mount /api, errorHandler)
 │   │       ├── routes/
 │   │       │   └── index.js            # SATU-SATUNYA tempat menggabungkan router semua service ke /api
-│   │       ├── middlewares/            # auth.js (authenticateToken), validate.js (Joi), error.js
+│   │       ├── middlewares/            # auth.js (authenticateToken), validate.js (Joi), rateLimit.js (batas percobaan login), error.js
 │   │       ├── security/               # tokenManager.js (generate/verify JWT) & cookieOptions.js
-│   │       ├── exceptions/             # ClientError, InvariantError (400), AuthenticationError (401), AuthorizationError (403), NotFoundError (404), ConflictError (409)
+│   │       ├── exceptions/             # ClientError, InvariantError (400), AuthenticationError (401), AuthorizationError (403), NotFoundError (404), ConflictError (409), TooManyRequestsError (429)
 │   │       ├── utils/                  # prisma.js (singleton PrismaClient), response.js (format JSON standar)
 │   │       ├── cache/                  # Modul caching opsional
 │   │       └── services/               # SEMUA fitur/domain Backend WAJIB berada di sini (pola 4 lapisan + docs/README.md):
@@ -128,7 +128,7 @@ Aturan berikut dibuat agar kode tetap terpisah rapi antara **Client**, **Server*
 | **WAJIB** | Setiap fitur/domain baru **wajib** dibuat di dalam `apps/server/src/services/<NamaDomain>/` (gunakan domain yang sudah disiapkan: `Users`, `Authentication`, `Menus`, `Catatan`, `Dashboard`, `Ulasan`, `ChatBot`). |
 | **WAJIB** | Setiap service di `src/services/<NamaDomain>/` **wajib** mengikuti pola **4 lapisan**: <br>1. `routes/index.js` — definisi endpoint HTTP, pasang middleware `authenticateToken` dan `validate(...)` <br>2. `validation/schema.js` — skema validasi input berbasis **Joi** <br>3. `controller/` — alur bisnis, pengecekan role (`req.user.role`), panggil repository, lempar custom error, dan balas lewat `utils/response.js` <br>4. `repositories/` — **satu-satunya** tempat menulis query database dengan **Prisma Client** (`src/utils/prisma.js`) <br>Ditambah `docs/README.md` — spesifikasi API modul yang menjadi **acuan utama**; kode wajib mengikuti isinya. |
 | **WAJIB** | Daftarkan router dari setiap service ke **satu titik** di `apps/server/src/routes/index.js` (yang di-mount di `/api` oleh `src/index.js`). |
-| **WAJIB** | Untuk error 4xx (validasi, auth, not found, conflict), lempar class dari `src/exceptions/` (`InvariantError`, `AuthenticationError`, `AuthorizationError`, `NotFoundError`, `ConflictError`) agar ditangani seragam oleh `src/middlewares/error.js`. |
+| **WAJIB** | Untuk error 4xx (validasi, auth, not found, conflict), lempar class dari `src/exceptions/` (`InvariantError`, `AuthenticationError`, `AuthorizationError`, `NotFoundError`, `ConflictError`, `TooManyRequestsError`) agar ditangani seragam oleh `src/middlewares/error.js`. |
 | **WAJIB** | Kelola pembuatan & verifikasi JWT **hanya** lewat `src/security/tokenManager.js` (serta opsi cookie di `src/security/cookieOptions.js`), dan proteksi endpoint memakai middleware `authenticateToken` dari `src/middlewares/auth.js`. Pengecekan role (`owner`/`staff`) dilakukan di controller via `req.user.role`. |
 | **DILARANG** | **Jangan membuat folder baru di luar konvensi** seperti `src/controllers/`, `src/models/`, atau `src/routers/` di root `apps/server/src/`, dan **jangan** menaruh route/handler fitur (seperti login/register) langsung di `src/index.js` atau di luar `src/services/<NamaDomain>/`. |
 | **DILARANG** | **Jangan menulis query `prisma.*` langsung di dalam `controller/` atau `routes/`.** |
@@ -177,11 +177,13 @@ Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
 | **`apps/server/.env`** | `PORT` | Port Express server, mis. `3000` |
 | **`apps/server/.env`** | `CLIENT_URL` | Origin Frontend untuk CORS, mis. `http://localhost:5173` |
 | **`apps/server/.env`** | `AI_SERVICE_URL` | URL internal FastAPI AI Service, mis. `http://localhost:8000` |
+| **`apps/server/.env`** | `TRUST_PROXY_HOPS` | Jumlah proxy di depan server saat deploy agar batas percobaan login memakai IP asli pengguna; `0` saat lokal |
 | **`apps/server/.env`** | `DATABASE_URL_PRISMA` | Connection string PostgreSQL untuk Prisma ORM 7 |
 | **`apps/server/.env`** | `ACCESS_TOKEN_KEY` | Secret key untuk access token JWT |
 | **`apps/server/.env`** | `REFRESH_TOKEN_KEY` | Secret key untuk refresh token JWT |
 | **`apps/server/.env`** | `ACCESS_TOKEN_AGE` | Masa berlaku access token, mis. `1h` |
 | **`apps/server/.env`** | `REFRESH_TOKEN_AGE` | Masa berlaku refresh token, mis. `7d` |
+| **`apps/server/.env`** | `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` | Data akun pemilik untuk `npm run prisma:seed` (password minimal 8 karakter) |
 | **`apps/ai-service/.env`** | *(sesuai kebutuhan AE)* | API key LLM (mis. `GEMINI_API`) untuk ekstraksi draft di sisi AI Service |
 
 ---
@@ -233,6 +235,11 @@ Terapkan migrasi database & generate Prisma Client:
 ```bash
 npm run prisma:deploy
 npm run prisma:generate
+```
+
+Buat akun pemilik dari `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, dan `SEED_OWNER_PASSWORD` di `.env`:
+```bash
+npm run prisma:seed
 ```
 
 Jalankan server:

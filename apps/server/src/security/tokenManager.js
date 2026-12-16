@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import AuthenticationError from '../exceptions/AuthenticationError.js'
 
@@ -18,8 +19,10 @@ const TokenManager = {
     jwt.sign(payload, process.env.ACCESS_TOKEN_KEY, {
       expiresIn: process.env.ACCESS_TOKEN_AGE || '1h',
     }),
+  // jwtid membuat token tetap unik walau pengguna login dua kali pada detik yang sama.
   generateRefreshToken: (payload) =>
     jwt.sign(payload, process.env.REFRESH_TOKEN_KEY, {
+      jwtid: crypto.randomUUID(),
       expiresIn: process.env.REFRESH_TOKEN_AGE || '7d',
     }),
   verifyRefreshToken: (refreshToken) => {

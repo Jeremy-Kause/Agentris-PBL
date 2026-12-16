@@ -4,6 +4,7 @@ import AuthenticationError from './AuthenticationError.js'
 import AuthorizationError from './AuthorizationError.js'
 import NotFoundError from './NotFoundError.js'
 import ConflictError from './ConflictError.js'
+import TooManyRequestsError from './TooManyRequestsError.js'
 
 export {
   ClientError,
@@ -12,4 +13,5 @@ export {
   AuthorizationError,
   NotFoundError,
   ConflictError,
+  TooManyRequestsError,
 }

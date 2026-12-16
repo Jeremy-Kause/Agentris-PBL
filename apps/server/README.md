@@ -13,7 +13,8 @@ apps/server/
 │   │   ├── 20261203094458_init/
 │   │   │   └── migration.sql        # DDL awal 8 tabel database
 │   │   └── migration_lock.toml      # Pengunci provider database (postgresql)
-│   └── schema.prisma                # Definisi model & relasi Prisma
+│   ├── schema.prisma                # Definisi model & relasi Prisma
+│   └── seed.js                      # Seed akun pemilik dari .env
 │
 ├── src/
 │   ├── cache/                       # Modul caching (jika diperlukan)
@@ -24,11 +25,13 @@ apps/server/
 │   │   ├── AuthorizationError.js    # 403 Forbidden
 │   │   ├── NotFoundError.js         # 404 Not Found
 │   │   ├── ConflictError.js         # 409 Conflict
+│   │   ├── TooManyRequestsError.js  # 429 Too Many Requests
 │   │   └── index.js                 # Barrel export semua exception
 │   │
 │   ├── middlewares/
 │   │   ├── auth.js                  # authenticateToken (cek access token dari cookie/Bearer)
 │   │   ├── error.js                 # Global error handler Express
+│   │   ├── rateLimit.js             # loginRateLimiter (batas percobaan login gagal per IP)
 │   │   └── validate.js              # Middleware validasi request berbasis Joi
 │   │
 │   ├── routes/
@@ -73,11 +76,11 @@ apps/server/
 | :--- | :--- |
 | `src/index.js` | Inisialisasi Express, middleware global (`cors`, `express.json`), mounting `/api`, dan `errorHandler`. |
 | `src/routes/index.js` | Menghubungkan seluruh route dari setiap folder di `src/services/`. |
-| `src/middlewares/` | Middleware lintas fitur (validasi Joi, `authenticateToken`, dan penanganan error global). |
+| `src/middlewares/` | Middleware lintas fitur (validasi Joi, `authenticateToken`, batas percobaan login, dan penanganan error global). |
 | `src/security/` | Pembuatan/verifikasi token JWT (`tokenManager.js`) dan konfigurasi cookie `HttpOnly` (`cookieOptions.js`). |
 | `src/exceptions/` | Kumpulan class error terstruktur agar controller cukup `throw new ...Error()` tanpa kirim manual `res.status()`. |
 | `src/utils/` | Utilitas bersama (`prisma.js` untuk koneksi DB, `response.js` untuk format JSON sukses/error). |
-| `prisma/` | Skema database (`schema.prisma`) dan riwayat migrasi SQL (`migrations/`). |
+| `prisma/` | Skema database (`schema.prisma`), riwayat migrasi SQL (`migrations/`), dan seed akun pemilik (`seed.js`). |
 
 Setiap fitur di `src/services/<NamaService>/` dibagi menjadi 4 lapisan:
 1. **`routes/index.js`** — Menentukan path HTTP, memasang middleware `authenticateToken` dan `validate(...)`, lalu meneruskan ke controller.
@@ -117,6 +120,7 @@ HOST=localhost
 PORT=3000
 CLIENT_URL=http://localhost:5173
 AI_SERVICE_URL=http://localhost:8000
+TRUST_PROXY_HOPS=0
 
 DATABASE_URL_PRISMA="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
 
@@ -124,6 +128,10 @@ ACCESS_TOKEN_KEY=ganti_dengan_secret_access_token_acak
 REFRESH_TOKEN_KEY=ganti_dengan_secret_refresh_token_acak
 ACCESS_TOKEN_AGE=1h
 REFRESH_TOKEN_AGE=7d
+
+SEED_OWNER_NAMA="Nama Pemilik"
+SEED_OWNER_EMAIL=pemilik@contoh.com
+SEED_OWNER_PASSWORD="ganti_minimal_8_karakter"
 ```
 > **Catatan:** Jangan pernah melakukan `commit` file `.env` yang berisi kredensial/password asli ke Git.
 
@@ -134,7 +142,14 @@ npm run prisma:deploy
 npm run prisma:generate
 ```
 
-### Langkah 4 — Jalankan server
+### Langkah 4 — Buat akun pemilik
+Isi `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, dan `SEED_OWNER_PASSWORD` di `.env`, lalu jalankan:
+```bash
+npm run prisma:seed
+```
+Perintah ini membuat satu akun dengan role `owner` dan menyimpan password sebagai hash `bcrypt`. Jika email tersebut sudah terdaftar, akunnya tidak diubah, sehingga seed aman dijalankan berulang kali.
+
+### Langkah 5 — Jalankan server
 - **Mode Development** (auto-reload dengan `nodemon`):
   ```bash
   npm run dev
@@ -144,7 +159,7 @@ npm run prisma:generate
   npm start
   ```
 
-### Langkah 5 — Cek server aktif
+### Langkah 6 — Cek server aktif
 Buka `http://localhost:3000/` di browser atau Postman/cURL. Jika berhasil, server akan merespons:
 ```json
 {
@@ -164,6 +179,7 @@ Buka `http://localhost:3000/` di browser atau Postman/cURL. Jika berhasil, serve
 | `npm run prisma:generate` | `prisma generate` | Membangun ulang `@prisma/client` sesuai isi `prisma/schema.prisma`. |
 | `npm run prisma:migrate` | `prisma migrate dev` | Membuat file migrasi baru saat development setelah mengubah `schema.prisma`. |
 | `npm run prisma:deploy` | `prisma migrate deploy` | Menerapkan migrasi yang sudah ada di `prisma/migrations/` ke database. |
+| `npm run prisma:seed` | `prisma db seed` | Membuat akun pemilik dari `SEED_OWNER_*` di `.env` (dilewati jika email sudah terdaftar). |
 | `npm run prisma:studio` | `prisma studio` | Membuka antarmuka web lokal untuk melihat & mengelola isi tabel database. |
 
 ---
@@ -191,7 +207,7 @@ Seluruh endpoint selain `/`, `/api/auth/register`, `/api/auth/login`, `/api/auth
 | `GET` | `/` | Publik | `Aktif` | Cek server hidup (didefinisikan di `src/index.js`). |
 | `GET` | `/api/health` | Publik | `Rencana` | Cek status server, koneksi database, dan AI Service. |
 
-- **`GET /` — Response `200 OK`:** `{ "status": "ok", "message": "Agentris API is running" }` *(lihat [Langkah 5](#langkah-5--cek-server-aktif))*.
+- **`GET /` — Response `200 OK`:** `{ "status": "ok", "message": "Agentris API is running" }` *(lihat [Langkah 6](#langkah-6--cek-server-aktif))*.
 - **`GET /api/health` *(Rencana)* — Response `200 OK`:**
   ```json
   {
