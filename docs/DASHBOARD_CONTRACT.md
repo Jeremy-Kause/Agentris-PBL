@@ -1,6 +1,6 @@
 # Kesepakatan angka dasbor Agentris
 
-Untuk melihat hasil September, pilih **Custom** dari 1 sampai 30 September. Pada data simulasi, kartu harus menampilkan pemasukan Rp8.795.500, pengeluaran Rp3.051.500, dan selisih Rp5.744.000. Pilihan **30 Hari Terakhir** bergerak mengikuti tanggal hari ini dan bisa mencakup dua bulan.
+Untuk melihat hasil September, pilih **Custom** dari 1 sampai 30 September. Pada data simulasi, kartu harus menampilkan pemasukan Rp8.795.500, pengeluaran Rp3.051.500, dan selisih Rp5.744.000. Jika saat ini September, pilihan **Bulan Ini** menghasilkan rentang yang sama.
 
 Dokumen ini menjadi acuan Data Science (DS) dan Full-Stack (FS) untuk [lima pertanyaan bisnis](../data-science/README.md). DS memeriksa sumber data, rumus, dan hasil pembanding. FS menerapkan definisi yang sama pada API, kartu, grafik, dan filter. Jika ada selisih, telusuri tanggal dan ID transaksi sebelum memakai angka tersebut dalam laporan.
 
@@ -29,9 +29,11 @@ Gunakan tanggal transaksi (`tanggal`) dengan kedua batas ikut dihitung. Hari ini
 | --- | --- | --- |
 | Hari Ini | Hari ini | Batang per waktu pencatatan |
 | 7 Hari Terakhir | Enam hari lalu sampai hari ini | Batang per hari |
-| 30 Hari Terakhir | 29 hari lalu sampai hari ini | Area per hari |
+| Bulan Ini | Tanggal 1 sampai hari terakhir bulan berjalan dalam WIB | Area per hari, 28 sampai 31 titik |
 | Tahun Ini | 1 Januari sampai hari ini | Batang per bulan |
 | Custom | Tanggal awal sampai akhir | Satu hari per waktu pencatatan, 2-14 hari batang harian, 15-62 hari area harian, mulai 63 hari batang bulanan |
+
+**Bulan Ini** mengikuti kalender pada dasbor, riwayat, dan ulasan. Misalnya, pada 15 Februari 2024 rentangnya 1-29 Februari. Pada 15 Februari 2026 rentangnya 1-28 Februari. Tanggal di bulan sebelumnya dan sesudahnya tidak ikut dihitung. Tanggal mendatang dalam bulan berjalan tetap masuk dalam rentang. Jika belum ada catatan, grafik menampilkan nol untuk tanggal tersebut. Untuk membatasi rekap sampai hari ini, gunakan **Custom**.
 
 Untuk satu hari, kelompokkan jam pencatatan (`createdAt`) dalam WIB. Pagi mencakup 00.00-10.59, siang 11.00-14.59, sore 15.00-17.59, dan malam 18.00-23.59. CSV tidak menyimpan jam penjualan. Jam impor tidak dapat menunjukkan jam ramai warung.
 
@@ -66,6 +68,6 @@ Untuk menguji integrasi, jalankan server dari branch yang sama dengan database d
 node data-science/tests/dashboard_contract.mjs --api
 ```
 
-Hasil uji lokal pada 17 Desember 2026 mencakup 106 rentang, termasuk setiap hari selama 92 hari, pergantian bulan, batas 14/15 dan 62/63 hari, rentang 27 bulan, serta satu hari kosong. Seluruh rentang cocok. Mode API mencocokkan 2.573 rincian penjualan dan 457 pengeluaran per ID serta memeriksa tiga permintaan tanggal yang harus ditolak. Uji terpisah memeriksa pergantian tahun WIB, batas jam, selisih negatif, dan pembulatan.
+Hasil uji lokal pada 17 Desember 2026 mencakup 106 rentang, termasuk setiap hari selama 92 hari, pergantian bulan, batas 14/15 dan 62/63 hari, rentang 27 bulan, serta satu hari kosong. Seluruh rentang cocok. Mode API mencocokkan 2.573 rincian penjualan dan 457 pengeluaran per ID serta memeriksa tiga permintaan tanggal yang harus ditolak. Enam skenario tambahan memeriksa batas bulan dan jumlah titik grafik untuk Februari biasa, Februari kabisat, bulan 30 dan 31 hari, serta pergantian bulan dan tahun dalam WIB. Uji terpisah memeriksa pergantian tahun WIB, batas jam, selisih negatif, dan pembulatan.
 
 Pengujian ini membaca transaksi yang sudah tersimpan. Alur membuat, mengubah, dan menghapus transaksi lewat chat atau formulir masih perlu diuji saat integrasi akhir. Ulangi pemeriksaan dengan bukti transaksi asli sebelum memakai rekap untuk keputusan warung.

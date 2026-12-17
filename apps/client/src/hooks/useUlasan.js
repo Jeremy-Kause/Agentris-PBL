@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { createUlasanRequest, deleteUlasanRequest } from '@/apis/ulasanApi'
 import { runMutation } from '@/hooks/useRemoteData'
 import { useUlasanData } from '@/hooks/useUlasanData'
-import { getShiftedLocalDate, getTodayLocalDate } from '@/utils/date'
+import { getTodayLocalDate } from '@/utils/date'
+import { resolvePeriodBounds } from '@/utils/periodFilter'
 import { computeSentimentSummary } from '@/utils/reviews'
 
 export function useUlasan() {
   const [period, setPeriod] = useState('bulan')
-  const [startDate, setStartDate] = useState(() => getShiftedLocalDate(29))
-  const [endDate, setEndDate] = useState(getTodayLocalDate)
+  const [startDate, setStartDate] = useState(() => resolvePeriodBounds('bulan').start)
+  const [endDate, setEndDate] = useState(() => resolvePeriodBounds('bulan').end)
   const [sentimentFilter, setSentimentFilter] = useState('semua')
   const [sourceFilter, setSourceFilter] = useState('semua')
   const [ratingFilter, setRatingFilter] = useState(null)
