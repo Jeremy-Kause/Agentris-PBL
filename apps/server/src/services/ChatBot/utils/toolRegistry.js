@@ -1,3 +1,5 @@
+import { CHANNELS, DEFAULT_CHANNEL, SUMBER_DATA } from "../../../utils/channels.js";
+
 const tools = [
   {
     name: "get_menus",
@@ -9,8 +11,81 @@ const tools = [
     parameters: {
       type: "object",
       properties: {
-        search: { type: "string" },
-        kategori: { type: "string" },
+        search: {
+          type: "string",
+          description:
+            "Kata kunci nama menu (opsional; kosongkan untuk mengambil seluruh menu aktif).",
+        },
+        kategori: {
+          type: "string",
+          description: "Nama kategori menu persis (opsional).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_transactions",
+    type: "read",
+    requiresConfirmation: false,
+    allowedRoles: ["owner", "staff"],
+    description:
+      "Mengambil ringkasan saldo (pemasukan, pengeluaran, selisih), jumlah nota, menu terlaris, dan daftar transaksi pada rentang tanggal tertentu.",
+    parameters: {
+      type: "object",
+      properties: {
+        startDate: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal awal periode format YYYY-MM-DD (inklusif, opsional).",
+        },
+        endDate: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal akhir periode format YYYY-MM-DD (inklusif, opsional).",
+        },
+        tipe: {
+          type: "string",
+          enum: ["semua", "pemasukan", "pengeluaran"],
+          default: "semua",
+          description: "Filter jenis rincian transaksi (default semua).",
+        },
+        sumberData: {
+          type: "string",
+          enum: [...SUMBER_DATA],
+          description: "Filter sumber data transaksi (opsional).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 20,
+          description: "Jumlah maksimum rincian transaksi yang dikembalikan (1-50, default 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_sentiment_summary",
+    type: "read",
+    requiresConfirmation: false,
+    allowedRoles: ["owner", "staff"],
+    description:
+      "Mengambil ringkasan sentimen ulasan pelanggan (positif, netral, negatif, persentase, sentimen dominan, dan rata-rata rating) pada rentang tanggal tertentu.",
+    parameters: {
+      type: "object",
+      properties: {
+        startDate: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal awal ulasan format YYYY-MM-DD (inklusif, opsional).",
+        },
+        endDate: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal akhir ulasan format YYYY-MM-DD (inklusif, opsional).",
+        },
       },
       additionalProperties: false,
     },
@@ -28,12 +103,14 @@ const tools = [
       properties: {
         tanggal: {
           type: "string",
-          description: "Tanggal transaksi YYYY-MM-DD",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal transaksi format YYYY-MM-DD",
         },
-        namaPembeli: {
+        sumberPesanan: {
           type: "string",
-          enum: ["Umum", "GoFood", "ShopeeFood"],
-          default: "Umum",
+          enum: [...CHANNELS],
+          default: DEFAULT_CHANNEL,
+          description: "Sumber pesanan: Umum, GoFood, atau ShopeeFood (default Umum)",
         },
         items: {
           type: "array",
@@ -41,10 +118,14 @@ const tools = [
           items: {
             type: "object",
             properties: {
-              menuId: { type: "string" },
+              menuId: {
+                type: "string",
+                description: "ID resmi menu dari hasil get_menus",
+              },
               quantity: {
                 type: "integer",
                 minimum: 1,
+                description: "Jumlah porsi terjual (bilangan bulat minimal 1)",
               },
             },
             required: ["menuId", "quantity"],
@@ -69,12 +150,14 @@ const tools = [
       properties: {
         tanggal: {
           type: "string",
-          description: "Tanggal transaksi YYYY-MM-DD",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Tanggal transaksi format YYYY-MM-DD",
         },
         kategori: {
           type: "string",
-          enum: ["Umum", "GoFood", "ShopeeFood"],
-          default: "Umum",
+          enum: [...CHANNELS],
+          default: DEFAULT_CHANNEL,
+          description: "Kanal pengeluaran (default Umum)",
         },
         items: {
           type: "array",
@@ -82,13 +165,18 @@ const tools = [
           items: {
             type: "object",
             properties: {
-              item: { type: "string" },
+              item: {
+                type: "string",
+                description: "Nama barang atau pengeluaran",
+              },
               harga: {
                 type: "integer",
                 minimum: 1,
+                description: "Total harga dalam Rupiah (bilangan bulat minimal 1)",
               },
               keterangan: {
                 type: ["string", "null"],
+                description: "Catatan tambahan pengeluaran (opsional)",
               },
             },
             required: ["item", "harga"],

@@ -36,7 +36,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 - **Hak Akses Role:** Seluruh endpoint (`GET`, `POST`, `PUT`, `DELETE`) dapat diakses oleh semua pengguna terautentikasi (`owner` maupun `staff`).
 
 ### Nilai Enum & Konvensi Data
-- **Kanal resmi ([`utils/channels.js`](../../../utils/channels.js)):** `Umum`, `GoFood`, `ShopeeFood` (default `Umum`) — dipakai untuk `namaPembeli` (pemasukan) dan `kategori` (pengeluaran).
+- **Kanal resmi ([`utils/channels.js`](../../../utils/channels.js)):** `sumberPesanan` (pemasukan) dan `kategori` (pengeluaran) memakai kanal resmi `Umum`, `GoFood`, `ShopeeFood` (default `Umum`).
 - **Sumber data (`sumberData`):** `aplikasi`, `chat`, `sintetis`, `primer` — input melalui API manual selalu otomatis diisi `'aplikasi'` di Backend.
 - **Format waktu:** `tanggal` berformat ketat `YYYY-MM-DD`, `jam` berformat `HH:mm` WIB (`Asia/Jakarta`), dan `createdAt` dalam ISO 8601 UTC.
 - **Otoritas kalkulasi di Backend:** Nama menu, `hargaSatuan`, `subtotal`, `totalTransaksi`, `totalBelanja`, dan `sumberData` selalu dihitung/ditetapkan di Backend.
@@ -64,7 +64,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 | Penjualan | [Tambah Nota Penjualan](#52-tambah-nota-penjualan) | `POST` | `/api/penjualan` | Cookie `accessToken` | Menyimpan 1 nota penjualan dengan harga resmi dari tabel `menus`. |
 | Penjualan | [Daftar Nota Penjualan](#53-daftar-nota-penjualan) | `GET` | `/api/penjualan` | Cookie `accessToken` | Daftar nota penjualan beserta `items[]`, `totalPemasukan`, dan `totalTransaksi`. |
 | Penjualan | [Detail Nota Penjualan](#54-detail-nota-penjualan) | `GET` | `/api/penjualan/:id` | Cookie `accessToken` | Mengambil detail 1 nota penjualan berdasarkan `idTransaksi`. |
-| Penjualan | [Perbarui Nota Penjualan](#55-perbarui-nota-penjualan) | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | Memperbarui tanggal, pembeli, & seluruh item nota (pertahankan harga historis `idDetail`). |
+| Penjualan | [Perbarui Nota Penjualan](#55-perbarui-nota-penjualan) | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | Memperbarui tanggal, sumber pesanan, & seluruh item nota (pertahankan harga historis `idDetail`). |
 | Penjualan | [Hapus Nota Penjualan](#56-hapus-nota-penjualan) | `DELETE` | `/api/penjualan/:id` | Cookie `accessToken` | Menghapus nota penjualan beserta seluruh detailnya (`ON DELETE CASCADE`). |
 | Pengeluaran | [Tambah Pengeluaran](#57-tambah-pengeluaran) | `POST` | `/api/pengeluaran` | Cookie `accessToken` | Menyimpan 1 atau beberapa item pengeluaran sekaligus dalam 1 transaksi atomik. |
 | Pengeluaran | [Daftar Pengeluaran](#58-daftar-pengeluaran) | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Daftar item pengeluaran beserta `totalPengeluaran` dan `totalItem`. |
@@ -106,7 +106,7 @@ Mengambil gabungan seluruh catatan pemasukan (diratakan per item detail nota) da
           "transaksiId": "PJ-7K3P9X2A",
           "tanggal": "2026-12-03",
           "jam": "12:20",
-          "namaPembeli": "GoFood",
+          "sumberPesanan": "GoFood",
           "menuId": "M-7K3P9X2A",
           "namaItem": "Soto Ayam",
           "jumlah": 3,
@@ -149,7 +149,7 @@ Menyimpan 1 nota penjualan beserta rincian itemnya. Backend otomatis mengambil `
   ```json
   {
     "tanggal": "2026-12-03",
-    "namaPembeli": "Umum",
+    "sumberPesanan": "Umum",
     "items": [
       { "menuId": "M-7K3P9X2A", "quantity": 2 },
       { "menuId": "M-9B4C6D8E", "quantity": 2 }
@@ -160,7 +160,7 @@ Menyimpan 1 nota penjualan beserta rincian itemnya. Backend otomatis mengambil `
   | Field | Wajib | Tipe & Batasan | Keterangan |
   | :--- | :---: | :--- | :--- |
   | `tanggal` | Ya | `string`, format ketat `YYYY-MM-DD` (kalender valid) | Tanggal transaksi. |
-  | `namaPembeli` | Tidak | `Umum` \| `GoFood` \| `ShopeeFood` | Default `'Umum'`. |
+  | `sumberPesanan` | Tidak | `Umum` \| `GoFood` \| `ShopeeFood` | Default `'Umum'`. |
   | `items` | Ya | `array` (minimal 1 elemen) | Setiap elemen wajib memuat `menuId` (`string`, maks. 20 karakter, ada di tabel `menus`) dan `quantity` (`integer >= 1`). |
 
 - **Response `201 Created`:**
@@ -172,7 +172,7 @@ Menyimpan 1 nota penjualan beserta rincian itemnya. Backend otomatis mengambil `
       "idTransaksi": "PJ-7K3P9X2A",
       "tanggal": "2026-12-03",
       "jam": "12:20",
-      "namaPembeli": "Umum",
+      "sumberPesanan": "Umum",
       "sumberData": "aplikasi",
       "totalItem": 4,
       "totalTransaksi": 26000,
@@ -212,7 +212,7 @@ Mengambil daftar pemasukan terkelompok per nota lengkap dengan rincian `items[]`
           "idTransaksi": "PJ-7K3P9X2A",
           "tanggal": "2026-12-03",
           "jam": "12:20",
-          "namaPembeli": "Umum",
+          "sumberPesanan": "Umum",
           "sumberData": "aplikasi",
           "totalItem": 4,
           "totalTransaksi": 26000,
@@ -249,7 +249,7 @@ Mengambil detail 1 nota penjualan berdasarkan `idTransaksi`.
 
 ### 5.5 Perbarui Nota Penjualan
 
-Mengganti tanggal, pembeli, dan seluruh item nota dalam 1 transaksi atomik (`replacePenjualan`). `totalTransaksi` dan `subtotal` dihitung ulang di Backend.
+Mengganti tanggal, sumber pesanan, dan seluruh item nota dalam 1 transaksi atomik (`replacePenjualan`). `totalTransaksi` dan `subtotal` dihitung ulang di Backend.
 - **Item lama** dikirim dengan `idDetail` → mempertahankan `namaMenu` & `hargaSatuan` historis saat nota dulu dibuat.
 - **Item baru** dikirim dengan `menuId` → memakai `namaMenu` & `harga` menu terbaru dari tabel `menus`.
 
@@ -261,7 +261,7 @@ Mengganti tanggal, pembeli, dan seluruh item nota dalam 1 transaksi atomik (`rep
   ```json
   {
     "tanggal": "2026-12-03",
-    "namaPembeli": "ShopeeFood",
+    "sumberPesanan": "ShopeeFood",
     "items": [
       { "idDetail": "PJ-7K3P9X2A-01", "quantity": 3 },
       { "menuId": "M-5F6G7H8J", "quantity": 1 }
@@ -272,7 +272,7 @@ Mengganti tanggal, pembeli, dan seluruh item nota dalam 1 transaksi atomik (`rep
   | Field | Wajib | Tipe & Batasan | Keterangan |
   | :--- | :---: | :--- | :--- |
   | `tanggal` | Ya | `string`, format ketat `YYYY-MM-DD` (kalender valid) | Tanggal transaksi. |
-  | `namaPembeli` | Tidak | `Umum` \| `GoFood` \| `ShopeeFood` | Default `'Umum'`. |
+  | `sumberPesanan` | Tidak | `Umum` \| `GoFood` \| `ShopeeFood` | Default `'Umum'`. |
   | `items` | Ya | `array` (minimal 1 elemen) | Tiap elemen wajib memiliki `idDetail` (maks. 30 karakter) **atau** `menuId` (maks. 20 karakter), serta `quantity` (`integer >= 1`). |
 
 - **Response `200 OK`:** `{ "status": "success", "message": "Nota berhasil diperbarui", "data": { ...format nota GET /api/penjualan/:id } }`.

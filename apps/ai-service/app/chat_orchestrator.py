@@ -1,118 +1,88 @@
-from app.llm_worker import (
-    extract_metadata,
-    extract_transaction,
+"""Orkestrator alur percakapan AI Service (ML Guardrail + Dynamic Tool Agent)."""
+
+import re
+
+from app.llm_worker import run_agent_chat
+from app.schemas import ChatReplyResponse, ChatRequest, ClassifyResponse
+from app.tool_manifest import ToolCatalog, get_tool_catalog
+
+# Ambang tinggi untuk pesan yang jelas di luar konteks; ambang 0.70 memblokir OOC seperti
+# pengeluaran pribadi/rumah tangga tanpa memblokir pertanyaan menu/harga/ulasan ke READ tool.
+OUT_OF_CONTEXT_BLOCK_THRESHOLD = 0.85
+OUT_OF_CONTEXT_SOFT_BLOCK_THRESHOLD = 0.70
+REKAP_BLOCK_THRESHOLD = 0.80
+
+_READ_DOMAIN_HINT_PATTERN = re.compile(
+    r"\b(?:menu|harga|ulasan|sentimen|review|rating)\b",
+    re.IGNORECASE,
 )
-from app.menu_matcher import match_income_items
-from app.schemas import (
-    ChatReplyResponse,
-    ChatRequest,
-    ClassifyResponse,
-)
+
+_REKAP_READ_TOOLS = {"get_transactions", "get_sentiment_summary"}
 
 
-def route_intent(classification: ClassifyResponse):
-    intent = classification.intent
-
-    # Membatasi percakapan di luar konteks Agentris
-    if intent == "di_luar_konteks":
-        return ChatReplyResponse(
-            reply=(
-                "Maaf, saya hanya dapat membantu "
-                "pencatatan transaksi dan informasi "
-                "usaha melalui Agentris."
-            )
+def route_before_manifest(
+    classification: ClassifyResponse,
+    text: str = "",
+) -> ChatReplyResponse | None:
+    """Guardrail cepat tanpa memanggil backend/LLM untuk pesan di luar konteks."""
+    if classification.intent == "di_luar_konteks":
+        should_block = classification.confidence >= OUT_OF_CONTEXT_BLOCK_THRESHOLD or (
+            classification.confidence >= OUT_OF_CONTEXT_SOFT_BLOCK_THRESHOLD
+            and not _READ_DOMAIN_HINT_PATTERN.search(text or "")
         )
-
-    # Meminta klarifikasi jika confidence ML rendah
-    if classification.perlu_konfirmasi:
-        return ChatReplyResponse(
-            reply=(
-                "Saya belum memahami maksud Anda. "
-                "Mohon jelaskan kembali apakah Anda "
-                "ingin mencatat pemasukan, pengeluaran, "
-                "atau melihat rekap transaksi."
+        if should_block:
+            return ChatReplyResponse(
+                reply=(
+                    "Maaf, saya hanya dapat membantu "
+                    "pencatatan transaksi dan informasi "
+                    "usaha melalui Agentris."
+                )
             )
-        )
-
-    # Sementara menunggu integrasi worker rekap
-    if intent == "rekap":
-        return ChatReplyResponse(
-            reply=(
-                "Fitur rekap melalui chatbot "
-                "belum tersedia saat ini."
-            )
-        )
-
-    # Intent transaksi dapat diteruskan ke Gemini
     return None
 
 
+def route_with_manifest(
+    classification: ClassifyResponse,
+    catalog: ToolCatalog,
+) -> ChatReplyResponse | None:
+    """Guardrail dinamis berdasarkan ketersediaan tool di manifest backend."""
+    if (
+        classification.intent == "rekap"
+        and classification.confidence >= REKAP_BLOCK_THRESHOLD
+        and not (catalog.read_tool_names & _REKAP_READ_TOOLS)
+    ):
+        return ChatReplyResponse(
+            reply="Fitur rekap melalui chatbot belum tersedia saat ini."
+        )
+    return None
 
 
-def process_transaction(req: ChatRequest, classification: ClassifyResponse):
-    routed_reply = route_intent(classification)
+def process_chat(
+    req: ChatRequest,
+    classification: ClassifyResponse,
+    *,
+    manifest_provider=None,
+    gemini_client=None,
+    read_tool_executor=None,
+) -> dict:
+    early_reply = route_before_manifest(classification, req.text)
+    if early_reply is not None:
+        return early_reply.model_dump()
 
-    if routed_reply is not None:
-        return routed_reply.model_dump()
-
-    extracted = extract_transaction(
-        req.text,
-        classification.intent,
+    catalog = get_tool_catalog(
+        req.userRole,
+        manifest_provider=manifest_provider,
     )
 
-    if extracted["status"] == "needs_clarification":
-        return ChatReplyResponse(
-            reply=extracted["reply"]
-            + " Mohon kirim kembali pesan transaksi secara lengkap."
-        ).model_dump()
+    manifest_reply = route_with_manifest(classification, catalog)
+    if manifest_reply is not None:
+        return manifest_reply.model_dump()
 
-    metadata = extract_metadata(
-        req.text,
-        req.referenceDate,
+    return run_agent_chat(
+        text=req.text,
+        reference_date=req.referenceDate,
+        user_role=req.userRole,
+        catalog=catalog,
+        client=gemini_client,
+        read_tool_executor=read_tool_executor,
     )
-
-    if metadata["status"] == "needs_clarification":
-        return ChatReplyResponse(
-            reply=metadata["reply"]
-            + " Mohon kirim kembali pesan transaksi secara lengkap."
-        ).model_dump()
-
-    data = {
-        **extracted["data"],
-        **metadata["data"],
-    }
-
-    if classification.intent == "pemasukan":
-        matched = match_income_items(data["items"])
-
-        if matched["status"] == "needs_clarification":
-            return ChatReplyResponse(
-                reply=matched["reply"]
-                + " Mohon kirim kembali pesan transaksi secara lengkap."
-            ).model_dump()
-
-        return {
-            "type": "tool_call",
-            "reply": "Mohon konfirmasi catatan pemasukan berikut.",
-            "tool": {
-                "name": "create_penjualan",
-                "arguments": {
-                    "tanggal": data["tanggal"],
-                    "namaPembeli": data["kategori"],
-                    "items": matched["items"],
-                },
-            },
-        }
-
-    return {
-        "type": "tool_call",
-        "reply": "Mohon konfirmasi catatan pengeluaran berikut.",
-        "tool": {
-            "name": "create_pengeluaran",
-            "arguments": {
-                "tanggal": data["tanggal"],
-                "kategori": data["kategori"],
-                "items": data["items"],
-            },
-        },
-    }

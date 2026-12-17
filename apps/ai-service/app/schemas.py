@@ -7,7 +7,13 @@ from pydantic import BaseModel, Field, field_validator
 
 Intent = Literal["pemasukan", "pengeluaran", "rekap", "di_luar_konteks"]
 Sentiment = Literal["positif", "netral", "negatif"]
-ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR"]
+ErrorCode = Literal[
+    "VALIDATION_ERROR",
+    "UNAUTHORIZED",
+    "MODEL_NOT_READY",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR",
+]
 
 
 class ClassifyRequest(BaseModel):
@@ -69,18 +75,11 @@ class ErrorResponse(BaseModel):
     error: ErrorDetail
 
 
-
-# Skema request ekstraksi transaksi
-class ExtractRequest(ClassifyRequest):
-    intent: Literal["pemasukan", "pengeluaran"]
-
-
-
 # Skema request percakapan AI Worker
 class ChatRequest(ClassifyRequest):
     referenceDate: str = Field(
         strict=True,
-        pattern=r"^\d{4}-\d{2}-\d{2}$"
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
     )
 
     userRole: Literal["owner", "staff"]
@@ -102,12 +101,9 @@ class ChatReplyResponse(BaseModel):
     reply: str
 
 
-# Skema pemanggilan tool
+# Skema pemanggilan WRITE tool dinamis dari manifest backend
 class ChatToolCall(BaseModel):
-    name: Literal[
-        "create_penjualan",
-        "create_pengeluaran"
-    ]
+    name: str = Field(min_length=1)
     arguments: dict
 
 

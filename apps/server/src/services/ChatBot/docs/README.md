@@ -2,14 +2,14 @@
 
 Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Calling** pada `apps/server/src/services/ChatBot`. Dokumen ini adalah **acuan utama** modul bagi tim Backend, Frontend, dan Tim AI; implementasi kode wajib mengikuti isinya. Konvensi umum dan peta seluruh endpoint ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../../../../../docs/API_CONTRACT.md), sedangkan skema tabel ada di [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../../../../../docs/DATABASE_SCHEMA.md).
 
-> **Status: `Rencana` (Fase Testing Tanpa Riwayat DB).** Backend belum mengimplementasikan route `/api/chat*`. Frontend ([chatApi.js](../../../../../client/src/apis/chatApi.js), [useChatBot.js](../../../../../client/src/hooks/useChatBot.js)) sudah memanggil `POST /api/chat` dan `POST /api/chat/confirm`. Selama fase testing, riwayat percakapan berjalan 1 sesi di state Frontend (hilang saat refresh) tanpa menyimpan ke database, sedangkan draft konfirmasi aksi (`actionId`) disimpan sementara di memori server (`Map` + TTL 15 menit).
+> **Status: `Aktif` (3 Tools Aktif, Tanpa Riwayat DB).** Endpoint `/api/chat`, `/api/chat/confirm`, `/api/chat/tools`, dan `/api/chat/tools/execute` sudah **aktif** dan terdaftar di [src/routes/index.js](../../../routes/index.js) dengan 3 tool terimplementasi (`get_menus`, `create_penjualan`, `create_pengeluaran`), sedangkan `GET /api/chat/history` tetap berstatus `Ditunda`. Frontend ([chatApi.js](../../../../../client/src/apis/chatApi.js), [useChatBot.js](../../../../../client/src/hooks/useChatBot.js)) sudah terintegrasi memanggil `POST /api/chat` dan `POST /api/chat/confirm`. Riwayat percakapan berjalan 1 sesi di state Frontend (hilang saat refresh) tanpa menyimpan ke database, sedangkan draft konfirmasi aksi (`actionId`) disimpan sementara di memori server (`Map` + TTL 15 menit).
 
 ---
 
 ## 1. Ringkasan Modul & Arsitektur
 
 - **Base URL (Development):** `http://localhost:3000/api`
-- **Prefix Route:** `/chat` (didaftarkan di [src/routes/index.js](../../../routes/index.js) saat modul diimplementasikan)
+- **Prefix Route:** `/chat` (terdaftar aktif di [src/routes/index.js](../../../routes/index.js))
 - **Peran Backend:** Gerbang aman Frontend ↔ AI Service, **penyedia katalog & eksekutor *READ tools*** bagi tim AI, validator otoritas data (role, harga resmi, ID `nanoid`), serta eksekutor akhir *WRITE tools* setelah konfirmasi pengguna.
 - **Penyimpanan Draft Sementara (Masa Testing):** `Map` di memori server dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) dan masa berlaku **15 menit** (otomatis terhapus saat kedaluwarsa atau server restart). Pada tahap berikutnya saat riwayat persisten diaktifkan, penyimpanan ini dapat dipindahkan ke tabel `chat_logs` di [prisma/schema.prisma](../../../../prisma/schema.prisma).
 - **Integrasi AI Service:** Backend meneruskan pesan ke `POST ${AI_SERVICE_URL}/chat`, sedangkan AI Service mengambil daftar tool dari `GET /api/chat/tools` dan mengeksekusi *READ tools* melalui `POST /api/chat/tools/execute`.
@@ -20,7 +20,7 @@ Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Cal
 | **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
 | **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, dan `toolExecuteSchema`. |
 | **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
-| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/draftStore.js`, `utils/aiChatClient.js` | Definisi 12 tools (JSON Schema), eksekutor read/write ke repository modul terkait, penyimpanan draft sementara (`Map` + TTL), dan klien HTTP ke AI Service. |
+| **Utils** | [utils/toolRegistry.js](../utils/toolRegistry.js), [utils/toolExecutor.js](../utils/toolExecutor.js), [utils/draftStore.js](../utils/draftStore.js), [utils/aiChatClient.js](../utils/aiChatClient.js), [utils/internalAuth.js](../utils/internalAuth.js) | Definisi tools aktif dalam JSON Schema (3 tools aktif dari rancangan 12 tools), eksekutor read/write ke repository modul terkait, penyimpanan draft sementara (`Map` + TTL 15 menit), klien HTTP ke AI Service (`X-API-Key`, timeout 60 detik), dan middleware autentikasi internal `X-API-Key`. |
 | **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Adapter akses lintas repository (`Menus`, `Catatan`, `Ulasan`) serta persiapan persistensi `chat_logs` pada tahap berikutnya. |
 
 ---
@@ -34,7 +34,8 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 1. **Jalur Pengguna — Frontend → Backend (`POST /api/chat`, `POST /api/chat/confirm`):**
    - Dilindungi middleware [`authenticateToken`](../../../middlewares/auth.js) menggunakan **cookie `HttpOnly` `accessToken`** (`withCredentials: true` di Frontend, atau fallback `Authorization: Bearer <accessToken>` untuk pengujian Postman/cURL).
    - **Frontend TIDAK mengirim `userId` atau `role` pada request body.** Identitas dan role pengguna selalu dibaca secara tepercaya dari hasil verifikasi JWT di `req.user` (`{ id, role }`).
-2. **Konteks Role — Backend → AI Service (`POST ${AI_SERVICE_URL}/chat`):**
+2. **Konteks Role & Autentikasi — Backend → AI Service (`POST ${AI_SERVICE_URL}/chat`):**
+   - Panggilan internal ini wajib menyertakan header **`X-API-Key: <AI_INTERNAL_API_KEY>`** (diverifikasi secara *timing-safe* di AI Service).
    - Backend meneruskan `userRole: req.user.role` (`"owner"` atau `"staff"`) ke AI Service **sebagai informasi konteks saja** agar LLM dapat langsung menjawab sopan jika `staff` meminta aksi khusus `owner` (seperti tambah/ubah/hapus menu).
    - **Penegakan keamanan (*enforcement*) tetap mutlak di Backend:** jika AI tetap mengembalikan `tool_call` khusus `owner` untuk user non-`owner`, Backend menolak membuat draft. Selain itu, saat `POST /api/chat/confirm`, Backend memverifikasi kembali `draft.userId === req.user.id` dan kecocokan role.
 3. **Jalur Tool Internal — AI Service → Backend (`GET /api/chat/tools`, `POST /api/chat/tools/execute`):**
@@ -68,10 +69,10 @@ sequenceDiagram
 
     Note over AI,BE: Sinkronisasi Katalog Tool
     AI->>BE: GET /api/chat/tools (X-API-Key)
-    BE-->>AI: Manifest 12 tools (3 READ + 9 WRITE) & JSON Schema
+    BE-->>AI: Manifest tools aktif (saat ini 3 tools) & JSON Schema
 
     User->>BE: POST /api/chat { text } (Cookie accessToken)
-    BE->>AI: POST /chat { text, referenceDate, userRole }
+    BE->>AI: POST /chat (X-API-Key) { text, referenceDate, userRole }
     AI->>LLM: Prompt + tool definitions + pesan user
 
     alt Alur READ (Menu, Catatan/Riwayat, Sentimen)
@@ -127,10 +128,10 @@ sequenceDiagram
 
 | Jalur | Fitur | Method | Endpoint | Auth / Role | Status |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Rencana` |
-| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Rencana` |
-| **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` |
-| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` |
+| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` |
+| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` |
+| **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Aktif` |
+| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Aktif` |
 | **Tahap Berikutnya** | [Riwayat Chat](#55-riwayat-chat-ditunda--tahap-berikutnya) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` |
 
 ---
@@ -182,12 +183,13 @@ Mengirim pesan teks pengguna ke asisten Agentris (tanpa session/history pada mas
         "method": "POST",
         "targetEndpoint": "/api/penjualan",
         "title": "Tambah catatan pemasukan?",
-        "description": "3x Soto Ayam (Rp30.000), 2x Teh Es (Rp6.000) • Total Rp36.000 (2026-12-03)",
-        "summary": "Catatan pemasukan (Rp36.000)",
+        "description": "3x Soto Ayam (Rp 30.000), 2x Teh Es (Rp 6.000) | Tanggal: 2026-12-03 | Sumber: Umum",
+        "summary": "Catatan pemasukan (Rp 36.000)",
         "status": "pending",
         "expiresAt": "2026-12-03T05:35:00.000Z",
         "payload": {
           "tanggal": "2026-12-03",
+          "sumberPesanan": "Umum",
           "items": [
             { "menuId": "M-7K3P9X2A", "name": "Soto Ayam", "quantity": 3, "price": 10000, "subtotal": 30000 },
             { "menuId": "M-9B4C6D8E", "name": "Teh Es", "quantity": 2, "price": 3000, "subtotal": 6000 }
@@ -363,19 +365,25 @@ Menyediakan daftar seluruh tool yang dimiliki Backend beserta deskripsi, sifat (
           "requiresConfirmation": true,
           "allowedRoles": ["owner", "staff"],
           "targetEndpoint": "POST /api/penjualan",
-          "description": "Membuat draft nota pemasukan/penjualan baru. Wajib memanggil get_menus terlebih dahulu untuk mendapatkan menuId resmi. Jangan dieksekusi ke /tools/execute; kembalikan sebagai tool_call untuk konfirmasi user.",
+          "description": "Membuat draft penjualan. Wajib memanggil get_menus terlebih dahulu untuk mendapatkan menuId resmi.",
           "parameters": {
             "type": "object",
             "properties": {
               "tanggal": { "type": "string", "description": "Tanggal transaksi format YYYY-MM-DD" },
+              "sumberPesanan": {
+                "type": "string",
+                "enum": ["Umum", "GoFood", "ShopeeFood"],
+                "default": "Umum",
+                "description": "Sumber pesanan: Umum, GoFood, atau ShopeeFood (default Umum)"
+              },
               "items": {
                 "type": "array",
                 "minItems": 1,
                 "items": {
                   "type": "object",
                   "properties": {
-                    "menuId": { "type": "string", "description": "ID resmi menu dari get_menus (mis. M-7K3P9X2A)" },
-                    "quantity": { "type": "integer", "minimum": 1 }
+                    "menuId": { "type": "string", "description": "ID resmi menu dari hasil get_menus" },
+                    "quantity": { "type": "integer", "minimum": 1, "description": "Jumlah porsi terjual (bilangan bulat minimal 1)" }
                   },
                   "required": ["menuId", "quantity"],
                   "additionalProperties": false
@@ -390,7 +398,7 @@ Menyediakan daftar seluruh tool yang dimiliki Backend beserta deskripsi, sifat (
     }
   }
   ```
-  *(Daftar lengkap seluruh 12 tools pada array `data.tools` dirinci di [§6](#6-katalog-lengkap-tools-acuan-tim-ai).)*
+  *(Saat ini `GET /api/chat/tools` mengembalikan **3 tools aktif** — `get_menus`, `create_penjualan`, `create_pengeluaran` — dari rancangan 12 tools yang dirinci beserta statusnya di [§6](#6-katalog-lengkap-tools-acuan-tim-ai).)*
 - **Error Umum:**
   - `401 Unauthorized`: header `X-API-Key` tidak ada atau tidak cocok.
 
@@ -406,11 +414,11 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
 - **Request Body:**
   ```json
   {
-    "tool": "get_sentiment_summary",
+    "tool": "get_menus",
     "arguments": {
-      "startDate": "2026-11-27",
-      "endDate": "2026-12-03"
-    }
+      "search": "Soto"
+    },
+    "userRole": "staff"
   }
   ```
 - **Aturan Validasi (`toolExecuteSchema`):**
@@ -418,6 +426,7 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
   | :--- | :---: | :--- | :--- |
   | `tool` | Ya | `string`, trimmed | Nama tool yang akan dijalankan (hanya tool bertipe `read`). |
   | `arguments` | Tidak | `object` (default `{}`) | Parameter sesuai skema masing-masing tool (divalidasi ulang oleh Joi khusus tool terkait). |
+  | `userRole` | Tidak | `owner` \| `staff` (default `"staff"`) | Role pengguna untuk pengecekan hak akses `allowedRoles` pada read tool yang dipanggil. |
 
 - **Contoh Response `200 OK` per Read Tool:**
 
@@ -447,7 +456,13 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
     "data": {
       "tool": "get_transactions",
       "result": {
+        "periode": { "startDate": "2026-12-03", "endDate": "2026-12-03" },
         "balance": { "pemasukan": 791000, "pengeluaran": 224000, "selisih": 567000 },
+        "totalNota": 12,
+        "averageOrderValue": 65917,
+        "topMenus": [
+          { "rank": 1, "name": "Soto Ayam", "sold": 18, "revenue": 180000 }
+        ],
         "totalReturned": 2,
         "transactions": [
           {
@@ -455,6 +470,8 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
             "transaksiId": "PJ-7K3P9X2A",
             "tanggal": "2026-12-03",
             "jam": "12:20",
+            "sumberPesanan": "Umum",
+            "menuId": "M-7K3P9X2A",
             "namaItem": "Soto Ayam",
             "jumlah": 3,
             "hargaSatuan": 10000,
@@ -522,33 +539,35 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
 
 ## 6. Katalog Lengkap Tools (Acuan Tim AI)
 
-Daftar resmi **12 tools** (3 `read` + 9 `write`) yang dikembalikan oleh `GET /api/chat/tools`.
+Rancangan penuh mencakup **12 tools** (3 `read` + 9 `write`). Saat ini **5 tools sudah diimplementasikan dan aktif** di [`utils/toolRegistry.js`](../utils/toolRegistry.js) dan dikembalikan oleh `GET /api/chat/tools`:
+- **Aktif (5 tools):** seluruh 3 READ tools (`get_menus`, `get_transactions`, `get_sentiment_summary`) dan 2 WRITE tools (`create_penjualan`, `create_pengeluaran`).
+- **Rencana (7 tools):** `create_menu`, `update_menu`, `delete_menu`, `update_penjualan`, `delete_penjualan`, `update_pengeluaran`, `delete_pengeluaran`.
 
 ### 6.1 READ Tools (`type: "read"`, `requiresConfirmation: false`)
 
 Dieksekusi langsung oleh AI Service melalui `POST /api/chat/tools/execute`.
 
-| No | Nama Tool | Parameter (`arguments`) | Kegunaan |
-| :---: | :--- | :--- | :--- |
-| 1 | `get_menus` | `search?` (`string`), `kategori?` (`string`) | Mencari/menampilkan daftar menu & harga resmi, serta lookup `menuId` sebelum menyusun payload penjualan/menu. |
-| 2 | `get_transactions` | `startDate?` (`YYYY-MM-DD`), `endDate?` (`YYYY-MM-DD`), `tipe?` (`semua` \| `pemasukan` \| `pengeluaran`, default `semua`), `sumberData?` (`aplikasi` \| `chat` \| `sintetis` \| `primer`), `limit?` (`integer` 1–50, default `20`) | Menjawab pertanyaan rekap saldo (`balance`) dan riwayat pemasukan/pengeluaran, serta lookup `transaksiId`/`idDetail`/`idPengeluaran` sebelum ubah/hapus transaksi. |
-| 3 | `get_sentiment_summary` | `startDate?` (`YYYY-MM-DD`), `endDate?` (`YYYY-MM-DD`) | Menjawab kondisi sentimen ulasan (positif/netral/negatif, jumlah & persentase, `dominantSentiment`, `averageRating`) pada rentang waktu tertentu (atau keseluruhan jika kosong). |
+| No | Nama Tool | Status | Parameter (`arguments`) | Kegunaan |
+| :---: | :--- | :---: | :--- | :--- |
+| 1 | `get_menus` | `Aktif` | `search?` (`string`), `kategori?` (`string`) | Mencari/menampilkan daftar menu & harga resmi, serta lookup `menuId` sebelum menyusun payload penjualan/menu. |
+| 2 | `get_transactions` | `Aktif` | `startDate?` (`YYYY-MM-DD`), `endDate?` (`YYYY-MM-DD`), `tipe?` (`semua` \| `pemasukan` \| `pengeluaran`, default `semua`), `sumberData?` (`aplikasi` \| `chat` \| `sintetis` \| `primer`), `limit?` (`integer` 1–50, default `20`) | Menjawab pertanyaan rekap saldo (`balance`), jumlah nota (`totalNota`), rata-rata nota (`averageOrderValue`), 5 menu terlaris (`topMenus`), serta riwayat pemasukan/pengeluaran pada rentang tanggal tertentu. |
+| 3 | `get_sentiment_summary` | `Aktif` | `startDate?` (`YYYY-MM-DD`), `endDate?` (`YYYY-MM-DD`) | Menjawab kondisi sentimen ulasan (positif/netral/negatif, jumlah & persentase, `dominantSentiment`, `averageRating`) pada rentang waktu tertentu (atau keseluruhan jika kosong). |
 
 ### 6.2 WRITE Tools (`type: "write"`, `requiresConfirmation: true`)
 
 **Tidak dieksekusi di `/api/chat/tools/execute`.** LLM menyusun `arguments` sesuai standar kontrak API berikut lalu AI Service mengembalikannya lewat `POST /chat` (`type: "tool_call"`) untuk dikonfirmasi pengguna.
 
-| No | Nama Tool | Target API | Role | Payload `arguments` Standar | Validasi & Guardrail Backend |
-| :---: | :--- | :--- | :---: | :--- | :--- |
-| 4 | `create_menu` | `POST /api/menus` | `owner` | `{ "name": "Soto Daging", "kategori": "Soto", "price": 15000 }` | `name` unik (*case-insensitive*, 1–100 kar), `kategori` (1–50 kar), `price` int `>= 0`. ID `M-XXXXXXXX`. |
-| 5 | `update_menu` | `PUT /api/menus/:id` | `owner` | `{ "id": "M-7K3P9X2A", "name": "Soto Ayam", "kategori": "Soto", "price": 12000 }` | Wajib payload lengkap (`id`, `name`, `kategori`, `price`); cek eksistensi `id` & keunikan `name`. |
-| 6 | `delete_menu` | `DELETE /api/menus/:id` | `owner` | `{ "id": "M-7K3P9X2A" }` | Cek eksistensi `id`; aman terhadap histori nota (`ON DELETE SET NULL`). |
-| 7 | `create_penjualan` | `POST /api/penjualan` | `owner`, `staff` | `{ "tanggal": "2026-12-03", "items": [{ "menuId": "M-7K3P9X2A", "quantity": 3 }] }` | Tanpa `namaPembeli` (Backend otomatis pakai default `"Umum"`). Harga & `totalTransaksi` dihitung ulang dari tabel `menus`; paksa `sumberData: "chat"`. |
-| 8 | `update_penjualan` | `PUT /api/penjualan/:id` | `owner`, `staff` | `{ "idTransaksi": "PJ-7K3P9X2A", "tanggal": "2026-12-03", "items": [{ "idDetail": "PJ-7K3P9X2A-01", "quantity": 3 }, { "menuId": "M-9B4C6D8E", "quantity": 1 }] }` | Tanpa `namaPembeli` (pertahankan nilai existing/default `"Umum"`). Item lama kirim `idDetail` (pertahankan harga historis); item baru kirim `menuId` (pakai harga menu saat ini). |
-| 9 | `delete_penjualan` | `DELETE /api/penjualan/:id` | `owner`, `staff` | `{ "idTransaksi": "PJ-7K3P9X2A" }` | Cek eksistensi `idTransaksi`; hapus nota beserta seluruh detailnya (`ON DELETE CASCADE`). |
-| 10 | `create_pengeluaran` | `POST /api/pengeluaran` | `owner`, `staff` | `{ "tanggal": "2026-12-03", "kategori": "Umum", "items": [{ "item": "Ayam 2 kg", "harga": 74000, "keterangan": "Pasar pagi" }] }` | `kategori` opsional (`Umum` \| `GoFood` \| `ShopeeFood`, default `"Umum"`), `harga` int `>= 1`, `keterangan` opsional; paksa `sumberData: "chat"`. |
-| 11 | `update_pengeluaran` | `PUT /api/pengeluaran/:id` | `owner`, `staff` | `{ "idPengeluaran": "PG-4M9W2R7B", "tanggal": "2026-12-03", "kategori": "Umum", "item": "Ayam 2 kg", "harga": 80000, "keterangan": null }` | Wajib payload lengkap (`idPengeluaran`, `tanggal`, `kategori`, `item`, `harga`, plus `keterangan` opsional) sesuai kontrak `PUT /api/pengeluaran/:id`. |
-| 12 | `delete_pengeluaran` | `DELETE /api/pengeluaran/:id` | `owner`, `staff` | `{ "idPengeluaran": "PG-4M9W2R7B" }` | Cek eksistensi `idPengeluaran` sebelum membuat draft & saat konfirmasi. |
+| No | Nama Tool | Status | Target API | Role | Payload `arguments` Standar | Validasi & Guardrail Backend |
+| :---: | :--- | :---: | :--- | :---: | :--- | :--- |
+| 4 | `create_menu` | `Rencana` | `POST /api/menus` | `owner` | `{ "name": "Soto Daging", "kategori": "Soto", "price": 15000 }` | `name` unik (*case-insensitive*, 1–100 kar), `kategori` (1–50 kar), `price` int `>= 0`. ID `M-XXXXXXXX`. |
+| 5 | `update_menu` | `Rencana` | `PUT /api/menus/:id` | `owner` | `{ "id": "M-7K3P9X2A", "name": "Soto Ayam", "kategori": "Soto", "price": 12000 }` | Wajib payload lengkap (`id`, `name`, `kategori`, `price`); cek eksistensi `id` & keunikan `name`. |
+| 6 | `delete_menu` | `Rencana` | `DELETE /api/menus/:id` | `owner` | `{ "id": "M-7K3P9X2A" }` | Cek eksistensi `id`; aman terhadap histori nota (`ON DELETE SET NULL`). |
+| 7 | `create_penjualan` | `Aktif` | `POST /api/penjualan` | `owner`, `staff` | `{ "tanggal": "2026-12-03", "sumberPesanan": "Umum", "items": [{ "menuId": "M-7K3P9X2A", "quantity": 3 }] }` | `sumberPesanan` opsional (`enum: ["Umum", "GoFood", "ShopeeFood"]`, `default: "Umum"`). Harga & `totalTransaksi` dihitung ulang dari tabel `menus`; paksa `sumberData: "chat"`. |
+| 8 | `update_penjualan` | `Rencana` | `PUT /api/penjualan/:id` | `owner`, `staff` | `{ "idTransaksi": "PJ-7K3P9X2A", "tanggal": "2026-12-03", "sumberPesanan": "ShopeeFood", "items": [{ "idDetail": "PJ-7K3P9X2A-01", "quantity": 3 }, { "menuId": "M-9B4C6D8E", "quantity": 1 }] }` | `sumberPesanan` opsional (`enum: ["Umum", "GoFood", "ShopeeFood"]`, `default: "Umum"`). Item lama kirim `idDetail` (pertahankan harga historis); item baru kirim `menuId` (pakai harga menu saat ini). |
+| 9 | `delete_penjualan` | `Rencana` | `DELETE /api/penjualan/:id` | `owner`, `staff` | `{ "idTransaksi": "PJ-7K3P9X2A" }` | Cek eksistensi `idTransaksi`; hapus nota beserta seluruh detailnya (`ON DELETE CASCADE`). |
+| 10 | `create_pengeluaran` | `Aktif` | `POST /api/pengeluaran` | `owner`, `staff` | `{ "tanggal": "2026-12-03", "kategori": "Umum", "items": [{ "item": "Ayam 2 kg", "harga": 74000, "keterangan": "Pasar pagi" }] }` | `kategori` opsional (`Umum` \| `GoFood` \| `ShopeeFood`, default `"Umum"`), `harga` int `>= 1`, `keterangan` opsional; paksa `sumberData: "chat"`. |
+| 11 | `update_pengeluaran` | `Rencana` | `PUT /api/pengeluaran/:id` | `owner`, `staff` | `{ "idPengeluaran": "PG-4M9W2R7B", "tanggal": "2026-12-03", "kategori": "Umum", "item": "Ayam 2 kg", "harga": 80000, "keterangan": null }` | Wajib payload lengkap (`idPengeluaran`, `tanggal`, `kategori`, `item`, `harga`, plus `keterangan` opsional) sesuai kontrak `PUT /api/pengeluaran/:id`. |
+| 12 | `delete_pengeluaran` | `Rencana` | `DELETE /api/pengeluaran/:id` | `owner`, `staff` | `{ "idPengeluaran": "PG-4M9W2R7B" }` | Cek eksistensi `idPengeluaran` sebelum membuat draft & saat konfirmasi. |
 
 ---
 
@@ -557,9 +576,14 @@ Dieksekusi langsung oleh AI Service melalui `POST /api/chat/tools/execute`.
 Kontrak komunikasi dari **Backend (`apps/server`)** menuju **AI Service (`apps/ai-service`, `${AI_SERVICE_URL}`)** untuk orkestrasi LLM Tool Calling (tanpa session/history pada masa testing).
 
 ### Request (`POST ${AI_SERVICE_URL}/chat`)
+
+- **Header Wajib:**
+  - `Content-Type: application/json`
+  - **`X-API-Key: <AI_INTERNAL_API_KEY>`** *(diverifikasi secara timing-safe di AI Service; request tanpa key atau key tidak cocok ditolak `401 Unauthorized`, dan jika key server belum dikonfigurasi mengembalikan `503 Service Unavailable`).*
+
 ```json
 {
-  "text": "Ubah harga Soto Ayam jadi 12000",
+  "text": "Terjual 3 soto ayam lewat GoFood",
   "referenceDate": "2026-12-03",
   "userRole": "owner"
 }
@@ -568,37 +592,46 @@ Kontrak komunikasi dari **Backend (`apps/server`)** menuju **AI Service (`apps/a
 | :--- | :--- | :--- |
 | `text` | `string` | Pesan asli pengguna (sudah divalidasi 1–500 karakter oleh Backend). |
 | `referenceDate` | `string` (`YYYY-MM-DD`) | Tanggal hari ini dalam WIB (`Asia/Jakarta`) sebagai acuan relatif LLM ("hari ini", "kemarin", "minggu ini"). |
-| `userRole` | `owner` \| `staff` | Role pengguna dari JWT Backend sebagai konteks batasan akses bagi LLM (penegakan keamanan tetap di Backend). |
+| `userRole` | `owner` \| `staff` | Role pengguna dari JWT Backend sebagai konteks batasan akses bagi LLM dan filter manifest tool (penegakan keamanan tetap di Backend). |
 
 ### Response `200 OK` dari AI Service
 
 AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `type`:
 
-**1. `type: "reply"` (Alur READ selesai, klarifikasi, penolakan role, atau di luar konteks):**
+**1. `type: "reply"` (Alur READ selesai, klarifikasi, penolakan role/guardrail, atau di luar konteks):**
 ```json
 {
   "type": "reply",
-  "reply": "Sentimen ulasan minggu ini dominan positif (67%) dengan 8 positif, 2 netral, dan 2 negatif."
+  "reply": "Berikut daftar menu soto yang tersedia: Soto Ayam (Rp10.000)."
 }
 ```
 
-**2. `type: "tool_call"` (Alur WRITE — LLM sudah memilih tool & menyusun payload sesuai [§6.2](#62-write-tools-type-write-requiresconfirmation-true)):**
+**2. `type: "tool_call"` (Alur WRITE — LLM sudah memilih tool aktif & menyusun payload sesuai [§6.2](#62-write-tools-type-write-requiresconfirmation-true)):**
 ```json
 {
   "type": "tool_call",
-  "reply": "Sebelum diubah, mohon konfirmasi pembaruan menu berikut:",
+  "reply": "Mohon konfirmasi catatan pemasukan berikut.",
   "tool": {
-    "name": "update_menu",
+    "name": "create_penjualan",
     "arguments": {
-      "id": "M-7K3P9X2A",
-      "name": "Soto Ayam",
-      "kategori": "Soto",
-      "price": 12000
+      "tanggal": "2026-12-03",
+      "sumberPesanan": "GoFood",
+      "items": [
+        {
+          "menuId": "M-7K3P9X2A",
+          "quantity": 3
+        }
+      ]
     }
   }
 }
 ```
 
+### Validasi Ketat Template Payload dari Manifest
+- AI Service memuat definisi & JSON Schema tool secara dinamis dari `GET /api/chat/tools` (di-cache dengan TTL 60 detik di `app/tool_manifest.py`) dan memfilternya berdasarkan `userRole`.
+- Sebelum mengembalikan `type: "tool_call"`, AI Service menormalisasi argumen LLM lalu melakukan **validasi ketat terhadap JSON Schema template manifest** (`required`, tipe data, `enum`, `minimum`, `minItems`, serta penolakan field ekstra saat `additionalProperties: false`). Jika payload tidak lolos validasi template, AI Service tidak mengembalikan `tool_call` melainkan membalas `type: "reply"` yang meminta klarifikasi.
+- Di sisi Backend, [`utils/toolExecutor.js`](../utils/toolExecutor.js) tetap memvalidasi ulang `tool.arguments` secara ketat dengan Joi (`allowUnknown: false`, `convert: false`) dan mencocokkan ID/harga resmi ke database sebelum membuat draft konfirmasi.
+
 ### Penanganan Error AI Service
-- Timeout panggilan Backend → AI Service disarankan **15–20 detik** (karena alur READ melibatkan 2 putaran ke LLM + 1 panggilan tool).
-- Error dari AI Service (`422`, `500`, `503`, atau timeout jaringan) selalu dinormalisasi Backend menjadi `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }` dengan HTTP `503`.
+- Timeout panggilan Backend → AI Service di [`utils/aiChatClient.js`](../utils/aiChatClient.js) ditetapkan **`60` detik** (`REQUEST_TIMEOUT = 60000` ms) untuk mengakomodasi putaran *Agentic Read-Tool Loop* dan retry Gemini.
+- Error dari AI Service (`401`, `422`, `500`, `503`, respons tidak sesuai skema, atau timeout jaringan) selalu dinormalisasi Backend menjadi `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }` dengan HTTP `503`.

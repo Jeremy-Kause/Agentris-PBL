@@ -12,4 +12,5 @@ export const chatConfirmSchema = Joi.object({
 export const toolExecuteSchema = Joi.object({
   tool: Joi.string().trim().min(1).required(),
   arguments: Joi.object().default({}),
+  userRole: Joi.string().valid("owner", "staff").default("staff"),
 });

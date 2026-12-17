@@ -219,10 +219,10 @@ export async function executeReadTool(req, res, next) {
 }
 
 export async function handleExecuteReadTool(req, res, next, dependencies = {}) {
-  const { tool, arguments: args = {} } = req.body;
+  const { tool, arguments: args = {}, userRole = "staff" } = req.body;
 
   try {
-    const result = await runReadTool(tool, args, "staff", dependencies);
+    const result = await runReadTool(tool, args, userRole, dependencies);
 
     return response(res, 200, "READ tool berhasil dijalankan", {
       tool,
@@ -305,7 +305,11 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
             title = "Tambah catatan pengeluaran?";
 
             description = payload.items
-              .map((item) => `${item.item} (${formatRupiah(item.harga)})`)
+              .map((item) =>
+                item.keterangan
+                  ? `${item.item} (${formatRupiah(item.harga)} - ${item.keterangan})`
+                  : `${item.item} (${formatRupiah(item.harga)})`,
+              )
               .join(", ");
 
             summary = `Catatan pengeluaran (${formatRupiah(payload.total)})`;
@@ -346,9 +350,11 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
         throw error;
       }
 
-      const channel = payload.kategori ?? payload.namaPembeli ?? "Umum";
+      const channel = payload.kategori ?? payload.sumberPesanan ?? "Umum";
+      const channelLabel = name === "create_penjualan" ? "Sumber" : "Kategori";
 
-      description += ` | Tanggal: ${payload.tanggal}` + ` | Kanal: ${channel}`;
+      description +=
+        ` | Tanggal: ${payload.tanggal}` + ` | ${channelLabel}: ${channel}`;
 
       const draft = createDraft({
         userId,

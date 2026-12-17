@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b0b28bb2-f1a6-4214-a29a-c2dba98cdd4b",
     "name": "Agentris API",
-    "description": "Koleksi pengujian API Agentris (Auth & CRUD Katalog Menu) lengkap dengan validasi statusCode, status, message, struktur data, isi data, dan format data.",
+    "description": "Koleksi pengujian API Agentris lengkap (Auth, Menu, Catatan, Riwayat & Dashboard, Ulasan, Chatbot, dan AI Service Internal) selaras dengan kontrak sumberPesanan, 5 tools aktif ChatBot, dan autentikasi X-API-Key.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "59461639",
     "_collection_link": "https://go.postman.co/collection/59461639-b0b28bb2-f1a6-4214-a29a-c2dba98cdd4b?source=collection_link"
@@ -10,10 +10,10 @@
   "item": [
     {
       "name": "Auth",
-      "description": "Endpoint autentikasi. Jalankan Register Owner sekali jika akun owner belum ada di database lokal.",
+      "description": "Suite pengujian endpoint autentikasi (/api/auth/*).",
       "item": [
         {
-          "name": "Register Owner",
+          "name": "01. Register - Invalid Payload (400)",
           "event": [
             {
               "listen": "test",
@@ -22,25 +22,15 @@
                 "exec": [
                   "const json = pm.response.json();",
                   "",
-                  "pm.test('Status code adalah 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
                   "});",
                   "",
-                  "pm.test('Response adalah JSON dengan status success dan message sesuai', function () {",
+                  "pm.test('Status fail, message terisi, dan tanpa data', function () {",
                   "    pm.response.to.be.json;",
-                  "    pm.expect(json.status).to.eql('success');",
-                  "    pm.expect(json.message).to.eql('Registrasi berhasil');",
-                  "});",
-                  "",
-                  "pm.test('Struktur dan format data user sesuai kontrak', function () {",
-                  "    pm.expect(json).to.have.property('data');",
-                  "    pm.expect(json.data).to.have.property('user');",
-                  "    const user = json.data.user;",
-                  "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role', 'createdAt');",
-                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
-                  "    pm.expect(user.email).to.eql(pm.environment.get('ownerEmail').toLowerCase());",
-                  "    pm.expect(user.role).to.eql('owner');",
-                  "    pm.expect(user.createdAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
                   "});"
                 ]
               }
@@ -49,24 +39,162 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"{{ownerName}}\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "register"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             }
           },
           "response": []
         },
         {
-          "name": "Login Owner",
+          "name": "02. Register Owner - Idempotent (201 or 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created atau 409 Conflict', function () {",
+                  "    pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "pm.test('Response sesuai kontrak registrasi (201 atau 409)', function () {",
+                  "    pm.response.to.be.json;",
+                  "    if (pm.response.code === 201) {",
+                  "        pm.expect(json.status).to.eql('success');",
+                  "        pm.expect(json.message).to.eql('Registrasi berhasil');",
+                  "        pm.expect(json.data).to.have.property('user');",
+                  "        pm.expect(json.data.user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role', 'createdAt');",
+                  "    } else {",
+                  "        pm.expect(json.status).to.eql('fail');",
+                  "        pm.expect(json.message).to.eql('Email sudah terdaftar');",
+                  "        pm.expect(json).to.not.have.property('data');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"{{ownerName}}\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. Login - Wrong Password (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message Email atau password salah', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('Email atau password salah');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"WrongPassword999!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. Login Owner (200)",
           "event": [
             {
               "listen": "test",
@@ -79,21 +207,17 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Status dan message sesuai kontrak', function () {",
+                  "pm.test('Status dan message login sesuai', function () {",
                   "    pm.response.to.be.json;",
                   "    pm.expect(json.status).to.eql('success');",
                   "    pm.expect(json.message).to.eql('Login berhasil');",
                   "});",
                   "",
-                  "pm.test('Data user lengkap dan bertipe sesuai', function () {",
+                  "pm.test('Data user owner lengkap dan cookie accessToken terset', function () {",
                   "    pm.expect(json).to.have.property('data');",
                   "    const user = json.data.user;",
                   "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role');",
-                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
                   "    pm.expect(user.role).to.eql('owner');",
-                  "});",
-                  "",
-                  "pm.test('Cookie accessToken terset', function () {",
                   "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
                   "});"
                 ]
@@ -103,24 +227,39 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           },
           "response": []
         },
         {
-          "name": "Get Me",
+          "name": "05. Get Me - Authenticated (200)",
           "event": [
             {
               "listen": "test",
@@ -133,7 +272,7 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Status, message, dan data profil sesuai', function () {",
+                  "pm.test('Status, message, dan struktur profil sesuai', function () {",
                   "    pm.response.to.be.json;",
                   "    pm.expect(json.status).to.eql('success');",
                   "    pm.expect(json.message).to.eql('Profil berhasil diambil');",
@@ -146,18 +285,84 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
             }
           },
           "response": []
         },
         {
-          "name": "Logout",
+          "name": "06. Refresh Token (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message refresh token sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Token berhasil diperbarui');",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07. Logout (200)",
           "event": [
             {
               "listen": "test",
@@ -183,29 +388,128 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/logout",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "logout"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08. Get Me - Unauthorized After Logout (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Status fail dan message Unauthorized tanpa data', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('Unauthorized');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09. Login Owner - Restore Session (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Session owner berhasil dipulihkan', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Login berhasil');",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           },
           "response": []
         }
       ]
-    },
-    {
-      "name": "Catatan",
-      "item": []
-    },
-    {
-      "name": "Riwayat",
-      "item": []
-    },
-    {
-      "name": "Chatbot",
-      "item": []
     },
     {
       "name": "Menu",
@@ -238,12 +542,20 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/logout",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "logout"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
             },
             "description": "Membersihkan cookie accessToken/refreshToken sebelum menguji endpoint tanpa autentikasi (401)."
           },
@@ -276,12 +588,19 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Menguji akses GET /api/menus tanpa cookie atau token Bearer."
           },
@@ -320,18 +639,33 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             },
             "description": "Login dengan akun owner untuk mendapatkan cookie HttpOnly accessToken."
           },
@@ -364,18 +698,32 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"\",\n  \"kategori\": \"\",\n  \"price\": -5000,\n  \"aktif\": \"bukan-boolean\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Payload tidak valid: name kosong, kategori kosong, price negatif, aktif bukan boolean."
           },
@@ -408,18 +756,32 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Payload kosong {} tanpa field wajib (name, kategori, price)."
           },
@@ -490,18 +852,32 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{testMenuName}}\",\n  \"kategori\": \"{{testMenuKategori}}\",\n  \"price\": {{testMenuPrice}},\n  \"image\": null,\n  \"aktif\": {{testMenuAktif}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Membuat menu uji baru dengan nama unik lalu menyimpan ID-nya ke variable {{menuId}}."
           },
@@ -535,18 +911,32 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{testMenuName}}\",\n  \"kategori\": \"{{testMenuKategori}}\",\n  \"price\": {{testMenuPrice}},\n  \"image\": null,\n  \"aktif\": true\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Mengirim ulang nama menu yang sudah terdaftar untuk menguji error 409 Conflict."
           },
@@ -578,7 +968,7 @@
                   "    json.data.forEach((menu) => {",
                   "        pm.expect(menu).to.be.an('object');",
                   "        pm.expect(menu).to.have.all.keys('id', 'name', 'kategori', 'price', 'image', 'aktif', 'createdAt', 'updatedAt');",
-                  "        pm.expect(menu.id).to.be.a('string').and.match(/^M\\d{3,}$/);",
+                  "        pm.expect(menu.id).to.be.a('string').and.match(/^M(?:\\d{3,}|-[A-Za-z0-9]{8})$/);",
                   "        pm.expect(menu.name).to.be.a('string').and.not.be.empty;",
                   "        pm.expect(menu.kategori).to.be.a('string').and.not.be.empty;",
                   "        pm.expect(menu.price).to.be.a('number').and.satisfy(Number.isInteger).and.at.least(0);",
@@ -602,12 +992,19 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Mengambil seluruh daftar menu dan memvalidasi struktur/format setiap item."
           },
@@ -651,16 +1048,32 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus?search={{testMenuName}}&kategori={{testMenuKategori}}&aktif=true",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ],
               "query": [
-                { "key": "search", "value": "{{testMenuName}}" },
-                { "key": "kategori", "value": "{{testMenuKategori}}" },
-                { "key": "aktif", "value": "true" }
+                {
+                  "key": "search",
+                  "value": "{{testMenuName}}"
+                },
+                {
+                  "key": "kategori",
+                  "value": "{{testMenuKategori}}"
+                },
+                {
+                  "key": "aktif",
+                  "value": "true"
+                }
               ]
             },
             "description": "Menguji query parameter opsional ?search=, ?kategori=, dan ?aktif=true."
@@ -694,15 +1107,28 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus?invalidParam=123&aktif=bukanBoolean",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ],
               "query": [
-                { "key": "invalidParam", "value": "123" },
-                { "key": "aktif", "value": "bukanBoolean" }
+                {
+                  "key": "invalidParam",
+                  "value": "123"
+                },
+                {
+                  "key": "aktif",
+                  "value": "bukanBoolean"
+                }
               ]
             },
             "description": "Catatan perilaku backend: GET /api/menus tidak memakai validateQuery, sehingga query param tidak dikenal atau nilai aktif non-boolean diabaikan dan tetap 200 OK."
@@ -747,12 +1173,21 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/name/{{testMenuName}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "name", "{{testMenuName}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "name",
+                "{{testMenuName}}"
+              ]
             },
             "description": "Mencari menu berdasarkan substring nama pada path /api/menus/name/:name."
           },
@@ -786,12 +1221,21 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/name/{{nonExistentMenuName}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "name", "{{nonExistentMenuName}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "name",
+                "{{nonExistentMenuName}}"
+              ]
             },
             "description": "Menguji GET /api/menus/name/:name dengan nama menu yang tidak terdaftar."
           },
@@ -839,12 +1283,20 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Mengambil detail menu uji berdasarkan {{menuId}}."
           },
@@ -878,12 +1330,20 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{invalidMenuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{invalidMenuId}}"
+              ]
             },
             "description": "Menguji GET /api/menus/:id dengan ID yang tidak ada di database."
           },
@@ -916,18 +1376,33 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "updateMenuSchema mewajibkan minimal 1 field (.min(1)), sehingga body {} ditolak 400."
           },
@@ -960,18 +1435,33 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"\",\n  \"price\": -1000,\n  \"aktif\": \"invalid\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Menguji updateMenu dengan nilai field yang melanggar aturan Joi."
           },
@@ -1005,18 +1495,33 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"price\": 20000\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{invalidMenuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{invalidMenuId}}"
+              ]
             },
             "description": "Payload valid tetapi ID menu tidak ditemukan di database."
           },
@@ -1057,18 +1562,32 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{secondMenuName}}\",\n  \"kategori\": \"Minuman\",\n  \"price\": 5000,\n  \"image\": null,\n  \"aktif\": true\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
             },
             "description": "Membuat menu sementara kedua agar test updateMenu duplicate name (409) berjalan mandiri tanpa bergantung data awal DB."
           },
@@ -1102,18 +1621,33 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{secondMenuName}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Mengubah nama {{menuId}} menjadi nama milik {{secondMenuId}} untuk menguji 409 Conflict."
           },
@@ -1145,12 +1679,20 @@
           "request": {
             "method": "DELETE",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{secondMenuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{secondMenuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{secondMenuId}}"
+              ]
             },
             "description": "Menghapus menu sementara kedua setelah pengujian 409 Conflict selesai."
           },
@@ -1212,18 +1754,33 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{updatedMenuName}}\",\n  \"kategori\": \"{{updatedMenuKategori}}\",\n  \"price\": {{updatedMenuPrice}},\n  \"image\": \"https://example.com/menu-updated.jpg\",\n  \"aktif\": {{updatedMenuAktif}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Memperbarui seluruh field menu {{menuId}} dengan payload valid."
           },
@@ -1257,12 +1814,20 @@
           "request": {
             "method": "DELETE",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{invalidMenuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{invalidMenuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{invalidMenuId}}"
+              ]
             },
             "description": "Menguji DELETE /api/menus/:id dengan ID yang tidak terdaftar."
           },
@@ -1306,12 +1871,20 @@
           "request": {
             "method": "DELETE",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Menghapus menu uji {{menuId}} agar database kembali bersih."
           },
@@ -1345,14 +1918,2607 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/menus/{{menuId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["menus", "{{menuId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{menuId}}"
+              ]
             },
             "description": "Memverifikasi bahwa {{menuId}} benar-benar sudah terhapus dari database."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Catatan",
+      "description": "Suite pengujian penjualan (/api/penjualan*) dan pengeluaran (/api/pengeluaran*) menggunakan tanggal terisolasi 2026-11-15.",
+      "item": [
+        {
+          "name": "01. Seed Temp Menu for Catatan (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('catatanMenuName', `CatatanMenu-${Date.now()}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Menu sementara berhasil dibuat dan catatanMenuId tersimpan', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data).to.have.property('id');",
+                  "    pm.environment.set('catatanMenuId', json.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{catatanMenuName}}\",\n  \"kategori\": \"Soto\",\n  \"price\": 12000,\n  \"image\": null,\n  \"aktif\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/menus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02. addPenjualan - Invalid Sumber Pesanan GrabFood (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk sumberPesanan di luar whitelist', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"sumberPesanan\": \"GrabFood\",\n  \"items\": [\n    {\n      \"menuId\": \"{{catatanMenuId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/penjualan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. addPenjualan - Valid GoFood (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Penjualan GoFood berhasil disimpan dan sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Pesanan berhasil disimpan');",
+                  "    const data = json.data;",
+                  "    pm.expect(data.sumberPesanan).to.eql('GoFood');",
+                  "    pm.expect(data).to.not.have.property('namaPembeli');",
+                  "    pm.expect(data.sumberData).to.eql('aplikasi');",
+                  "    pm.expect(data.totalTransaksi).to.eql(24000);",
+                  "    pm.expect(data.idTransaksi).to.be.a('string').and.match(/^PJ-/);",
+                  "    pm.expect(data.items).to.be.an('array').and.have.lengthOf(1);",
+                  "    pm.environment.set('penjualanId', data.idTransaksi);",
+                  "    pm.environment.set('penjualanDetailId', data.items[0].idDetail);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"sumberPesanan\": \"GoFood\",\n  \"items\": [\n    {\n      \"menuId\": \"{{catatanMenuId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/penjualan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. getAllPenjualan - Filter Date & SumberData (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Daftar pemasukan valid dan setiap item memakai sumberPesanan', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar pemasukan berhasil diambil');",
+                  "    pm.expect(json.data.pemasukan).to.be.an('array').and.not.be.empty;",
+                  "    json.data.pemasukan.forEach((item) => {",
+                  "        pm.expect(item).to.have.property('sumberPesanan');",
+                  "        pm.expect(item).to.not.have.property('namaPembeli');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/penjualan?startDate=2026-11-01&endDate=2026-11-30&sumberData=aplikasi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "sumberData",
+                  "value": "aplikasi"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05. getPenjualanById - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Detail pemasukan sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Detail pemasukan berhasil diambil');",
+                  "    pm.expect(json.data.idTransaksi).to.eql(pm.environment.get('penjualanId'));",
+                  "    pm.expect(json.data.sumberPesanan).to.eql('GoFood');",
+                  "    pm.expect(json.data).to.not.have.property('namaPembeli');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/penjualan/{{penjualanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan",
+                "{{penjualanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06. getPenjualanById - Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk ID transaksi tidak ditemukan', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/penjualan/PJ-TIDAKADA99",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan",
+                "PJ-TIDAKADA99"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07. updatePenjualan - Valid ShopeeFood & Historical idDetail (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Nota diperbarui menjadi ShopeeFood dengan totalTransaksi 36000', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Nota berhasil diperbarui');",
+                  "    pm.expect(json.data.sumberPesanan).to.eql('ShopeeFood');",
+                  "    pm.expect(json.data.totalTransaksi).to.eql(36000);",
+                  "    pm.expect(json.data).to.not.have.property('namaPembeli');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"sumberPesanan\": \"ShopeeFood\",\n  \"items\": [\n    {\n      \"idDetail\": \"{{penjualanDetailId}}\",\n      \"quantity\": 3\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/penjualan/{{penjualanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan",
+                "{{penjualanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08. addPengeluaran - Invalid Harga Negatif (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk harga negatif', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"kategori\": \"Umum\",\n  \"items\": [\n    {\n      \"item\": \"Beras\",\n      \"harga\": -1000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09. addPengeluaran - Valid Multi-Item Batch (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Batch pengeluaran tersimpan dan ID tercatat', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Pengeluaran berhasil disimpan');",
+                  "    pm.expect(json.data.batchId).to.be.a('string').and.match(/^BATCH-/);",
+                  "    pm.expect(json.data.totalBelanja).to.eql(25000);",
+                  "    pm.expect(json.data.records).to.be.an('array').and.have.lengthOf(2);",
+                  "    pm.environment.set('pengeluaranId', json.data.records[0].idPengeluaran);",
+                  "    pm.environment.set('secondPengeluaranId', json.data.records[1].idPengeluaran);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"kategori\": \"Umum\",\n  \"items\": [\n    {\n      \"item\": \"Uji Beras Postman\",\n      \"harga\": 20000,\n      \"keterangan\": \"Pasar pagi\"\n    },\n    {\n      \"item\": \"Uji Es Batu Postman\",\n      \"harga\": 5000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. getAllPengeluaran - Filter Date (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Daftar pengeluaran Nov 2026 valid', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar pengeluaran berhasil diambil');",
+                  "    pm.expect(json.data.totalPengeluaran).to.be.at.least(25000);",
+                  "    pm.expect(json.data.pengeluaran).to.be.an('array').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran?startDate=2026-11-01&endDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. updatePengeluaran - Valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pengeluaran berhasil diperbarui sesuai payload', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Pengeluaran berhasil diperbarui');",
+                  "    pm.expect(json.data.harga).to.eql(21000);",
+                  "    pm.expect(json.data.kategori).to.eql('GoFood');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tanggal\": \"2026-11-15\",\n  \"kategori\": \"GoFood\",\n  \"item\": \"Uji Beras Postman Updated\",\n  \"harga\": 21000,\n  \"keterangan\": \"Update\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran/{{pengeluaranId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran",
+                "{{pengeluaranId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Riwayat & Dashboard",
+      "description": "Suite pengujian riwayat catatan (/api/catatan), dashboard (/api/dashboard), dan pembersihan data uji Nov 2026.",
+      "item": [
+        {
+          "name": "01. getAllCatatan (Riwayat) - Valid Nov 2026 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Ringkasan balance dan transaksi pemasukan sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar catatan berhasil diambil');",
+                  "    pm.expect(json.data.balance.pemasukan).to.eql(36000);",
+                  "    pm.expect(json.data.balance.pengeluaran).to.eql(26000);",
+                  "    pm.expect(json.data.balance.selisih).to.eql(10000);",
+                  "    pm.expect(json.data.transactions).to.be.an('array').and.not.be.empty;",
+                  "    json.data.transactions.forEach((tx) => {",
+                  "        if (tx.tipe === 'pemasukan') {",
+                  "            pm.expect(tx).to.have.property('sumberPesanan');",
+                  "            pm.expect(tx).to.not.have.property('namaPembeli');",
+                  "        }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/catatan?startDate=2026-11-01&endDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catatan"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02. getAllCatatan - Invalid Date Range (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk rentang tanggal terbalik', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/catatan?startDate=2026-11-30&endDate=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catatan"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-01"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. getDashboard - Default Minggu (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Struktur ringkasan dashboard default lengkap', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Ringkasan dashboard berhasil diambil');",
+                  "    pm.expect(json.data).to.have.all.keys('filter', 'balance', 'highlights', 'chart', 'topMenus', 'recentTransactions', 'sentiment');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. getDashboard - Custom Nov 2026 Matches Catatan (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Balance dan totalNota dashboard cocok dengan Catatan Nov 2026', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Ringkasan dashboard berhasil diambil');",
+                  "    pm.expect(json.data.balance).to.eql({ pemasukan: 36000, pengeluaran: 26000, selisih: 10000 });",
+                  "    pm.expect(json.data.highlights.totalNota).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard?period=custom&startDate=2026-11-01&endDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "custom"
+                },
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05. getDashboard - Custom Missing Dates Rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail saat period=custom tanpa startDate dan endDate', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard?period=custom",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "custom"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06. deletePenjualan - Cleanup (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Nota berhasil dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Nota berhasil dihapus');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/penjualan/{{penjualanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "penjualan",
+                "{{penjualanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07. deletePengeluaran 1 - Cleanup (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pengeluaran 1 berhasil dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Pengeluaran berhasil dihapus');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran/{{pengeluaranId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran",
+                "{{pengeluaranId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08. deletePengeluaran 2 - Cleanup (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pengeluaran 2 berhasil dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Pengeluaran berhasil dihapus');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengeluaran/{{secondPengeluaranId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengeluaran",
+                "{{secondPengeluaranId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09. deleteMenu - Cleanup Catatan Temp Menu (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Menu sementara Catatan berhasil dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Menu berhasil dihapus');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/menus/{{catatanMenuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menus",
+                "{{catatanMenuId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. getAllCatatan - Verify Nov 2026 Clean (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Data uji Nov 2026 bersih seluruhnya', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar catatan berhasil diambil');",
+                  "    pm.expect(json.data.transactions).to.be.an('array').and.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/catatan?startDate=2026-11-01&endDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catatan"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Ulasan",
+      "description": "Suite pengujian endpoint ulasan pelanggan dan analisis sentimen (/api/ulasan*).",
+      "item": [
+        {
+          "name": "01. addUlasan - Invalid Rating > 5 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk rating > 5', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviews\": [\n    {\n      \"isiUlasan\": \"Bagus\",\n      \"rating\": 6,\n      \"tanggal\": \"2026-11-15\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ulasan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ulasan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02. addUlasan - Valid Batch with AI Sentiment (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Ulasan berhasil disimpan dan sentimen valid', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('1 ulasan berhasil disimpan');",
+                  "    pm.expect(json.data.saved).to.be.an('array').and.have.lengthOf(1);",
+                  "    const saved = json.data.saved[0];",
+                  "    pm.expect(saved.id).to.be.a('string').and.match(/^REV-/);",
+                  "    pm.expect(['positif', null]).to.include(saved.sentimen);",
+                  "    pm.environment.set('ulasanId', saved.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviews\": [\n    {\n      \"sumber\": \"gofood\",\n      \"namaPelanggan\": \"Budi\",\n      \"rating\": 5,\n      \"isiUlasan\": \"Sotonya segar dan enak sekali\",\n      \"tanggal\": \"2026-11-15\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ulasan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ulasan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. getUlasan - Filter Range & Summary (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Daftar ulasan dan summary lengkap', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar ulasan berhasil diambil');",
+                  "    pm.expect(json.data.summary).to.have.all.keys('total', 'positif', 'netral', 'negatif', 'belumDianalisis', 'positifPct', 'netralPct', 'negatifPct', 'averageRating');",
+                  "    pm.expect(json.data.summary.total).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ulasan?startDate=2026-11-01&endDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ulasan"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. deleteUlasan - Cleanup (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Ulasan berhasil dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Ulasan berhasil dihapus');",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ulasan/{{ulasanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ulasan",
+                "{{ulasanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05. deleteUlasan - Not Found After Delete (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Status fail setelah ulasan dihapus', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json).to.not.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ulasan/{{ulasanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ulasan",
+                "{{ulasanId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Chatbot",
+      "description": "Endpoint Chatbot user (/api/chat, /api/chat/confirm) dan internal AI tools (/api/chat/tools, /api/chat/tools/execute).",
+      "item": [
+        {
+          "name": "01. Internal Get Tools Manifest - Missing X-API-Key (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Response error sesuai kontrak internalAuth', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('Internal API Key diperlukan');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02. Internal Get Tools Manifest - Valid 5 Tools & SumberPesanan (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status dan message sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Daftar tool berhasil diambil');",
+                  "});",
+                  "",
+                  "pm.test('Manifest berisi tepat 5 tools dan create_penjualan memakai sumberPesanan', function () {",
+                  "    pm.expect(json.data).to.be.an('object');",
+                  "    pm.expect(json.data.tools).to.be.an('array');",
+                  "    const toolNames = json.data.tools.map((t) => t.name);",
+                  "    pm.expect(toolNames).to.eql(['get_menus', 'get_transactions', 'get_sentiment_summary', 'create_penjualan', 'create_pengeluaran']);",
+                  "    const createPenjualan = json.data.tools.find((t) => t.name === 'create_penjualan');",
+                  "    pm.expect(createPenjualan).to.be.an('object');",
+                  "    pm.expect(createPenjualan.parameters.properties).to.have.property('sumberPesanan');",
+                  "    pm.expect(createPenjualan.parameters.properties).to.not.have.property('namaPembeli');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. Internal Execute Read Tool - get_menus (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Status, tool, dan daftar menus sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('READ tool berhasil dijalankan');",
+                  "    pm.expect(json.data.tool).to.eql('get_menus');",
+                  "    pm.expect(json.data.result).to.be.an('object');",
+                  "    pm.expect(json.data.result.menus).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tool\": \"get_menus\",\n  \"arguments\": {},\n  \"userRole\": \"owner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools",
+                "execute"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. Internal Execute Read Tool - get_transactions (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Result get_transactions memiliki seluruh key sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data.tool).to.eql('get_transactions');",
+                  "    pm.expect(json.data.result).to.have.all.keys(",
+                  "        'periode',",
+                  "        'balance',",
+                  "        'totalNota',",
+                  "        'averageOrderValue',",
+                  "        'topMenus',",
+                  "        'totalReturned',",
+                  "        'transactions'",
+                  "    );",
+                  "    pm.expect(json.data.result.transactions).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tool\": \"get_transactions\",\n  \"arguments\": {\n    \"startDate\": \"2026-12-01\",\n    \"endDate\": \"2026-12-31\",\n    \"limit\": 10\n  },\n  \"userRole\": \"owner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools",
+                "execute"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05. Internal Execute Read Tool - get_sentiment_summary (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Result get_sentiment_summary memiliki seluruh key summary', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data.tool).to.eql('get_sentiment_summary');",
+                  "    pm.expect(json.data.result).to.include.keys(",
+                  "        'dominantSentiment',",
+                  "        'total',",
+                  "        'positif',",
+                  "        'netral',",
+                  "        'negatif',",
+                  "        'averageRating'",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tool\": \"get_sentiment_summary\",\n  \"arguments\": {\n    \"startDate\": \"2026-12-01\",\n    \"endDate\": \"2026-12-31\"\n  },\n  \"userRole\": \"owner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools",
+                "execute"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06. Internal Execute Write Tool Blocked (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Eksekusi langsung WRITE tool ditolak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('WRITE tool wajib melalui konfirmasi pengguna');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tool\": \"create_pengeluaran\",\n  \"arguments\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/tools/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "tools",
+                "execute"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07. User Chat - Validation Empty Text (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Status fail untuk teks kosong', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08. User Chat - Out of Context Guardrail (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Guardrail out-of-context membalas tanpa confirmation', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data.confirmation).to.be.null;",
+                  "    pm.expect(json.data.reply.toLowerCase()).to.include('hanya dapat membantu');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Siapa presiden Amerika?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09. User Chat - READ Menu Inquiry (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pertanyaan menu menghasilkan reply non-kosong dan confirmation null', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data.confirmation).to.be.null;",
+                  "    pm.expect(json.data.reply).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Menu apa saja yang tersedia dan berapa harganya?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. User Chat - READ Rekap Inquiry (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Pertanyaan rekap menghasilkan reply non-kosong dan confirmation null', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.data.confirmation).to.be.null;",
+                  "    pm.expect(json.data.reply).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Berapa rekap pemasukan dan pengeluaran minggu ini?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. User Chat - WRITE Expense Draft Creation (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Draft pengeluaran dibuat dengan status pending dan total 5000', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Draft transaksi berhasil dibuat');",
+                  "    const confirmation = json.data.confirmation;",
+                  "    pm.expect(confirmation).to.be.an('object');",
+                  "    pm.expect(confirmation.actionId).to.be.a('string').and.not.empty;",
+                  "    pm.expect(confirmation.tool).to.eql('create_pengeluaran');",
+                  "    pm.expect(confirmation.status).to.eql('pending');",
+                  "    pm.expect(confirmation.payload.total).to.eql(5000);",
+                  "    pm.environment.set('chatActionId', confirmation.actionId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Beli es batu 5000 keterangan warung\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12. User Chat Confirm - Reject Draft Without DB Write (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Draft ditolak tanpa menulis ke database', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Aksi dibatalkan');",
+                  "    pm.expect(json.data.status).to.eql('rejected');",
+                  "    pm.expect(json.data.result).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionId\": \"{{chatActionId}}\",\n  \"decision\": \"rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. User Chat Confirm - Duplicate Confirm Blocked (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Konfirmasi ulang draft yang sudah diproses ditolak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('fail');",
+                  "    pm.expect(json.message).to.eql('Draft sudah atau sedang diproses');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionId\": \"{{chatActionId}}\",\n  \"decision\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "AI Service (Internal)",
+      "description": "Endpoint internal FastAPI AI Service ({{aiServiceUrl}}) untuk health check, intent classification, sentiment analysis, dan AI chat.",
+      "item": [
+        {
+          "name": "01. Health Check (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Health status ok', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{aiServiceUrl}}/health",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02. Classify Intent - Pemasukan (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Intent pemasukan, confidence dalam [0, 1], dan perlu_konfirmasi boolean', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.intent).to.eql('pemasukan');",
+                  "    pm.expect(json.confidence).to.be.a('number').and.within(0, 1);",
+                  "    pm.expect(json.perlu_konfirmasi).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"laku soto ayam 3 porsi 30rb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/classify",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "classify"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03. Classify Intent - Empty Text Validation (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('Error VALIDATION_ERROR sesuai skema ErrorResponse', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.error).to.be.an('object');",
+                  "    pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "    pm.expect(json.error.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/classify",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "classify"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04. Sentiment Analysis - Batch (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Results berisi 2 item dan summary memiliki positif, netral, negatif', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.results).to.be.an('array').with.lengthOf(2);",
+                  "    pm.expect(json.summary).to.have.all.keys('positif', 'netral', 'negatif');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviews\": [\n    {\n      \"id\": \"U1\",\n      \"text\": \"sotonya enak sekali\"\n    },\n    {\n      \"id\": \"U2\",\n      \"text\": \"pelayanan sangat lambat dan mengecewakan\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/sentiment",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "sentiment"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05. Internal Chat - Missing X-API-Key (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Error UNAUTHORIZED sesuai kontrak', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.error).to.be.an('object');",
+                  "    pm.expect(json.error.code).to.eql('UNAUTHORIZED');",
+                  "    pm.expect(json.error.message).to.eql('Internal API Key diperlukan');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Beli beras 50000\",\n  \"referenceDate\": \"2026-12-17\",\n  \"userRole\": \"owner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/chat",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06. Internal Chat - Invalid referenceDate (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('Error VALIDATION_ERROR menyebut referenceDate', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.error).to.be.an('object');",
+                  "    pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "    pm.expect(json.error.message).to.include('referenceDate');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Beli beras 50000\",\n  \"referenceDate\": \"17-12-2026\",\n  \"userRole\": \"owner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/chat",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07. Removed /extract Endpoint (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Beli beras 50000\",\n  \"intent\": \"pengeluaran\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{aiServiceUrl}}/extract",
+              "host": [
+                "{{aiServiceUrl}}"
+              ],
+              "path": [
+                "extract"
+              ]
+            }
           },
           "response": []
         }

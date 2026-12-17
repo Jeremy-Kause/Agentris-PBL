@@ -58,7 +58,7 @@ model Penjualan {
   idTransaksi    String   @id @map("id_transaksi") @db.VarChar(20)
   userId         String?  @map("user_id") @db.VarChar(20)
   tanggal        DateTime @db.Date
-  namaPembeli    String   @default("Umum") @map("nama_pembeli") @db.VarChar(100)
+  sumberPesanan  String   @default("Umum") @map("sumber_pesanan") @db.VarChar(30)
   totalTransaksi Int      @map("total_transaksi")
   sumberData     String   @default("aplikasi") @map("sumber_data") @db.VarChar(20)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -67,6 +67,7 @@ model Penjualan {
   details PenjualanDetail[]
 
   @@index([tanggal], map: "idx_penjualan_tanggal")
+  @@index([sumberPesanan], map: "idx_penjualan_sumber_pesanan")
   @@index([sumberData], map: "idx_penjualan_sumber_data")
   @@map("penjualan")
 }

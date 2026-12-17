@@ -1,19 +1,21 @@
-# Entrypoint FastAPI untuk layanan klasifikasi intent dan analisis sentimen Agentris.
+# Entrypoint FastAPI untuk layanan klasifikasi intent, analisis sentimen, dan AI Chat Agentris.
+import hmac
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import get_args
 
 import joblib
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from google.genai.errors import APIError
 
 from app.backend_client import BackendClientError
-from app.chat_orchestrator import process_transaction
-from app.llm_worker import extract_transaction
+from app.chat_orchestrator import process_chat
 from app.schemas import (
     ChatReplyResponse,
     ChatRequest,
@@ -23,7 +25,6 @@ from app.schemas import (
     ErrorCode,
     ErrorDetail,
     ErrorResponse,
-    ExtractRequest,
     Intent,
     SentimentRequest,
     SentimentResponse,
@@ -32,7 +33,10 @@ from app.schemas import (
 )
 from app.sentiment_model import SentimentModel, as_sentiment_model
 
-MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+BASE_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(BASE_DIR / ".env")
+
+MODELS_DIR = BASE_DIR / "models"
 INTENT_MODEL_PATH = MODELS_DIR / "intent_model.joblib"
 SENTIMENT_MODEL_PATH = MODELS_DIR / "sentiment_model.joblib"
 INTENT_CONFIG_PATH = MODELS_DIR / "intent_config.json"
@@ -90,7 +94,7 @@ async def lifespan(fastapi_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Agentris AI Service", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Agentris AI Service", version="0.2.0", lifespan=lifespan)
 
 
 # Bentuk respons JSON error standar sesuai skema ErrorResponse.
@@ -99,12 +103,41 @@ def error_response(status_code: int, code: ErrorCode, message: str) -> JSONRespo
     return JSONResponse(status_code=status_code, content=body.model_dump())
 
 
+# Verifikasi X-API-Key internal secara timing-safe untuk melindungi endpoint LLM (/chat).
+def verify_internal_api_key(request: Request) -> JSONResponse | None:
+    expected_key = (os.getenv("AI_INTERNAL_API_KEY") or "").strip()
+    if not expected_key:
+        return error_response(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "AI_INTERNAL_API_KEY belum dikonfigurasi",
+        )
+
+    provided_key = request.headers.get("X-API-Key")
+    if not provided_key:
+        return error_response(401, "UNAUTHORIZED", "Internal API Key diperlukan")
+
+    if not hmac.compare_digest(expected_key.encode("utf-8"), provided_key.encode("utf-8")):
+        return error_response(401, "UNAUTHORIZED", "Internal API Key tidak valid")
+
+    return None
+
+
 @app.exception_handler(RequestValidationError)
-async def handle_validation_error(request: Request, _error: RequestValidationError) -> JSONResponse:
-    if request.url.path.rstrip("/") == "/sentiment":
+async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    path = request.url.path.rstrip("/")
+    if path == "/sentiment":
         message = "reviews wajib berisi 1–50 ulasan dengan id dan text (1–2000 karakter)"
-    else:
+    elif path == "/classify":
         message = "text wajib diisi (1–500 karakter)"
+    else:
+        details = []
+        for item in error.errors():
+            loc = ".".join(str(part) for part in item.get("loc", ()) if part != "body")
+            msg = item.get("msg", "tidak valid")
+            details.append(f"{loc}: {msg}" if loc else msg)
+        message = "; ".join(details) if details else "Input tidak valid"
+
     return error_response(422, "VALIDATION_ERROR", message)
 
 
@@ -172,56 +205,21 @@ def sentiment(req: SentimentRequest, request: Request) -> SentimentResponse | JS
         return error_response(500, "INTERNAL_ERROR", "Klasifikasi sentimen gagal")
 
 
-# Endpoint ekstraksi draft transaksi menggunakan Gemini
-@app.post(
-    "/extract",
-    responses={
-        422: {
-            "model": ErrorResponse,
-            "description": "Input tidak valid",
-        },
-        500: {
-            "model": ErrorResponse,
-            "description": "Ekstraksi transaksi gagal",
-        },
-    },
-)
-def extract(req: ExtractRequest):
-    try:
-        return extract_transaction(req.text, req.intent)
-
-    except Exception as exc:
-        logger.error(
-            "Ekstraksi transaksi gagal: %s",
-            type(exc).__name__,
-        )
-
-        return error_response(
-            500,
-            "INTERNAL_ERROR",
-            "Ekstraksi transaksi gagal",
-        )
-
-
 @app.post(
     "/chat",
     response_model=ChatReplyResponse | ChatToolResponse,
     responses={
-        422: {
-            "model": ErrorResponse,
-            "description": "Input tidak valid",
-        },
-        500: {
-            "model": ErrorResponse,
-            "description": "Pemrosesan chat gagal",
-        },
-        503: {
-            "model": ErrorResponse,
-            "description": "Layanan AI tidak tersedia",
-        },
+        401: {"model": ErrorResponse, "description": "Internal API Key tidak valid"},
+        422: {"model": ErrorResponse, "description": "Input tidak valid"},
+        500: {"model": ErrorResponse, "description": "Pemrosesan chat gagal"},
+        503: {"model": ErrorResponse, "description": "Layanan AI tidak tersedia"},
     },
 )
 def chat(req: ChatRequest, request: Request):
+    auth_error = verify_internal_api_key(request)
+    if auth_error is not None:
+        return auth_error
+
     try:
         classification = classify(
             ClassifyRequest(text=req.text),
@@ -231,26 +229,27 @@ def chat(req: ChatRequest, request: Request):
         if isinstance(classification, JSONResponse):
             return classification
 
-        return process_transaction(
+        return process_chat(
             req,
             classification,
         )
 
     except (APIError, BackendClientError) as exc:
         logger.warning(
-            "Layanan chat tidak tersedia: %s",
+            "Layanan chat tidak tersedia: %s (%s)",
             type(exc).__name__,
+            exc,
         )
 
         return error_response(
             503,
-            "INTERNAL_ERROR",
+            "SERVICE_UNAVAILABLE",
             "Layanan AI sedang tidak tersedia, "
             "silakan coba kembali atau gunakan pencatatan manual",
         )
 
     except Exception as exc:
-        logger.error(
+        logger.exception(
             "Pemrosesan chat gagal: %s",
             type(exc).__name__,
         )

@@ -28,7 +28,7 @@ function IncomeSection({ onSubmit, onInteract }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('Semua')
   const [transactionDate, setTransactionDate] = useState(getTodayLocalDate)
-  const [buyer, setBuyer] = useState(DEFAULT_CHANNEL)
+  const [orderSource, setOrderSource] = useState(DEFAULT_CHANNEL)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isBasketOpen, setIsBasketOpen] = useState(false)
   const basketTitleId = useId()
@@ -78,7 +78,7 @@ function IncomeSection({ onSubmit, onInteract }) {
       ok: true,
       data: {
         tanggal: transactionDate,
-        namaPembeli: buyer,
+        sumberPesanan: orderSource,
         items: basket.items.map((item) => ({
           menuId: item.id,
           quantity: item.quantity,
@@ -89,7 +89,7 @@ function IncomeSection({ onSubmit, onInteract }) {
 
     if (saved) {
       basket.reset()
-      setBuyer(DEFAULT_CHANNEL)
+      setOrderSource(DEFAULT_CHANNEL)
       setIsBasketOpen(false)
     }
   }
@@ -105,8 +105,8 @@ function IncomeSection({ onSubmit, onInteract }) {
     totalPrice: basket.totalPrice,
     onIncrease: handleIncrease,
     onDecrease: handleDecrease,
-    buyer,
-    onBuyerChange: setBuyer,
+    orderSource,
+    onOrderSourceChange: setOrderSource,
     isSubmitting,
     onConfirm: handleConfirmOrder,
     onReset: handleReset,

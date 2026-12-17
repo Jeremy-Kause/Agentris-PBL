@@ -31,16 +31,16 @@ Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`
 | :---: | :--- | :--- | :--- |
 | 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` |
 | 2 | `refresh_tokens` | Menyimpan sesi refresh token untuk rotasi token & logout aman. | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` |
-| 3 | `menus` | Katalog daftar menu warung (ID, kategori, nama menu, harga). | `GET /api/menus` (`Catatan` → `MenuItems`, `Search`) |
-| 4 | `penjualan` | Header nota pemasukan (1 baris = 1 nota transaksi). | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-01`, `PB-04`) |
-| 5 | `penjualan_detail` | Rincian menu di dalam setiap nota penjualan. | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-05` Top Terlaris) |
-| 6 | `pengeluaran` | Catatan item pengeluaran/belanja operasional warung (mendukung multi-item per input via `batch_id`). | `POST /api/pengeluaran`, `GET /api/riwayat`, `GET /api/rekap` (`PB-02`, `PB-03`) |
+| 3 | `menus` | Katalog daftar menu warung (ID, kategori, nama menu, harga, gambar, status aktif). | `GET /api/menus`, `GET /api/menus/name/:name`, `GET/POST/PUT/DELETE /api/menus/:id` (`Catatan` → `MenuItems`, `Search`, halaman `Kelola Menu`) |
+| 4 | `penjualan` | Header nota pemasukan (1 baris = 1 nota transaksi). | `GET/POST/PUT/DELETE /api/penjualan`, `GET /api/catatan`, `GET /api/dashboard` (`PB-01`, `PB-04`) |
+| 5 | `penjualan_detail` | Rincian menu di dalam setiap nota penjualan. | `POST/PUT /api/penjualan`, `GET /api/catatan`, `GET /api/dashboard` (`PB-05` Top Terlaris) |
+| 6 | `pengeluaran` | Catatan item pengeluaran/belanja operasional warung (mendukung multi-item per input via `batch_id`). | `GET/POST/PUT/DELETE /api/pengeluaran`, `GET /api/catatan`, `GET /api/dashboard` (`PB-02`, `PB-03`) |
 
 ### Tabel Saran Tambahan *(Tahap 2 — Fitur AI Chat & Halaman Ulasan)*
 
 | No | Nama Tabel | Kegunaan Utama | Endpoint & Halaman Terkait |
 | :---: | :--- | :--- | :--- |
-| 7 | `chat_logs` | Log percakapan chat, hasil klasifikasi intent AI, draft transaksi (`draft_payload`), dan status konfirmasi (`action_id`). | `GET /api/chat/history`, `POST /api/chat`, `POST /api/chat/confirm` |
+| 7 | `chat_logs` | Disiapkan di skema untuk riwayat percakapan persisten (`GET /api/chat/history` — status `Ditunda`). Pada fase testing saat ini, draft konfirmasi aksi (`POST /api/chat`, `POST /api/chat/confirm`) disimpan sementara di memori server (`Map`, TTL 15 menit). | `GET /api/chat/history` *(Ditunda)*, `POST /api/chat`, `POST /api/chat/confirm` |
 | 8 | `ulasan` | Menyimpan ulasan pelanggan warung beserta hasil analisis sentimen dari AI Service. | `GET /api/ulasan`, `POST /api/ulasan`, `DELETE /api/ulasan/:id`, AI `POST /sentiment` |
 
 ---
@@ -80,6 +80,8 @@ erDiagram
         varchar kategori
         varchar nama_menu UK
         integer harga
+        text gambar_url
+        boolean aktif
         timestamptz created_at
         timestamptz updated_at
     }
@@ -88,7 +90,7 @@ erDiagram
         varchar id_transaksi PK
         varchar user_id FK
         date tanggal
-        varchar nama_pembeli
+        varchar sumber_pesanan
         integer total_transaksi
         varchar sumber_data
         timestamptz created_at
@@ -187,28 +189,30 @@ Mengelola sesi login jangka panjang (`7d`) agar `POST /api/auth/refresh` dan `PO
 ---
 
 ### 4.3 `menus`
-Menyimpan daftar menu warung. Data awal diisi dari [referensi_menu.csv](../data-science/datasets/reference/referensi_menu.csv) (`M001`–`M023`), sedangkan menu baru di-generate dengan `nanoid` (`M-XXXXXXXX`).
+Menyimpan daftar menu warung. Data awal diisi dari [referensi_menu.csv](../data-science/datasets/reference/referensi_menu.csv) (`M001`–`M023`), sedangkan menu baru di-generate secara berurutan oleh `generateNextMenuId` (`M001`, `M002`, `M003`, ...) di `apps/server/src/services/Menus/utils/menuFormatter.js`.
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id_menu` | `VARCHAR(20)` | `PRIMARY KEY` | Kode unik menu (`nanoid` `M-7K3P9X2A` atau seed `M001`–`M023`). |
+| `id_menu` | `VARCHAR(10)` | `PRIMARY KEY` | Kode unik menu berurutan hasil generator `generateNextMenuId` (`M001`, `M002`, ...) beserta ID seed `M001`–`M023`. |
 | `kategori` | `VARCHAR(50)` | `NOT NULL` | Kategori (`Soto`, `Penyetan`, `Nasi Goreng`, `Minuman`, `Donat`). |
 | `nama_menu` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Nama menu (dipetakan ke `name` pada API & `Menu.jsx`). |
 | `harga` | `INTEGER` | `NOT NULL, CHECK (harga >= 0)` | Harga satuan dalam Rupiah (dipetakan ke `price`). |
+| `gambar_url` | `TEXT` | `NULL` | URL foto/gambar menu opsional (dipetakan ke `image` pada API). |
+| `aktif` | `BOOLEAN` | `NOT NULL, DEFAULT true` | Status aktif menu di katalog (diindeks lewat `idx_menus_aktif`, mendukung filter `?aktif=true\|false`). |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu menu ditambahkan. |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu pembaruan harga/info menu. |
 
 ---
 
 ### 4.4 `penjualan`
-Header nota pemasukan (1 baris = 1 kali transaksi / 1 nota dari `Basket.jsx` atau `penjualan_sintetis_clean.csv`). Dipakai untuk menghitung **PB-01 (pemasukan)** dan **PB-04 (hari dengan transaksi terbanyak)**.
+Header nota pemasukan (1 baris = 1 kali transaksi / 1 nota dari `Basket.jsx` atau `penjualan_sintetis_clean.csv`). Dipakai untuk menghitung **PB-01 (pemasukan)** dan **PB-04 (hari dengan transaksi terbanyak)** pada `GET /api/catatan` dan `GET /api/dashboard`.
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id_transaksi` | `VARCHAR(20)` | `PRIMARY KEY` | Nomor nota unik hasil `nanoid` (mis. `PJ-7K3P9X2A`, atau seed `PJ-00001`). |
 | `user_id` | `VARCHAR(20)` | `NULL, FK -> users(id)` | Pencatat transaksi (`NULL` untuk data seed historis). |
 | `tanggal` | `DATE` | `NOT NULL` | Tanggal transaksi (`DateInput` di halaman `Catatan`). |
-| `nama_pembeli` | `VARCHAR(100)` | `NOT NULL, DEFAULT 'Umum'` | Kanal pembeli: `Umum`, `GoFood`, atau `ShopeeFood` (input aplikasi divalidasi di Backend). |
+| `sumber_pesanan` | `VARCHAR(30)` | `NOT NULL, DEFAULT 'Umum'` | Kanal pesanan resmi: `'Umum'`, `'GoFood'`, atau `'ShopeeFood'` (divalidasi di Backend; dipetakan ke `sumberPesanan` pada JSON API). Dinamai ulang & diindeks (`idx_penjualan_sumber_pesanan`) melalui migrasi Prisma `20261217000000`. |
 | `total_transaksi` | `INTEGER` | `NOT NULL, CHECK (total_transaksi >= 0)` | Total seluruh `subtotal` pada nota ini. |
 | `sumber_data` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'aplikasi'` | `'aplikasi'`, `'chat'`, `'sintetis'`, atau `'primer'`. |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu nota masuk ke database. |
@@ -216,13 +220,13 @@ Header nota pemasukan (1 baris = 1 kali transaksi / 1 nota dari `Basket.jsx` ata
 ---
 
 ### 4.5 `penjualan_detail`
-Detail item menu yang terjual dalam satu nota. Dipakai untuk **PB-05 (menu terlaris berdasarkan unit terjual)**, panel **Top 10 Terlaris**, dan daftar baris di `TransaksiList`.
+Detail item menu yang terjual dalam satu nota. Dipakai untuk **PB-05 (menu terlaris berdasarkan unit terjual)**, panel **Terlaris** di `GET /api/dashboard`, dan daftar baris di `GET /api/catatan` (`TransaksiList`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id_detail` | `VARCHAR(30)` | `PRIMARY KEY` | ID baris detail unik (mis. `PJ-7K3P9X2A-01`, atau seed `PJ-00001-01`). |
 | `id_transaksi` | `VARCHAR(20)` | `NOT NULL, FK -> penjualan(id_transaksi)` | Referensi nota induk (`ON DELETE CASCADE`). |
-| `id_menu` | `VARCHAR(20)` | `NULL, FK -> menus(id_menu)` | Referensi ke `menus` (`ON DELETE SET NULL`). |
+| `id_menu` | `VARCHAR(10)` | `NULL, FK -> menus(id_menu)` | Referensi ke `menus` (`ON DELETE SET NULL`). |
 | `nama_menu` | `VARCHAR(100)` | `NOT NULL` | Snapshot nama menu saat transaksi (dari `jenis_makanan` pada CSV). |
 | `jumlah` | `INTEGER` | `NOT NULL, CHECK (jumlah > 0)` | Jumlah porsi terjual. |
 | `harga_satuan` | `INTEGER` | `NOT NULL, CHECK (harga_satuan >= 0)` | Snapshot harga satuan saat transaksi. |
@@ -232,7 +236,7 @@ Detail item menu yang terjual dalam satu nota. Dipakai untuk **PB-05 (menu terla
 
 ### 4.6 `pengeluaran`
 Catatan pengeluaran warung. Dirancang **1 baris per item pengeluaran** dengan kolom opsional `batch_id` dan `keterangan`:
-- **Alasan desain:** Langsung cocok 1-ke-1 dengan [pengeluaran_sintetis_clean.csv](../data-science/datasets/processed/pengeluaran_sintetis_clean.csv), mempermudah agregasi `SUM(total)` & `UNION ALL` di `GET /api/riwayat`, **sekaligus** mendukung input multi-item dari `ExpenseForm.jsx` (seluruh item dalam 1 kali klik *Konfirmasi Pengeluaran* diberi `batch_id` dan `keterangan` yang sama).
+- **Alasan desain:** Langsung cocok 1-ke-1 dengan [pengeluaran_sintetis_clean.csv](../data-science/datasets/processed/pengeluaran_sintetis_clean.csv), mempermudah agregasi `SUM(total)` & penggabungan data pada `GET /api/catatan` dan `GET /api/dashboard` (serta rencana `GET /api/riwayat`), **sekaligus** mendukung input multi-item dari `ExpenseForm.jsx` (seluruh item dalam 1 kali klik *Konfirmasi Pengeluaran* diberi `batch_id` dan `keterangan` yang sama).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -250,7 +254,9 @@ Catatan pengeluaran warung. Dirancang **1 baris per item pengeluaran** dengan ko
 ---
 
 ### 4.7 `chat_logs` *(Fitur AI Chat & Konfirmasi Transaksi)*
-Menyimpan riwayat interaksi chat pengguna dengan Agentris sekaligus menyimpan draft transaksi sementara (`action_id` + `draft_payload`) saat menunggu persetujuan pengguna pada kartu `ChatConfirmation`.
+Disiapkan dalam skema database untuk menyimpan riwayat interaksi chat pengguna dengan Agentris secara persisten (`GET /api/chat/history`, status **`Ditunda`**) beserta jejak draft transaksi (`action_id` + `draft_payload`).
+
+> **Catatan implementasi saat ini (Fase Testing):** Endpoint aktif `POST /api/chat` dan `POST /api/chat/confirm` belum menulis ke tabel `chat_logs`. Riwayat percakapan berjalan sementara 1 sesi di state Frontend, sedangkan draft konfirmasi aksi (`actionId`) disimpan sementara di memori server menggunakan `Map` dengan TTL **15 menit** (`apps/server/src/services/ChatBot/utils/draftStore.js`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -321,22 +327,25 @@ CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens (user_id);
 
 -- 3. Tabel Menus (Katalog Menu Warung)
 CREATE TABLE menus (
-  id_menu    VARCHAR(20) PRIMARY KEY,
+  id_menu    VARCHAR(10) PRIMARY KEY,
   kategori   VARCHAR(50) NOT NULL,
   nama_menu  VARCHAR(100) NOT NULL UNIQUE,
   harga      INTEGER NOT NULL CHECK (harga >= 0),
+  gambar_url TEXT,
+  aktif      BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_menus_kategori ON menus (kategori);
+CREATE INDEX idx_menus_aktif ON menus (aktif);
 
 -- 4. Tabel Penjualan (Header Nota Pemasukan)
 CREATE TABLE penjualan (
   id_transaksi    VARCHAR(20) PRIMARY KEY,
   user_id         VARCHAR(20) REFERENCES users(id) ON DELETE SET NULL,
   tanggal         DATE NOT NULL,
-  nama_pembeli    VARCHAR(100) NOT NULL DEFAULT 'Umum',
+  sumber_pesanan  VARCHAR(30) NOT NULL DEFAULT 'Umum',
   total_transaksi INTEGER NOT NULL CHECK (total_transaksi >= 0),
   sumber_data     VARCHAR(20) NOT NULL DEFAULT 'aplikasi'
                   CHECK (sumber_data IN ('aplikasi', 'chat', 'sintetis', 'primer')),
@@ -344,13 +353,14 @@ CREATE TABLE penjualan (
 );
 
 CREATE INDEX idx_penjualan_tanggal ON penjualan (tanggal);
+CREATE INDEX idx_penjualan_sumber_pesanan ON penjualan (sumber_pesanan);
 CREATE INDEX idx_penjualan_sumber_data ON penjualan (sumber_data);
 
 -- 5. Tabel Penjualan Detail (Rincian Item per Nota)
 CREATE TABLE penjualan_detail (
   id_detail    VARCHAR(30) PRIMARY KEY,
   id_transaksi VARCHAR(20) NOT NULL REFERENCES penjualan(id_transaksi) ON DELETE CASCADE,
-  id_menu      VARCHAR(20) REFERENCES menus(id_menu) ON DELETE SET NULL,
+  id_menu      VARCHAR(10) REFERENCES menus(id_menu) ON DELETE SET NULL,
   nama_menu    VARCHAR(100) NOT NULL,
   jumlah       INTEGER NOT NULL CHECK (jumlah > 0),
   harga_satuan INTEGER NOT NULL CHECK (harga_satuan >= 0),
@@ -428,15 +438,16 @@ Saat melakukan *seeding* awal ke PostgreSQL, berikut pemetaan kolom dari file CS
 | File CSV Sumber | Tabel Tujuan | Pemetaan Kolom |
 | :--- | :--- | :--- |
 | `datasets/reference/referensi_menu.csv` | `menus` | `id_menu` → `id_menu`, `kategori` → `kategori`, `nama_menu` → `nama_menu`, `harga` → `harga` |
-| `datasets/processed/penjualan_sintetis_clean.csv` | `penjualan` *(group by `id_transaksi`)* | `id_transaksi` → `id_transaksi`, `tanggal` → `tanggal`, `nama_pembeli` → `nama_pembeli`, `total_transaksi` → `total_transaksi`, `sumber_data` → `sumber_data` |
+| `datasets/processed/penjualan_sintetis_clean.csv` | `penjualan` *(group by `id_transaksi`)* | `id_transaksi` → `id_transaksi`, `tanggal` → `tanggal`, kolom kanal/pembeli CSV → `sumber_pesanan`, `total_transaksi` → `total_transaksi`, `sumber_data` → `sumber_data` |
 | `datasets/processed/penjualan_sintetis_clean.csv` | `penjualan_detail` *(tiap baris)* | `id_detail` → `id_detail`, `id_transaksi` → `id_transaksi`, lookup `jenis_makanan` → `id_menu` & `nama_menu`, `jumlah` → `jumlah`, `harga_satuan` → `harga_satuan`, `subtotal` → `subtotal` |
 | `datasets/processed/pengeluaran_sintetis_clean.csv` | `pengeluaran` | `no` → `id_pengeluaran`, `tanggal` → `tanggal`, `keterangan` → `nama_item`, `total` → `total`, `sumber_data` → `sumber_data` |
 
 > **Urutan Seed Wajib:** `menus` → `penjualan` → `penjualan_detail` → `pengeluaran` (agar foreign key `id_menu` dan `id_transaksi` terpenuhi).
+> **Catatan Migrasi Kolom Penjualan:** Sejak migrasi Prisma `20261217000000` di `apps/server/prisma/migrations/`, kolom kanal transaksi pada tabel `penjualan` resmi bernama `sumber_pesanan` (`VARCHAR(30) NOT NULL DEFAULT 'Umum'`) dengan index `idx_penjualan_sumber_pesanan`. Saat mengimpor CSV sintetis lama, nilai kolom kanal/pembeli dipetakan langsung ke `sumber_pesanan`.
 
 ---
 
-## 7. Contoh Query Kunci (Menjawab `GET /api/riwayat` & `PB-01`–`PB-05`)
+## 7. Contoh Query Kunci (Menjawab `GET /api/catatan`, `GET /api/dashboard` & `PB-01`–`PB-05`)
 
 ### Pemasukan, Pengeluaran, dan Sisa Pemasukan (`PB-01`, `PB-02`, `PB-03`)
 
@@ -462,7 +473,8 @@ WHERE jumlah_nota = (SELECT MAX(jumlah_nota) FROM harian)
 ORDER BY tanggal;
 ```
 
-### Top 10 Menu Terlaris (`PB-05` & Komponen `Terlaris.jsx`)
+### Top Menu Terlaris (`PB-05` & Komponen `Terlaris.jsx` / `GET /api/dashboard`)
+*(Endpoint `GET /api/dashboard` mengambil 5 menu terlaris; query di bawah dapat disesuaikan lewat `LIMIT`.)*
 ```sql
 SELECT
   d.id_menu AS "menuId",
@@ -477,7 +489,7 @@ ORDER BY "sold" DESC, "revenue" DESC
 LIMIT 10;
 ```
 
-### Daftar Riwayat Gabungan (`TransaksiList.jsx` / `GET /api/riwayat`)
+### Daftar Riwayat Gabungan (`TransaksiList.jsx` / `GET /api/catatan` & Rencana `GET /api/riwayat`)
 ```sql
 SELECT * FROM (
   SELECT

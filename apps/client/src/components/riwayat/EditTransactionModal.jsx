@@ -30,8 +30,8 @@ function EditTransactionModal({
   const isIncome = transaction?.tipe === 'pemasukan'
 
   const [tanggal, setTanggal] = useState(transaction?.tanggal ?? '')
-  const [namaPembeli, setNamaPembeli] = useState(() =>
-    normalizeChannel(transaction?.namaPembeli),
+  const [sumberPesanan, setSumberPesanan] = useState(() =>
+    normalizeChannel(transaction?.sumberPesanan),
   )
   const [kategori, setKategori] = useState(() =>
     normalizeChannel(transaction?.kategori),
@@ -128,7 +128,7 @@ function EditTransactionModal({
       setIsSubmitting(true)
       await onSaveIncome?.(transaction.transaksiId, {
         tanggal,
-        namaPembeli,
+        sumberPesanan,
         items: notaItems,
       })
       setIsSubmitting(false)
@@ -219,13 +219,13 @@ function EditTransactionModal({
             <>
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-foreground">
-                  Pembeli
+                  Sumber pesanan
                 </span>
                 <DropdownSelect
-                  value={namaPembeli}
-                  onChange={setNamaPembeli}
+                  value={sumberPesanan}
+                  onChange={setSumberPesanan}
                   options={CHANNEL_OPTIONS}
-                  ariaLabel="Pilih pembeli"
+                  ariaLabel="Pilih sumber pesanan"
                   align="start"
                   className="w-full"
                 />

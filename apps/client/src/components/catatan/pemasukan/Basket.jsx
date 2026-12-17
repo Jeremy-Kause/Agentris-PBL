@@ -12,8 +12,8 @@ function Basket({
   totalPrice = 0,
   onIncrease,
   onDecrease,
-  buyer,
-  onBuyerChange,
+  orderSource,
+  onOrderSourceChange,
   isSubmitting = false,
   onConfirm,
   onReset,
@@ -80,14 +80,14 @@ function Basket({
       </div>
 
       <div className="mt-auto shrink-0 space-y-2.5 border-t border-border pt-3.5 text-base">
-        {onBuyerChange && (
+        {onOrderSourceChange && (
           <div className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Pembeli</span>
+            <span className="text-muted-foreground">Sumber pesanan</span>
             <DropdownSelect
-              value={buyer}
-              onChange={onBuyerChange}
+              value={orderSource}
+              onChange={onOrderSourceChange}
               options={CHANNEL_OPTIONS}
-              ariaLabel="Pilih pembeli"
+              ariaLabel="Pilih sumber pesanan"
               className="min-w-36"
             />
           </div>

@@ -14,7 +14,16 @@ import {
   addPenjualanSchema,
 } from "../../Catatan/validation/schema.js";
 
-import { parseDateOnly } from "../../../utils/date.js";
+import { parseDateOnly, validateDateRange } from "../../../utils/date.js";
+import { dateOnlySchema } from "../../../utils/validation.js";
+import { SUMBER_DATA } from "../../../utils/channels.js";
+import { calculateBalance, sortTransactionsDesc } from "../../../utils/transaction.js";
+import {
+  flattenPengeluaranItems,
+  flattenPenjualanItems,
+} from "../../Catatan/utils/catatanFormatter.js";
+import { buildHighlights } from "../../Dashboard/utils/summaryBuilder.js";
+import { buildUlasanSummary } from "../../Ulasan/utils/ulasanFormatter.js";
 
 import {
   generatePengeluaranId,
@@ -28,6 +37,63 @@ const getMenusSchema = Joi.object({
   search: Joi.string().trim().min(1).max(150).optional(),
   kategori: Joi.string().trim().min(1).max(100).optional(),
 });
+
+const getTransactionsSchema = Joi.object({
+  startDate: dateOnlySchema.optional(),
+  endDate: dateOnlySchema.optional(),
+  tipe: Joi.string().valid("semua", "pemasukan", "pengeluaran").default("semua"),
+  sumberData: Joi.string().valid(...SUMBER_DATA).optional(),
+  limit: Joi.number().integer().min(1).max(50).default(20),
+});
+
+const getSentimentSummarySchema = Joi.object({
+  startDate: dateOnlySchema.optional(),
+  endDate: dateOnlySchema.optional(),
+});
+
+function buildTopMenusFromPenjualan(penjualanList) {
+  const menuStats = new Map();
+
+  for (const nota of penjualanList) {
+    for (const detail of nota.details || []) {
+      const current = menuStats.get(detail.namaMenu) ?? {
+        name: detail.namaMenu,
+        sold: 0,
+        revenue: 0,
+      };
+      current.sold += detail.jumlah;
+      current.revenue += detail.subtotal;
+      menuStats.set(detail.namaMenu, current);
+    }
+  }
+
+  return Array.from(menuStats.values())
+    .sort(
+      (a, b) =>
+        b.sold - a.sold ||
+        b.revenue - a.revenue ||
+        a.name.localeCompare(b.name, "id"),
+    )
+    .slice(0, 5)
+    .map((entry, index) => ({
+      rank: index + 1,
+      ...entry,
+    }));
+}
+
+function resolveDominantSentiment(summary) {
+  const labeledTotal = summary.positif + summary.netral + summary.negatif;
+  if (labeledTotal === 0) return null;
+
+  const counts = [
+    ["positif", summary.positif],
+    ["netral", summary.netral],
+    ["negatif", summary.negatif],
+  ];
+  const maxCount = Math.max(...counts.map(([, count]) => count));
+  const topLabels = counts.filter(([, count]) => count === maxCount).map(([label]) => label);
+  return topLabels.length === 1 ? topLabels[0] : "netral";
+}
 
 export async function executeReadTool(
   toolName,
@@ -76,6 +142,112 @@ export async function executeReadTool(
           kategori: menu.kategori,
           price: menu.harga,
         })),
+      };
+    }
+
+    case "get_transactions": {
+      const { error, value } = getTransactionsSchema.validate(args, {
+        abortEarly: false,
+        allowUnknown: false,
+      });
+
+      if (error) {
+        throw new InvariantError(error.message);
+      }
+
+      validateDateRange(value.startDate, value.endDate);
+
+      const findAllPenjualan =
+        dependencies.findAllPenjualan ??
+        (await import("../../Catatan/repositories/penjualanRepository.js"))
+          .findAllPenjualan;
+      const findAllPengeluaran =
+        dependencies.findAllPengeluaran ??
+        (await import("../../Catatan/repositories/pengeluaranRepository.js"))
+          .findAllPengeluaran;
+
+      const filter = {
+        startDate: value.startDate,
+        endDate: value.endDate,
+        sumberData: value.sumberData,
+      };
+
+      const [penjualanList, pengeluaranList] = await Promise.all([
+        findAllPenjualan(filter),
+        findAllPengeluaran(filter),
+      ]);
+
+      const pemasukanTotal = penjualanList.reduce(
+        (sum, p) => sum + p.totalTransaksi,
+        0,
+      );
+      const pengeluaranTotal = pengeluaranList.reduce(
+        (sum, g) => sum + g.total,
+        0,
+      );
+      const balance = calculateBalance(pemasukanTotal, pengeluaranTotal);
+      const highlights = buildHighlights(penjualanList);
+      const topMenus = buildTopMenusFromPenjualan(penjualanList);
+
+      let merged = [];
+      if (value.tipe === "pemasukan") {
+        merged = flattenPenjualanItems(penjualanList);
+      } else if (value.tipe === "pengeluaran") {
+        merged = flattenPengeluaranItems(pengeluaranList);
+      } else {
+        merged = [
+          ...flattenPenjualanItems(penjualanList),
+          ...flattenPengeluaranItems(pengeluaranList),
+        ];
+      }
+
+      const transactions = merged
+        .sort(sortTransactionsDesc)
+        .slice(0, value.limit);
+
+      return {
+        periode: {
+          startDate: value.startDate ?? null,
+          endDate: value.endDate ?? null,
+        },
+        balance,
+        totalNota: highlights.totalNota,
+        averageOrderValue: highlights.averageOrderValue,
+        topMenus,
+        totalReturned: transactions.length,
+        transactions,
+      };
+    }
+
+    case "get_sentiment_summary": {
+      const { error, value } = getSentimentSummarySchema.validate(args, {
+        abortEarly: false,
+        allowUnknown: false,
+      });
+
+      if (error) {
+        throw new InvariantError(error.message);
+      }
+
+      validateDateRange(value.startDate, value.endDate);
+
+      const findAllUlasan =
+        dependencies.findAllUlasan ??
+        (await import("../../Ulasan/repositories/ulasanRepository.js"))
+          .findAllUlasan;
+
+      const records = await findAllUlasan({
+        startDate: value.startDate,
+        endDate: value.endDate,
+      });
+
+      const summary = buildUlasanSummary(records);
+
+      return {
+        startDate: value.startDate ?? null,
+        endDate: value.endDate ?? null,
+        dominantSentiment: resolveDominantSentiment(summary),
+        ...summary,
       };
     }
 
@@ -210,7 +382,7 @@ export async function prepareIncomeDraft(args, userRole, dependencies = {}) {
 
   return {
     tanggal: data.tanggal,
-    namaPembeli: data.namaPembeli,
+    sumberPesanan: data.sumberPesanan,
     items,
     total,
   };
@@ -294,7 +466,7 @@ export async function executeIncomeWrite(
   const data = await prepareIncomeDraft(
     {
       tanggal: payload.tanggal,
-      namaPembeli: payload.namaPembeli,
+      sumberPesanan: payload.sumberPesanan,
       items: payload.items.map((item) => ({
         menuId: item.menuId,
         quantity: item.quantity,
@@ -348,7 +520,7 @@ export async function executeIncomeWrite(
     idTransaksi,
     userId,
     tanggal: parseDateOnly(data.tanggal),
-    namaPembeli: data.namaPembeli,
+    sumberPesanan: data.sumberPesanan,
     totalTransaksi,
     sumberData: "chat",
     details: {

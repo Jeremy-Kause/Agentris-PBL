@@ -12,11 +12,18 @@ export class AIChatClientError extends Error {
 }
 
 export async function sendChatToAI({ text, referenceDate, userRole }) {
+  const internalApiKey = (process.env.AI_INTERNAL_API_KEY || "").trim();
+
+  if (!internalApiKey) {
+    throw new AIChatClientError("AI_INTERNAL_API_KEY belum dikonfigurasi");
+  }
+
   try {
     const response = await fetch(`${AI_SERVICE_URL}/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "X-API-Key": internalApiKey,
       },
       body: JSON.stringify({
         text,

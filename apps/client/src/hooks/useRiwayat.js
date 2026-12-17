@@ -13,7 +13,7 @@ import { computeBalance } from '@/utils/transactionStats'
 
 function getRowChannel(row) {
   return normalizeChannel(
-    row.tipe === 'pengeluaran' ? row.kategori : row.namaPembeli,
+    row.tipe === 'pengeluaran' ? row.kategori : row.sumberPesanan,
   )
 }
 
@@ -40,7 +40,7 @@ function buildNotaEntries(transactions = []) {
           tanggal: row.tanggal,
           jam: row.jam || '',
           createdAt: row.createdAt || '',
-          namaPembeli: row.namaPembeli || 'Umum',
+          sumberPesanan: row.sumberPesanan || 'Umum',
           tipe: 'pemasukan',
           totalHarga: 0,
           jumlah: 0,
@@ -78,7 +78,7 @@ function buildNotaEntries(transactions = []) {
 export function useRiwayat() {
   const [period, setPeriod] = useState('bulan')
   const [typeFilter, setTypeFilter] = useState('semua')
-  const [buyerFilter, setBuyerFilter] = useState('semua')
+  const [channelFilter, setChannelFilter] = useState('semua')
   const [viewMode, setViewMode] = useState('nota')
   const [searchQuery, setSearchQuery] = useState('')
   const [startDate, setStartDate] = useState(() => resolvePeriodBounds('bulan').start)
@@ -102,9 +102,9 @@ export function useRiwayat() {
       periodTransactions.filter(
         (item) =>
           (typeFilter === 'semua' || item.tipe === typeFilter) &&
-          (buyerFilter === 'semua' || getRowChannel(item) === buyerFilter),
+          (channelFilter === 'semua' || getRowChannel(item) === channelFilter),
       ),
-    [periodTransactions, typeFilter, buyerFilter],
+    [periodTransactions, typeFilter, channelFilter],
   )
 
   const filteredItems = useMemo(() => {
@@ -113,12 +113,15 @@ export function useRiwayat() {
       ? typeFiltered.filter((row) => {
           const item = (row.namaItem || '').toLowerCase()
           const nota = (row.transaksiId || row.id || '').toLowerCase()
-          const buyer = (row.namaPembeli || '').toLowerCase()
+          const channel = (
+            (row.tipe === 'pengeluaran' ? row.kategori : row.sumberPesanan) ||
+            ''
+          ).toLowerCase()
           const note = (row.keterangan || '').toLowerCase()
           return (
             item.includes(query) ||
             nota.includes(query) ||
-            buyer.includes(query) ||
+            channel.includes(query) ||
             note.includes(query)
           )
         })
@@ -134,14 +137,17 @@ export function useRiwayat() {
 
     return allNotas.filter((entry) => {
       const code = (entry.transaksiId || entry.id || '').toLowerCase()
-      const buyer = (entry.namaPembeli || '').toLowerCase()
+      const channel = (
+        (entry.tipe === 'pengeluaran' ? entry.kategori : entry.sumberPesanan) ||
+        ''
+      ).toLowerCase()
       const note = (entry.keterangan || '').toLowerCase()
       const itemMatch = entry.items.some((sub) =>
         (sub.namaItem || '').toLowerCase().includes(query),
       )
       return (
         code.includes(query) ||
-        buyer.includes(query) ||
+        channel.includes(query) ||
         note.includes(query) ||
         itemMatch
       )
@@ -173,7 +179,7 @@ export function useRiwayat() {
         transaksiId: notaId,
         tanggal: notaItems[0].tanggal,
         jam: notaItems[0].jam || '',
-        namaPembeli: notaItems[0].namaPembeli || 'Umum',
+        sumberPesanan: notaItems[0].sumberPesanan || 'Umum',
         highlightItemId: row.items ? null : row.id,
         items: notaItems.map((item) => ({
           id: item.id,
@@ -198,12 +204,12 @@ export function useRiwayat() {
   }
 
   // Item lama dikirim dengan idDetail (harga historis), item baru dengan menuId.
-  const updateIncomeNota = (transaksiId, { tanggal, namaPembeli, items }) =>
+  const updateIncomeNota = (transaksiId, { tanggal, sumberPesanan, items }) =>
     withReload(
       () =>
         updatePenjualanRequest(transaksiId, {
           tanggal,
-          namaPembeli,
+          sumberPesanan,
           items: items.map((item) =>
             item.isNew
               ? { menuId: item.menuId, quantity: item.jumlah }
@@ -239,8 +245,8 @@ export function useRiwayat() {
     setPeriod,
     typeFilter,
     setTypeFilter,
-    buyerFilter,
-    setBuyerFilter,
+    channelFilter,
+    setChannelFilter,
     viewMode,
     setViewMode,
     searchQuery,

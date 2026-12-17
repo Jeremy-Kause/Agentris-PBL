@@ -20,7 +20,7 @@ function TransaksiItem({
   const isNotaMode = viewMode === 'nota'
   const subItems = Array.isArray(item?.items) ? item.items : []
   const canExpand = isNotaMode && isIncome && subItems.length > 1
-  const channel = isIncome ? item?.namaPembeli : item?.kategori
+  const channel = isIncome ? item?.sumberPesanan : item?.kategori
   const keterangan = item?.keterangan
 
   // Wadah sempit: kartu dua kolom (nama + meta di kiri, total + tombol edit di kanan).
@@ -90,7 +90,7 @@ function TransaksiItem({
 
           {channel && (
             <p className="mt-1 hidden text-xs font-medium text-muted-foreground @2xl:block">
-              {isIncome ? 'Pembeli' : 'Kategori'}: {channel}
+              {isIncome ? 'Sumber pesanan' : 'Kategori'}: {channel}
             </p>
           )}
           {editable && !isIncome && keterangan && (

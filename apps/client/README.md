@@ -162,7 +162,7 @@ Peta seluruh endpoint ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md);
 - **Form** baru direset setelah server berhasil menyimpan. Tombol simpan dinonaktifkan selama request berjalan.
 
 ### Konvensi Domain
-- **Kanal pembeli / kategori pengeluaran:** `Umum`, `GoFood`, `ShopeeFood` (`src/utils/channels.js`). Pemasukan memakai `namaPembeli`, pengeluaran memakai `kategori`. Riwayat bisa difilter per kanal.
+- **Sumber pesanan / kategori pengeluaran:** `Umum`, `GoFood`, `ShopeeFood` (`src/utils/channels.js`). Pemasukan memakai `sumberPesanan`, pengeluaran memakai `kategori`. Riwayat bisa difilter per kanal.
 - **Sumber ulasan** memakai kode API (`google_maps`, `gofood`, `shopeefood`, `manual`), dengan label tampilan di `src/utils/reviews.js`. Ulasan dengan `sentimen: null` ditampilkan sebagai "Belum dianalisis" (AI Service `/sentiment` belum tersedia).
 - **Edit nota:** item lama dikirim dengan `idDetail` agar harga historisnya tetap dipakai. Item baru dikirim dengan `menuId`.
 - Jendela tambah/edit (menu, transaksi, ulasan) tampil sebagai modal di tengah layar.

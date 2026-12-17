@@ -12,7 +12,7 @@ import { generatePenjualanId } from '../../../utils/idGenerator.js'
 import response from '../../../utils/response.js'
 
 export const addPemasukan = async (req, res) => {
-  const { tanggal, namaPembeli, items } = req.body
+  const { tanggal, sumberPesanan, items } = req.body
   const userId = req.user?.id ?? null
   const idTransaksi = generatePenjualanId()
 
@@ -23,7 +23,7 @@ export const addPemasukan = async (req, res) => {
     idTransaksi,
     userId,
     tanggal: parseDateOnly(tanggal),
-    namaPembeli,
+    sumberPesanan,
     totalTransaksi,
     sumberData: 'aplikasi',
     details: { create: details },
@@ -56,7 +56,7 @@ export const getPenjualanById = async (req, res) => {
 
 export const updatePemasukan = async (req, res) => {
   const { id } = req.params
-  const { tanggal, namaPembeli, items } = req.body
+  const { tanggal, sumberPesanan, items } = req.body
 
   const existing = await penjualanRepository.findPenjualanById(id)
   if (!existing) {
@@ -77,7 +77,7 @@ export const updatePemasukan = async (req, res) => {
 
   const updated = await penjualanRepository.replacePenjualan(id, {
     tanggal: parseDateOnly(tanggal),
-    namaPembeli,
+    sumberPesanan,
     totalTransaksi,
     details,
   })

@@ -6,9 +6,10 @@ AI Worker merupakan komponen chatbot Agentris yang membantu
 pengguna melakukan pencatatan pemasukan dan pengeluaran
 menggunakan bahasa alami.
 
-Implementasi ini menggabungkan model Machine Learning untuk
-klasifikasi intent dan Gemini LLM untuk ekstraksi informasi
-transaksi menggunakan Function Calling.
+Implementasi ini menggabungkan model Machine Learning sebagai
+guardrail klasifikasi intent, Dynamic Tool Manifest dari backend,
+dan Gemini LLM dengan satu unified system prompt serta Agentic
+Read-Tool Loop menggunakan Function Calling.
 
 AI Worker tidak memiliki akses langsung untuk menulis transaksi
 ke database. Seluruh transaksi harus melalui validasi backend
@@ -35,12 +36,13 @@ dan konfirmasi pengguna.
 ```mermaid
 flowchart TD
     A[React Chatbot] --> B[Express Backend]
-    B --> C[FastAPI AI Service]
-    C --> D[Intent Classifier]
-    C --> E[Gemini LLM]
-    C -->|Read Tool| B
+    B -->|POST /chat + X-API-Key| C[FastAPI AI Service]
+    C --> D[Intent Classifier & ML Guardrails]
+    C -->|GET /api/chat/tools - TTL 60s| B
+    C --> E[Gemini LLM - Unified Prompt & Read-Tool Loop]
+    C -->|POST /api/chat/tools/execute| B
     B -->|Read Menu| F[(PostgreSQL)]
-    C -->|Tool Call| B
+    C -->|Validated Tool Call| B
     B --> G[Draft Store]
     G --> A
     A -->|Approve or Reject| B
@@ -50,24 +52,24 @@ flowchart TD
 ### Responsibilities
 
 - Frontend: menerima pesan dan menampilkan konfirmasi.
-- Backend: autentikasi, validasi, draft, dan eksekusi transaksi.
-- AI Service: klasifikasi intent dan ekstraksi informasi.
-- Gemini: menghasilkan data terstruktur berdasarkan pesan.
+- Backend: autentikasi JWT & `X-API-Key`, penyedia manifest tool, eksekusi read tool, validasi Joi ketat, draft, dan eksekusi transaksi.
+- AI Service: autentikasi `X-API-Key` pada `POST /chat`, ML guardrails berbasis intent classifier, loader & cache Dynamic Tool Manifest (`app/tool_manifest.py`), orkestrasi Agentic Read-Tool Loop, serta validasi ketat JSON Schema payload sebelum mengembalikan `tool_call`.
+- Gemini: memproses pesan dengan satu unified prompt, memanggil READ tool bila perlu (mis. `get_menus`), dan menyusun argumen WRITE tool sesuai JSON Schema manifest.
 - PostgreSQL: menyimpan transaksi yang telah disetujui.
 
 ## 4. Project Structure
 
 ### AI Service
 
-- app/main.py: endpoint FastAPI.
-- app/schemas.py: request dan response schema.
-- app/llm_worker.py: integrasi Gemini dan Function Calling.
-- app/chat_orchestrator.py: pengaturan alur pemrosesan pesan.
-- app/backend_client.py: komunikasi internal dengan backend.
-- app/menu_matcher.py: pencocokan nama menu dengan database.
-- models/: artefak model Machine Learning.
-- requirements.txt: dependency Python.
-- .env.example: template konfigurasi environment.
+- `app/main.py`: endpoint FastAPI (`/health`, `/classify`, `/sentiment`, `/chat`) dan verifikasi timing-safe header `X-API-Key` pada `POST /chat`.
+- `app/schemas.py`: request dan response schema Pydantic.
+- `app/tool_manifest.py`: Dynamic Tool Manifest loader (`GET /api/chat/tools`), TTL cache (`60` detik), normalisasi argumen, dan validator ketat JSON Schema payload terhadap template backend.
+- `app/llm_worker.py`: integrasi Gemini SDK (`google-genai`), single unified prompt, dan Agentic Read-Tool Loop (maks. `MAX_TOOL_ROUNDS = 4`).
+- `app/chat_orchestrator.py`: pengaturan alur pemrosesan pesan dengan ML guardrails (`di_luar_konteks >= 0.85`, `rekap >= 0.80` dinamis terhadap manifest).
+- `app/backend_client.py`: komunikasi internal HTTP dengan backend menggunakan header `X-API-Key` (`GET /api/chat/tools`, `POST /api/chat/tools/execute`).
+- `models/`: artefak model Machine Learning (`intent_model.joblib`, `intent_config.json`, dan opsional `sentiment_model.joblib`).
+- `requirements.txt`: dependency Python.
+- `.env.example`: template konfigurasi environment.
 
 ### Backend ChatBot Service
 
@@ -166,41 +168,58 @@ npm.cmd run dev
 | FastAPI Documentation | http://127.0.0.1:8000/docs |
 | AI Health Check | http://127.0.0.1:8000/health |
 
-## 7. Intent Classification
+## 7. Intent Classification & ML Guardrails
 
 AI Worker menggunakan model klasifikasi intent yang telah
 dikembangkan oleh tim Data Science.
 
 Intent yang tersedia:
 
-- pemasukan
-- pengeluaran
-- rekap
-- di_luar_konteks
+- `pemasukan`
+- `pengeluaran`
+- `rekap`
+- `di_luar_konteks`
 
-Confidence threshold yang digunakan adalah 0.66.
+Pada endpoint `POST /classify`, ambang konfirmasi dibaca dari
+`models/intent_config.json` (`ambang_konfirmasi`, default fallback `0.60`)
+untuk menentukan flag `perlu_konfirmasi`.
 
-Pesan dengan confidence rendah akan diarahkan untuk klarifikasi.
-Pesan di luar konteks akan mendapatkan balasan pembatasan konteks.
+Pada alur orkestrasi `POST /chat` (`app/chat_orchestrator.py`), hasil
+klasifikasi digunakan sebagai **ML Guardrails** cepat sebelum memanggil Gemini:
 
-Intent rekap dikenali oleh classifier, tetapi pemrosesan rekap
-melalui chatbot belum diimplementasikan pada scope ini.
+- **Guardrail `di_luar_konteks` (`confidence >= 0.85`):** ditolak langsung
+  sebelum mengambil manifest backend atau memanggil Gemini
+  (`OUT_OF_CONTEXT_BLOCK_THRESHOLD = 0.85`). Pesan ambigu atau pertanyaan
+  informasi menu/harga dengan confidence di bawah `0.85` tetap diteruskan
+  ke LLM agar dapat dilayani lewat READ tool.
+- **Guardrail `rekap` dinamis (`confidence >= 0.80`):** diperiksa terhadap
+  ketersediaan READ tool rekap (`get_transactions` atau `get_sentiment_summary`)
+  pada Dynamic Tool Manifest dari backend (`REKAP_BLOCK_THRESHOLD = 0.80`).
+  Karena `get_transactions` dan `get_sentiment_summary` kini aktif di manifest
+  backend, permintaan rekap transaksi dan sentimen otomatis diteruskan ke Agentic
+  Read-Tool Loop untuk dirangkum oleh Gemini. Jika manifest tidak menyediakannya,
+  AI Service membalas bahwa fitur rekap belum tersedia.
+- Pesan lain (termasuk transaksi yang belum lengkap) diteruskan ke Gemini
+  dengan single unified prompt untuk diproses atau diminta klarifikasinya.
 
 ## 8. Transaction Flow
 
 1. Pengguna mengirim pesan melalui chatbot.
-2. Backend memvalidasi autentikasi dan input.
-3. Backend meneruskan pesan ke AI Service.
-4. Model Machine Learning mengklasifikasikan intent.
-5. Gemini mengekstrak informasi transaksi.
-6. Gemini mengekstrak tanggal dan kanal transaksi.
-7. Untuk pemasukan, AI Service mencocokkan menu melalui backend.
-8. AI Service mengembalikan tool call.
-9. Backend memvalidasi data dan menghitung total transaksi.
-10. Backend membuat draft dengan status pending.
+2. Backend memvalidasi autentikasi JWT (`owner`/`staff`) dan input.
+3. Backend meneruskan pesan ke AI Service (`POST /chat`) dengan header `X-API-Key`.
+4. AI Service memverifikasi `X-API-Key` secara timing-safe, lalu menjalankan ML intent classifier & guardrail awal (`di_luar_konteks >= 0.85`).
+5. AI Service memuat Dynamic Tool Manifest dari `GET /api/chat/tools` (TTL cache `60` detik di `app/tool_manifest.py`), memfilter tool sesuai `userRole`, lalu memeriksa guardrail dinamis `rekap >= 0.80` terhadap manifest.
+6. AI Service menjalankan **single unified prompt** + **Agentic Read-Tool Loop** (`MAX_TOOL_ROUNDS = 4`) pada Gemini LLM:
+   - **Pengeluaran (1x LLM call):** Gemini langsung menghasilkan function call `create_pengeluaran` (tanggal relatif, `kategori`, item, harga, keterangan opsional) dalam 1 panggilan LLM.
+   - **Pemasukan (`get_menus` -> `create_penjualan`):** Gemini memanggil READ tool `get_menus` -> AI Service mengeksekusi `POST /api/chat/tools/execute` ke backend -> daftar menu resmi dikembalikan sebagai `function_response` -> Gemini menyusun function call `create_penjualan` memakai `menuId` resmi dan `sumberPesanan` (`Umum`, `GoFood`, `ShopeeFood`).
+   - **Pertanyaan menu (READ-only):** Gemini memanggil `get_menus` dan langsung merangkai jawaban natural (`type: "reply"`).
+7. Sebelum mengembalikan `type: "tool_call"`, `app/tool_manifest.py` menormalisasi argumen dan menjalankan **validasi ketat JSON Schema** terhadap template tool pada manifest (menolak field tidak dikenal jika `additionalProperties: false`, tipe tidak sesuai, enum di luar daftar, atau field wajib kosong).
+8. AI Service mengembalikan `tool_call` tervalidasi ke backend.
+9. Backend memvalidasi ulang payload memakai Joi (`allowUnknown: false`, `convert: false`), mengecek harga resmi menu di database, dan menghitung total transaksi.
+10. Backend membuat draft dengan status `pending` (TTL 15 menit).
 11. Frontend menampilkan draft kepada pengguna.
 12. Pengguna memilih Konfirmasi atau Batal.
-13. Backend menyimpan transaksi hanya setelah persetujuan.
+13. Backend menyimpan transaksi (`sumberData: "chat"`) hanya setelah persetujuan.
 
 ### Example: Income
 
@@ -251,27 +270,31 @@ AI memberikan balasan pembatasan konteks Agentris.
 
 ### AI Service
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | /health | Health check |
-| POST | /classify | Intent classification |
-| POST | /extract | Transaction extraction |
-| POST | /chat | AI chat orchestration |
-| POST | /sentiment | Existing sentiment endpoint |
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | Public | Health check |
+| POST | `/classify` | Internal | Intent classification |
+| POST | `/chat` | Header `X-API-Key` | AI chat orchestration (ML Guardrails + Agentic Read-Tool Loop) |
+| POST | `/sentiment` | Internal | Existing sentiment endpoint |
 
 ### Backend
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | /api/chat | Memproses pesan dan membuat draft |
-| POST | /api/chat/confirm | Konfirmasi atau pembatalan |
-| GET | /api/chat/tools | Internal tool manifest |
-| POST | /api/chat/tools/execute | Internal read tool execution |
+| POST | `/api/chat` | Memproses pesan dan membuat draft |
+| POST | `/api/chat/confirm` | Konfirmasi atau pembatalan |
+| GET | `/api/chat/tools` | Internal tool manifest |
+| POST | `/api/chat/tools/execute` | Internal read tool execution |
 
-Endpoint chat pengguna membutuhkan JWT dan role owner atau staff.
+Endpoint chat pengguna membutuhkan JWT dan role `owner` atau `staff`.
 
-Endpoint internal membutuhkan header X-API-Key yang sesuai
-dengan AI_INTERNAL_API_KEY.
+Komunikasi internal dua arah — baik **Backend → AI Service (`POST /chat`)**
+maupun **AI Service → Backend (`GET /api/chat/tools`, `POST /api/chat/tools/execute`)** —
+wajib menyertakan header `X-API-Key` yang sesuai dengan `AI_INTERNAL_API_KEY`.
+Pada AI Service `POST /chat`, key diverifikasi secara *timing-safe*
+(`hmac.compare_digest`) dan mengembalikan HTTP `401` (`UNAUTHORIZED`) jika
+tidak ada/tidak cocok, atau HTTP `503` (`SERVICE_UNAVAILABLE`) jika
+`AI_INTERNAL_API_KEY` belum dikonfigurasi.
 
 ### Send Chat Request
 
@@ -292,7 +315,9 @@ dengan AI_INTERNAL_API_KEY.
 
 Nilai decision yang tersedia adalah approved dan rejected.
 
-### AI Service Chat Request
+### AI Service Chat Request (`POST /chat`)
+
+Header wajib: `X-API-Key: <AI_INTERNAL_API_KEY>`
 
 ```json
 {
@@ -334,12 +359,14 @@ transaksi sudah disimpan.
 | Tool | Type | Confirmation |
 |---|---|---|
 | get_menus | Read | No |
+| get_transactions | Read | No |
+| get_sentiment_summary | Read | No |
 | create_penjualan | Write | Yes |
 | create_pengeluaran | Write | Yes |
 
-Implementasi mencakup 3 dari 12 tool pada rancangan ChatBot.
+Implementasi mencakup 5 dari 12 tool pada rancangan ChatBot (seluruh 3 READ tool dan 2 WRITE tool pencatatan transaksi).
 
-Tool lainnya berada di luar scope implementasi ini.
+7 WRITE tool lainnya (`create_menu`, `update_menu`, `delete_menu`, `update_penjualan`, `delete_penjualan`, `update_pengeluaran`, `delete_pengeluaran`) berada di luar scope implementasi ini.
 
 ## 11. Draft Management
 
@@ -367,8 +394,8 @@ Mekanisme keamanan yang diterapkan:
 
 - JWT authentication.
 - Role authorization.
-- Internal API Key authentication.
-- Validasi request menggunakan Joi dan Pydantic.
+- Internal API Key authentication dua arah (`X-API-Key` pada `POST /chat` AI Service maupun `GET /api/chat/tools` & `POST /api/chat/tools/execute` Backend).
+- Validasi request menggunakan Joi (`allowUnknown: false`, `convert: false`) dan Pydantic, ditambah validasi ketat JSON Schema payload terhadap Dynamic Tool Manifest di `app/tool_manifest.py`.
 - Pemeriksaan kepemilikan draft.
 - Pemisahan read tool dan write tool.
 - Konfirmasi pengguna sebelum penulisan database.
@@ -389,12 +416,14 @@ kebijakan pengelolaan data tim.
 
 | Configuration | Value |
 |---|---|
-| Gemini request timeout | 10 seconds |
+| Gemini request timeout | 25 seconds (`timeout=25000` ms) |
 | Gemini maximum attempts | 2 |
-| Backend AI request timeout | 60 seconds |
+| AI Service -> Backend tool timeout | 10 seconds |
+| Dynamic Tool Manifest cache TTL | 60 seconds |
+| Backend -> AI Service timeout | 60 seconds (`aiChatClient.js`) |
 | Frontend send chat timeout | 65 seconds |
 
-Retry Gemini diterapkan pada HTTP 500, 502, 503, dan 504.
+Retry Gemini diterapkan pada HTTP `429`, `500`, `502`, `503`, dan `504`.
 
 Ketika AI Service tidak tersedia, backend mengembalikan HTTP 503
 dan pengguna diarahkan menggunakan pencatatan manual.
@@ -477,16 +506,16 @@ Hasil audit dependency bukan jaminan keamanan seluruh aplikasi.
 
 ## 16. Known Limitations
 
-- Hanya mendukung pembuatan pemasukan dan pengeluaran.
-- Rekap chatbot dan tool lainnya belum tersedia.
+- Hanya mendukung pencatatan transaksi (pemasukan & pengeluaran) serta rekap ringkasan transaksi, menu, dan sentimen ulasan (belum mendukung ubah/hapus transaksi atau kelola menu via chat).
+- 7 WRITE tool lainnya belum tersedia di backend.
 - Draft belum menggunakan persistent storage.
 - Draft hilang apabila backend direstart.
 - Draft processing yang macet belum memiliki recovery otomatis.
 - Chat history belum disimpan ke database.
 - Pengguna harus mengirim ulang pesan lengkap setelah klarifikasi.
-- Pencocokan menu membutuhkan nama menu yang sesuai.
-- Confidence classifier masih memerlukan evaluasi lanjutan.
-- Ekstraksi transaksi dan metadata menggunakan dua panggilan LLM.
+- Pencocokan menu bergantung pada daftar menu aktif yang dikembalikan tool `get_menus` dan kejelasan nama menu pada pesan pengguna.
+- Confidence classifier dan ambang guardrail (`di_luar_konteks >= 0.85`, `rekap >= 0.80`) masih memerlukan evaluasi berkala seiring bertambahnya data.
+- Alur pemasukan membutuhkan putaran Agentic Read-Tool Loop (`get_menus` -> `create_penjualan`, umumnya 2 panggilan LLM; batas maks. `MAX_TOOL_ROUNDS = 4`), sementara pengeluaran hanya membutuhkan 1 panggilan LLM.
 - Latensi bergantung pada ketersediaan Gemini.
 - Dashboard belum otomatis refresh setelah transaksi chatbot.
 - Cakupan data dashboard antar akun perlu dikonfirmasi bersama tim.
@@ -499,8 +528,8 @@ Hasil audit dependency bukan jaminan keamanan seluruh aplikasi.
 
 Penyesuaian yang perlu dikomunikasikan kepada tim:
 
-- Penambahan namaPembeli pada tool create_penjualan untuk kanal
-  Umum, GoFood, dan ShopeeFood.
+- Penggunaan field `sumberPesanan` pada tool `create_penjualan` untuk kanal
+  `Umum`, `GoFood`, dan `ShopeeFood` (default `Umum`), selaras dengan kontrak `Catatan`.
 - Struktur result konfirmasi pengeluaran menggunakan
   idPengeluaran, batchId, tanggal, dan totalPengeluaran.
 - Timeout backend AI menjadi 60 detik.
