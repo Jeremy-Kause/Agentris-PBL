@@ -35,7 +35,7 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
 
       <BalanceCard
         loading={loading}
-        label="Untung Kotor"
+        label="Selisih"
         description="Selisih pemasukan & pengeluaran"
         value={computedSelisih}
         valueClass={isNegative ? 'text-rose-600' : 'text-foreground'}

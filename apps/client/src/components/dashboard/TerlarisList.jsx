@@ -1,3 +1,4 @@
+import { menuBarPercent } from '@/utils/transactionStats'
 import EmptyState from '@/components/common/EmptyState'
 import TerlarisItem from './TerlarisItem'
 
@@ -25,7 +26,7 @@ function TerlarisList({ items = [], limit = 5, loading = false }) {
           rank={index + 1}
           name={item.name}
           sold={item.sold}
-          percentage={Math.round((item.sold / maxSold) * 100)}
+          percentage={menuBarPercent(item.sold, maxSold)}
         />
       ))}
     </ol>
