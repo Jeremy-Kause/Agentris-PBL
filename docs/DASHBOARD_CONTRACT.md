@@ -1,8 +1,8 @@
 # Kesepakatan angka dasbor Agentris
 
-Untuk melihat hasil September, pilih **Custom** dari 1 sampai 30 September. Pada data simulasi, kartu harus menampilkan pemasukan Rp8.795.500, pengeluaran Rp3.051.500, dan selisih Rp5.744.000. Jika saat ini September, pilihan **Bulan Ini** menghasilkan rentang yang sama.
+Untuk melihat hasil September, pilih **Custom** dari 1 sampai 30 September. Pada data simulasi, kartu harus menampilkan pemasukan Rp8.795.500, pengeluaran Rp3.051.500, dan **Sisa Pemasukan** Rp5.744.000. Jika saat ini September, pilihan **Bulan Ini** menghasilkan rentang yang sama.
 
-Dokumen ini menjadi acuan Data Science (DS) dan Full-Stack (FS) untuk [lima pertanyaan bisnis](../data-science/README.md). DS memeriksa sumber data, rumus, dan hasil pembanding. FS menerapkan definisi yang sama pada API, kartu, grafik, dan filter. Jika ada selisih, telusuri tanggal dan ID transaksi sebelum memakai angka tersebut dalam laporan.
+Dokumen ini menjadi acuan Data Science (DS) dan Full-Stack (FS) untuk [lima pertanyaan bisnis](../data-science/README.md). DS memeriksa sumber data, rumus, dan hasil pembanding. FS menerapkan definisi yang sama pada API, kartu, grafik, dan filter. Jika angkanya berbeda, telusuri tanggal dan ID transaksi sebelum memakai angka tersebut dalam laporan.
 
 ## Sumber dan satuan
 
@@ -14,12 +14,12 @@ Hitung dalam rupiah bulat. Hanya transaksi yang sudah tersimpan yang masuk ke re
 | --- | --- |
 | Pemasukan (PB-01) | Jumlahkan subtotal tiap rincian penjualan. Subtotal adalah jumlah unit dikali harga satuan saat transaksi. Di API dasbor, jumlahkan `totalTransaksi` sekali per nota. Kedua cara harus memberikan nilai yang sama. |
 | Pengeluaran (PB-02) | Jumlahkan `total` setiap catatan pengeluaran sekali. Dua belanja dengan nominal sama dan ID berbeda tetap dihitung dua kali. |
-| Selisih (PB-03) | Pemasukan dikurangi pengeluaran pada rentang yang sama. Pertahankan tanda negatif. Selisih hanya mencakup transaksi tercatat. Biaya yang belum dicatat dan persediaan bisa membuat laba usaha berbeda. |
+| Sisa Pemasukan (PB-03) | Kurangi pemasukan dengan pengeluaran yang tercatat pada periode yang sama. Dasbor dan Riwayat menampilkan nilai `balance.selisih` dari perhitungan ini. Angka negatif berarti pengeluaran melebihi pemasukan. Saldo awal, persediaan, dan biaya yang belum dicatat tidak masuk dalam hitungan. |
 | Total dan rata-rata nota | Hitung ID nota penjualan unik. Bagi pemasukan dengan jumlah nota, lalu bulatkan ke rupiah terdekat. Nilai setengah rupiah dibulatkan ke atas. Tanpa nota, keduanya bernilai nol. |
 | Hari teramai (PB-04) | Hitung nota penjualan unik per tanggal. Sertakan semua tanggal dengan jumlah tertinggi. Jika lebih dari tiga, tampilan meringkas sisanya. Tanpa penjualan, daftar tanggal kosong. |
 | Menu terlaris (PB-05) | Kelompokkan berdasarkan nama menu yang tersimpan. Jumlahkan unit terjual, lalu urutkan dari terbanyak. Jika sama, dahulukan omzet menu yang lebih tinggi, lalu nama secara alfabetis. Ambil maksimal lima menu. |
 
-**Contoh satu nota.** Dua soto ayam seharga Rp10.000 per porsi dan satu teh es seharga Rp3.000 menghasilkan satu nota Rp23.000. Jika belanja hari itu Rp30.000, selisihnya -Rp7.000. Menghitung total nota pada kedua baris akan menggandakan pemasukan.
+**Contoh satu nota.** Dua soto ayam seharga Rp10.000 per porsi dan satu teh es seharga Rp3.000 menghasilkan satu nota Rp23.000. Jika belanja hari itu Rp30.000, kartu **Sisa Pemasukan** menampilkan -Rp7.000. Artinya, pengeluaran hari itu melebihi pemasukan sebesar Rp7.000. Menghitung total nota pada kedua baris akan menggandakan pemasukan.
 
 ## Periode dan grafik
 
@@ -45,7 +45,7 @@ Pada grafik menu, batang terpanjang mewakili menu terlaris. Panjang batang lain 
 
 Sumber uji berupa [penjualan](../data-science/datasets/processed/penjualan_sintetis_clean.csv), [pengeluaran](../data-science/datasets/processed/pengeluaran_sintetis_clean.csv), dan [referensi menu](../data-science/datasets/reference/referensi_menu.csv). Data transaksi Agustus-Oktober 2026 bersifat **sintetis**. Hasil berikut hanya berlaku untuk simulasi ini.
 
-| Periode | Pemasukan | Pengeluaran | Selisih | Nota | Rata-rata per nota |
+| Periode | Pemasukan | Pengeluaran | Sisa Pemasukan | Nota | Rata-rata per nota |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Agustus | Rp9.193.000 | Rp3.879.000 | Rp5.314.000 | 396 | Rp23.215 |
 | September | Rp8.795.500 | Rp3.051.500 | Rp5.744.000 | 367 | Rp23.966 |
@@ -68,6 +68,6 @@ Untuk menguji integrasi, jalankan server dari branch yang sama dengan database d
 node data-science/tests/dashboard_contract.mjs --api
 ```
 
-Hasil uji lokal pada 17 Desember 2026 mencakup 106 rentang, termasuk setiap hari selama 92 hari, pergantian bulan, batas 14/15 dan 62/63 hari, rentang 27 bulan, serta satu hari kosong. Seluruh rentang cocok. Mode API mencocokkan 2.573 rincian penjualan dan 457 pengeluaran per ID serta memeriksa tiga permintaan tanggal yang harus ditolak. Enam skenario tambahan memeriksa batas bulan dan jumlah titik grafik untuk Februari biasa, Februari kabisat, bulan 30 dan 31 hari, serta pergantian bulan dan tahun dalam WIB. Uji terpisah memeriksa pergantian tahun WIB, batas jam, selisih negatif, dan pembulatan.
+Hasil uji lokal pada 17 Desember 2026 mencakup 106 rentang, termasuk setiap hari selama 92 hari, pergantian bulan, batas 14/15 dan 62/63 hari, rentang 27 bulan, serta satu hari kosong. Seluruh rentang cocok. Mode API mencocokkan 2.573 rincian penjualan dan 457 pengeluaran per ID serta memeriksa tiga permintaan tanggal yang harus ditolak. Enam skenario tambahan memeriksa batas bulan dan jumlah titik grafik untuk Februari biasa, Februari kabisat, bulan 30 dan 31 hari, serta pergantian bulan dan tahun dalam WIB. Uji terpisah memeriksa pergantian tahun WIB, batas jam, sisa pemasukan negatif, dan pembulatan.
 
 Pengujian ini membaca transaksi yang sudah tersimpan. Alur membuat, mengubah, dan menghapus transaksi lewat chat atau formulir masih perlu diuji saat integrasi akhir. Ulangi pemeriksaan dengan bukti transaksi asli sebelum memakai rekap untuk keputusan warung.

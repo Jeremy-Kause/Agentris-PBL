@@ -57,6 +57,8 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 
 ### 5.1 Ringkasan Dashboard
 
+Kolom `balance.selisih` ditampilkan sebagai **Sisa Pemasukan** pada dasbor dan riwayat. Nilainya sama dengan `pemasukan - pengeluaran` untuk periode yang dipilih.
+
 Mengambil seluruh data agregasi halaman **Dashboard** dalam satu panggilan API untuk periode waktu tertentu (mengacu ke zona waktu WIB `Asia/Jakarta`). Jumlah item `topMenus` dan `recentTransactions` ditetapkan masing-masing maksimal **5 item**.
 
 - **Method:** `GET`
