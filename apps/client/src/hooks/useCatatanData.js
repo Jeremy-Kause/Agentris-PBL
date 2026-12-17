@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { getCatatanRequest } from '@/apis/catatanApi'
 import { useRemoteData } from '@/hooks/useRemoteData'
 import { resolvePeriodBounds } from '@/utils/periodFilter'
+import { subscribeToTransactions } from '@/utils/transactionEvents'
 
 const EMPTY = { balance: { pemasukan: 0, pengeluaran: 0, selisih: 0 }, transactions: [] }
 
@@ -16,6 +18,8 @@ export function useCatatanData({ period, startDate, endDate }) {
     `${start}|${end}`,
     EMPTY,
   )
+
+  useEffect(() => subscribeToTransactions(reload), [reload])
 
   return {
     transactions: data.transactions,
