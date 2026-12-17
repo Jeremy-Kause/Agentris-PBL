@@ -35,8 +35,8 @@ function Balance({ pemasukan = 0, pengeluaran = 0, selisih, loading = false }) {
 
       <BalanceCard
         loading={loading}
-        label="Selisih"
-        description="Selisih pemasukan & pengeluaran"
+        label="Sisa Pemasukan"
+        description="Pemasukan dikurangi pengeluaran"
         value={computedSelisih}
         valueClass={isNegative ? 'text-rose-600' : 'text-foreground'}
         iconClass="bg-secondary text-foreground"

@@ -55,7 +55,7 @@ function BalanceCard({
             {formatRupiah(value)}
           </p>
         )}
-        <p className="mt-1 hidden truncate text-sm text-muted-foreground md:block">
+        <p className="mt-1 hidden text-sm text-muted-foreground md:block">
           {description}
         </p>
       </div>

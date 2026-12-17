@@ -438,7 +438,10 @@ Saat melakukan *seeding* awal ke PostgreSQL, berikut pemetaan kolom dari file CS
 
 ## 7. Contoh Query Kunci (Menjawab `GET /api/riwayat` & `PB-01`–`PB-05`)
 
-### Balance Pemasukan, Pengeluaran & Selisih (`PB-01`, `PB-02`, `PB-03`)
+### Pemasukan, Pengeluaran, dan Sisa Pemasukan (`PB-01`, `PB-02`, `PB-03`)
+
+Dari hasil kueri berikut, aplikasi menghitung **Sisa Pemasukan** (`selisih`) dengan rumus `pemasukan - pengeluaran`.
+
 ```sql
 SELECT
   COALESCE((SELECT SUM(total_transaksi) FROM penjualan WHERE tanggal BETWEEN $1 AND $2), 0) AS pemasukan,

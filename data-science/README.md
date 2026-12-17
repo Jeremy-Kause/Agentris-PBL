@@ -12,7 +12,7 @@ Catatan uang masuk dan belanja Pak Tommy tersebar di beberapa catatan sehingga r
 | :--- | :--- | :--- |
 | PB-01 | Berapa pemasukan yang tercatat setiap bulan? | Jumlahkan subtotal tiap baris penjualan dalam bulan tersebut. |
 | PB-02 | Berapa pengeluaran yang tercatat setiap bulan? | Jumlahkan nominal catatan pengeluaran pada bulan yang sama. |
-| PB-03 | Berapa selisih tiap bulan? | Kurangi pengeluaran dari pemasukan dalam periode yang sama. |
+| PB-03 | Berapa sisa pemasukan setiap bulan? | Kurangi pengeluaran dari pemasukan dalam periode yang sama. |
 | PB-04 | Kapan jumlah transaksi penjualan tertinggi? | Hitung ID nota unik per tanggal dan tampilkan semua tanggal yang berbagi nilai tertinggi. |
 | PB-05 | Menu apa yang paling banyak terjual pada periode pilihan? | Jumlahkan unit terjual per menu pada bulan yang dipilih. |
 
@@ -35,9 +35,9 @@ Notebook 04 memeriksa struktur data, cakupan tanggal, distribusi, dan hubungan a
 
 ## Analisis dan rekomendasi untuk warung
 
-Tabel berikut merangkum hasil simulasi. Selisih menunjukkan uang masuk dikurangi uang keluar yang tercatat.
+Tabel berikut merangkum hasil simulasi. Sisa Pemasukan dihitung dari total pemasukan dikurangi total pengeluaran yang tercatat.
 
-| Bulan | Pemasukan | Pengeluaran | Selisih tercatat |
+| Bulan | Pemasukan | Pengeluaran | Sisa Pemasukan |
 | :--- | ---: | ---: | ---: |
 | Agustus 2026 | Rp9.193.000 | Rp3.879.000 | Rp5.314.000 |
 | September 2026 | Rp8.795.500 | Rp3.051.500 | Rp5.744.000 |
