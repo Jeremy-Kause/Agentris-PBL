@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/apis/axiosClient'
 import { confirmChatRequest, sendChatRequest } from '@/apis/chatApi'
+import { notifyTransactionsChanged } from '@/utils/transactionEvents'
 
 let messageSeq = 0
 const nextId = (prefix) => {
@@ -94,6 +95,9 @@ export function useChatBot() {
         target.confirmation.actionId,
         approved ? 'approved' : 'rejected',
       )
+      if (data.status === 'approved') {
+        notifyTransactionsChanged()
+      }
       setConfirmationStatus(messageId, data.status)
       appendAssistant(data.reply)
     } catch (error) {
