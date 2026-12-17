@@ -72,7 +72,7 @@ Mengambil seluruh data agregasi halaman **Dashboard** dalam satu panggilan API u
 - **Pemetaan Rentang Tanggal (`data.filter`):**
   - `hari` → hari ini WIB (`1 hari`)
   - `minggu` → 7 hari terakhir (hari ini − 6 hari s.d. hari ini)
-  - `bulan` → 30 hari terakhir (hari ini − 29 hari s.d. hari ini)
+  - `bulan` → bulan kalender berjalan dalam WIB, dari tanggal 1 sampai tanggal terakhir (28, 29, 30, atau 31). Februari 2024 berakhir pada tanggal 29 dan Februari 2026 berakhir pada tanggal 28.
   - `tahun` → `YYYY-01-01` s.d. hari ini (tahun berjalan)
   - `custom` → sesuai `startDate` s.d. `endDate`
 

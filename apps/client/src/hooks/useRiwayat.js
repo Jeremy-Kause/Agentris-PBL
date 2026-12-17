@@ -8,7 +8,7 @@ import {
 import { useCatatanData } from '@/hooks/useCatatanData'
 import { runMutation } from '@/hooks/useRemoteData'
 import { normalizeChannel } from '@/utils/channels'
-import { getShiftedLocalDate, getTodayLocalDate } from '@/utils/date'
+import { resolvePeriodBounds } from '@/utils/periodFilter'
 import { computeBalance } from '@/utils/transactionStats'
 
 function getRowChannel(row) {
@@ -81,8 +81,8 @@ export function useRiwayat() {
   const [buyerFilter, setBuyerFilter] = useState('semua')
   const [viewMode, setViewMode] = useState('nota')
   const [searchQuery, setSearchQuery] = useState('')
-  const [startDate, setStartDate] = useState(() => getShiftedLocalDate(29))
-  const [endDate, setEndDate] = useState(getTodayLocalDate)
+  const [startDate, setStartDate] = useState(() => resolvePeriodBounds('bulan').start)
+  const [endDate, setEndDate] = useState(() => resolvePeriodBounds('bulan').end)
 
   const {
     transactions: periodTransactions,

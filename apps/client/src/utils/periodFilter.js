@@ -7,7 +7,7 @@ import {
 export const PERIOD_OPTIONS = [
   { label: 'Hari Ini', value: 'hari' },
   { label: '7 Hari Terakhir', value: 'minggu' },
-  { label: '30 Hari Terakhir', value: 'bulan' },
+  { label: 'Bulan Ini', value: 'bulan' },
   { label: 'Tahun Ini', value: 'tahun' },
   { label: 'Custom', value: 'custom' },
 ]
@@ -22,7 +22,10 @@ export function resolvePeriodBounds(period, startDate, endDate, now = new Date()
     return { start: getShiftedLocalDate(6, now), end: today }
   }
   if (period === 'bulan') {
-    return { start: getShiftedLocalDate(29, now), end: today }
+    const [year, month] = today.split('-').map(Number)
+    const start = today.slice(0, 7) + '-01'
+    const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+    return { start, end }
   }
   if (period === 'tahun') {
     return { start: getYearStartLocalDate(now), end: today }

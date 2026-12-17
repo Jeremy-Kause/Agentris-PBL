@@ -104,10 +104,46 @@ async function checkApi(filter, expected, rows) {
   assert.deepEqual(dashboard.chart.series.map(r => [r.pemasukan, r.pengeluaran]), points)
 }
 
+function calendarMonths() {
+  const months = [
+    ['2024-02-15T08:00:00Z', '2024-02', 29],
+    ['2026-02-28T16:59:59Z', '2026-02', 28],
+    ['2026-02-28T17:00:00Z', '2026-03', 31],
+    ['2026-04-12T08:00:00Z', '2026-04', 30],
+    ['2026-12-31T16:59:59Z', '2026-12', 31],
+    ['2026-12-31T17:00:00Z', '2027-01', 31],
+  ]
+  for (const [instant, month, days] of months) {
+    const now = new Date(instant)
+    const period = 'bulan'
+    const start = month + '-01'
+    const end = month + '-' + days
+    const filter = { period, startDate: start, endDate: end }
+    assert.deepEqual(resolvePeriodBounds(period, '', '', now), { start, end })
+    assert.deepEqual(resolvePeriodRange({ period }, now), filter)
+    const rows = [
+      { tanggal: start, tipe: 'pemasukan', totalHarga: 10000 },
+      { tanggal: end, tipe: 'pengeluaran', totalHarga: 3500 },
+    ]
+    const web = buildDashboardChart(rows, period, start, end)
+    const api = buildChart({
+      ...filter,
+      penjualanRows: [{ tanggal: new Date(start), totalTransaksi: 10000 }],
+      pengeluaranRows: [{ tanggal: new Date(end), total: 3500 }],
+    })
+    for (const points of [web.data, api.series]) {
+      assert.equal(points.length, days)
+      assert.equal(points[0].pemasukan, 10000)
+      assert.equal(points.at(-1).pengeluaran, 3500)
+      assert.equal(points.reduce((sum, p) => sum + p.pemasukan - p.pengeluaran, 0), 6500)
+    }
+  }
+}
+
 function boundaries() {
   const now = new Date('2026-12-31T17:00:00Z')
   for (const [period, start] of Object.entries({
-    hari: '2027-01-01', minggu: '2026-12-26', bulan: '2026-12-03', tahun: '2027-01-01',
+    hari: '2027-01-01', minggu: '2026-12-26', tahun: '2027-01-01',
   })) {
     const end = '2027-01-01'
     assert.deepEqual(resolvePeriodBounds(period, '', '', now), { start, end })
@@ -127,6 +163,7 @@ function boundaries() {
   assert.equal(buildBalance([], [{ total: 500 }]).selisih, -500)
 }
 
+calendarMonths()
 boundaries()
 assert.equal(menuBarPercent(327, 350), 93)
 assert.equal(menuBarPercent(350, 350), 100)
