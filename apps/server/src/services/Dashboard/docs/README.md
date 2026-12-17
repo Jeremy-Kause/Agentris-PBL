@@ -82,7 +82,7 @@ Mengambil seluruh data agregasi halaman **Dashboard** dalam satu panggilan API u
   | `hari` atau `custom` (`1` hari) | `"bar"` | `"time_slot"` | 4 slot WIB (`Pagi`, `Siang`, `Sore`, `Malam`); mengembalikan `[]` bila belum ada transaksi sama sekali pada hari itu. |
   | `minggu` atau `custom` (`2–14` hari) | `"bar"` | `"day"` | 1 titik per hari (`label`: hari singkat utk `minggu`, tanggal singkat utk `custom`), maks. 15 hari. |
   | `bulan` atau `custom` (`15–62` hari) | `"area"` | `"day"` | 1 titik per hari (`label`: tanggal singkat `3 Des`), maks. 62 hari. |
-  | `tahun` atau `custom` (`> 62` hari) | `"bar"` | `"month"` | 1 titik per bulan (`label`: `Jan`–`Des`), maks. 24 bulan. |
+  | `tahun` atau `custom` (`> 62` hari) | `"bar"` | `"month"` | 1 titik per bulan (`label`: `Jan`–`Des`), termasuk bulan tanpa transaksi. |
 
 - **Contoh Request URL:**
   - `GET /api/dashboard` *(default `period=minggu`)*

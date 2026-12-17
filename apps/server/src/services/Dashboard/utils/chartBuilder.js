@@ -15,10 +15,10 @@ import {
 } from '../../../utils/dateFormatter.js'
 
 const TIME_SLOTS = [
-  { key: 'pagi', label: 'Pagi', fullLabel: 'Pagi (06.00 – 11.00)' },
-  { key: 'siang', label: 'Siang', fullLabel: 'Siang (11.00 – 15.00)' },
-  { key: 'sore', label: 'Sore', fullLabel: 'Sore (15.00 – 18.00)' },
-  { key: 'malam', label: 'Malam', fullLabel: 'Malam (18.00 – 22.00)' },
+  { key: 'pagi', label: 'Pagi', fullLabel: 'Pagi (00.00 - 10.59)' },
+  { key: 'siang', label: 'Siang', fullLabel: 'Siang (11.00 - 14.59)' },
+  { key: 'sore', label: 'Sore', fullLabel: 'Sore (15.00 - 17.59)' },
+  { key: 'malam', label: 'Malam', fullLabel: 'Malam (18.00 - 23.59)' },
 ]
 
 const getTimeSlotKey = (jam = '12:00') => {

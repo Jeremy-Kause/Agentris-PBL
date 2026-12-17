@@ -49,14 +49,14 @@ export const getDateRangeList = (startDate, endDate, maxDays = 62) => {
   return dates
 }
 
-export const getMonthRangeList = (startDate, endDate, maxMonths = 24) => {
+export const getMonthRangeList = (startDate, endDate) => {
   const months = []
   const start = parseDateOnly(startDate)
   const end = parseDateOnly(endDate)
   const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1))
   const endMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1))
 
-  while (cursor <= endMonth && months.length < maxMonths) {
+  while (cursor <= endMonth) {
     const year = cursor.getUTCFullYear()
     const month = String(cursor.getUTCMonth() + 1).padStart(2, '0')
     months.push(`${year}-${month}`)

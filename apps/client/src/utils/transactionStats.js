@@ -29,7 +29,12 @@ export function computeTopMenus(transactions = [], limit = 5) {
   })
 
   return Array.from(map.values())
-    .sort((a, b) => b.sold - a.sold || b.revenue - a.revenue)
+    .sort(
+      (a, b) =>
+        b.sold - a.sold ||
+        b.revenue - a.revenue ||
+        (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+    )
     .slice(0, limit)
 }
 
@@ -80,4 +85,8 @@ export function computeTransactionHighlights(transactions = []) {
     maxDailyNota,
     busiestDates,
   }
+}
+
+export function menuBarPercent(sold, maxSold) {
+  return maxSold > 0 ? Math.round((sold / maxSold) * 100) : 0
 }

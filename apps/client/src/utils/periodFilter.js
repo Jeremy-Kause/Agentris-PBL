@@ -2,30 +2,30 @@ import {
   getShiftedLocalDate,
   getTodayLocalDate,
   getYearStartLocalDate,
-} from './date'
+} from './date.js'
 
 export const PERIOD_OPTIONS = [
   { label: 'Hari Ini', value: 'hari' },
-  { label: 'Minggu Ini', value: 'minggu' },
-  { label: 'Bulan Ini', value: 'bulan' },
+  { label: '7 Hari Terakhir', value: 'minggu' },
+  { label: '30 Hari Terakhir', value: 'bulan' },
   { label: 'Tahun Ini', value: 'tahun' },
   { label: 'Custom', value: 'custom' },
 ]
 
-export function resolvePeriodBounds(period, startDate, endDate) {
-  const today = getTodayLocalDate()
+export function resolvePeriodBounds(period, startDate, endDate, now = new Date()) {
+  const today = getTodayLocalDate(now)
 
   if (period === 'hari') {
     return { start: today, end: today }
   }
   if (period === 'minggu') {
-    return { start: getShiftedLocalDate(6), end: today }
+    return { start: getShiftedLocalDate(6, now), end: today }
   }
   if (period === 'bulan') {
-    return { start: getShiftedLocalDate(29), end: today }
+    return { start: getShiftedLocalDate(29, now), end: today }
   }
   if (period === 'tahun') {
-    return { start: getYearStartLocalDate(), end: today }
+    return { start: getYearStartLocalDate(now), end: today }
   }
 
   return {

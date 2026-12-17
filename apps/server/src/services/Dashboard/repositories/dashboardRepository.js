@@ -37,6 +37,7 @@ export const findTopMenus = ({ startDate, endDate }, limit = 5) => {
     orderBy: [
       { _sum: { jumlah: 'desc' } },
       { _sum: { subtotal: 'desc' } },
+      { namaMenu: 'asc' },
     ],
     take: limit,
   })

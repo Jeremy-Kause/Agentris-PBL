@@ -12,18 +12,25 @@ export function parseLocalDate(dateString) {
   return new Date(year, month - 1, day)
 }
 
-export function getTodayLocalDate() {
-  return formatLocalDate(new Date())
+const wibDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function getTodayLocalDate(now = new Date()) {
+  return wibDate.format(now)
 }
 
-export function getShiftedLocalDate(daysAgo = 0) {
-  const date = new Date()
+export function getShiftedLocalDate(daysAgo = 0, now = new Date()) {
+  const date = parseLocalDate(getTodayLocalDate(now))
   date.setDate(date.getDate() - daysAgo)
   return formatLocalDate(date)
 }
 
-export function getYearStartLocalDate() {
-  return `${new Date().getFullYear()}-01-01`
+export function getYearStartLocalDate(now = new Date()) {
+  return `${getTodayLocalDate(now).slice(0, 4)}-01-01`
 }
 
 const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -105,7 +112,7 @@ export function getDateRangeList(startDateStr, endDateStr, maxDays = 62) {
   return dates
 }
 
-export function getMonthRangeList(startDateStr, endDateStr, maxMonths = 24) {
+export function getMonthRangeList(startDateStr, endDateStr) {
   const start = parseLocalDate(startDateStr)
   const end = parseLocalDate(endDateStr)
   if (!start || !end || start > end) return []
@@ -114,7 +121,7 @@ export function getMonthRangeList(startDateStr, endDateStr, maxMonths = 24) {
   const cursor = new Date(start.getFullYear(), start.getMonth(), 1)
   const endMonth = new Date(end.getFullYear(), end.getMonth(), 1)
 
-  while (cursor <= endMonth && months.length < maxMonths) {
+  while (cursor <= endMonth) {
     const year = cursor.getFullYear()
     const month = String(cursor.getMonth() + 1).padStart(2, '0')
     months.push(`${year}-${month}`)
@@ -124,10 +131,10 @@ export function getMonthRangeList(startDateStr, endDateStr, maxMonths = 24) {
 }
 
 export const TIME_SLOTS = [
-  { key: 'pagi', label: 'Pagi', fullLabel: 'Pagi (06.00 – 11.00)' },
-  { key: 'siang', label: 'Siang', fullLabel: 'Siang (11.00 – 15.00)' },
-  { key: 'sore', label: 'Sore', fullLabel: 'Sore (15.00 – 18.00)' },
-  { key: 'malam', label: 'Malam', fullLabel: 'Malam (18.00 – 22.00)' },
+  { key: 'pagi', label: 'Pagi', fullLabel: 'Pagi (00.00 - 10.59)' },
+  { key: 'siang', label: 'Siang', fullLabel: 'Siang (11.00 - 14.59)' },
+  { key: 'sore', label: 'Sore', fullLabel: 'Sore (15.00 - 17.59)' },
+  { key: 'malam', label: 'Malam', fullLabel: 'Malam (18.00 - 23.59)' },
 ]
 
 export function getTimeSlotKey(jam = '12:00') {

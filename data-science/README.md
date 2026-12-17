@@ -2,6 +2,8 @@
 
 Analisis pencatatan transaksi Soto Batok & Penyetan Pak Tris.
 
+[Kesepakatan angka dasbor dan hasil pengujian](../docs/DASHBOARD_CONTRACT.md) membahas rumus, filter periode, grafik, dan cara mencocokkan angka dengan API lokal.
+
 ## Rumusan masalah dan pertanyaan bisnis
 
 Catatan uang masuk dan belanja Pak Tommy tersebar di beberapa catatan sehingga rekap periode tertentu perlu dihitung kembali. Tim menyusun lima pertanyaan untuk membantu Pak Tommy melihat kondisi pencatatan warung. [Agentris - Rumusan Masalah dan Pertanyaan Bisnis](https://docs.google.com/spreadsheets/d/1r84YzGIF4A3hbOdy_7r8MqazMyDEKU-fbrjmSFbH-Ps/edit#gid=970777601).
