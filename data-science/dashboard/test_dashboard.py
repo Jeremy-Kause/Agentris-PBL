@@ -59,11 +59,21 @@ class SalesTest(unittest.TestCase):
         df["subtotal"] = 2
         self.assertEqual(summarize(df)[3].iloc[0].jenis_makanan, "Ayam")
 
+    def test_private_mode_never_falls_back_to_simulation(self):
+        app = AppTest.from_file(str(APP), default_timeout=20)
+        app.query_params["mode"] = "agentris"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.file_uploader)
+        self.assertFalse(app.metric)
+
     def test_ui(self):
         app = AppTest.from_file(str(APP), default_timeout=20).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value, "Rp26.490.000")
         self.assertEqual(len(app.multiselect), 2)
+        app.sidebar.selectbox[0].select_index(1).run()
+        self.assertEqual(app.metric[0].value, "Rp8.501.500")
         app.selectbox[0].select("custom").run()
         app.date_input[0].set_value((date(2026, 10, 1), date(2026, 10, 31))).run()
         self.assertEqual(app.metric[3].value, "Soto ayam")
