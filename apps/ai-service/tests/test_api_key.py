@@ -28,6 +28,13 @@ class ApiKeyTests(unittest.TestCase):
             with self.subTest(path=path):
                 response = self.client.post(path, json={}, headers={"X-API-Key": self.key})
                 self.assertEqual(response.status_code, 422)
+        for headers in ({}, {"X-API-Key": "invalid"}):
+            with self.subTest(path="/v1/forecast", headers=headers):
+                response = self.client.get("/v1/forecast", headers=headers)
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.json()["error"]["code"], "UNAUTHORIZED")
+        response = self.client.get("/v1/forecast?tanggal=invalid", headers={"X-API-Key": self.key})
+        self.assertEqual(response.status_code, 422)
 
     def test_missing_configuration_keeps_inference_closed(self):
         with patch("app.main.AI_INTERNAL_API_KEY", None):

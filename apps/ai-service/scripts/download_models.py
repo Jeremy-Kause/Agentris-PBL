@@ -11,6 +11,7 @@ MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 SHA256 = {
     "intent_model.joblib": "360e9d07c5e908894d4a8e2f9fe56dbbcab5d73feecd0b2a6398cd9ed4b8303a",
     "sentiment_model.joblib": "0422d7ddaf5cff610021eb8b7857140e70e0b67d1f7ca250d90f7bace8dd6362",
+    "forecast_model.joblib": "82f7da8afb7acf0f9826a20188900152ada8278afe4522c657546fa8e48bb031",
 }
 
 

@@ -15,7 +15,7 @@ class DownloadTests(unittest.TestCase):
             hashes = {name: hashlib.sha256(name.encode()).hexdigest() for name in download_models.SHA256}
             for name in hashes:
                 (models / name).write_bytes(b"installed")
-            first, second = hashes
+            first, second, *_ = hashes
             with (
                 patch.object(download_models, "SHA256", hashes),
                 patch.object(download_models, "urlopen", side_effect=[BytesIO(first.encode()), BytesIO(b"bad")]),

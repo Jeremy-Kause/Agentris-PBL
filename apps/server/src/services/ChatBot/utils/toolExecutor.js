@@ -1,5 +1,5 @@
 import Joi from "joi";
-
+import { getRecap } from "./recapService.js";
 import { getToolByName } from "./toolRegistry.js";
 
 import {
@@ -52,6 +52,9 @@ export async function executeReadTool(
   }
 
   switch (toolName) {
+    case "get_recap": {
+      return await getRecap(args, dependencies);
+    }
     case "get_menus": {
       const { error, value } = getMenusSchema.validate(args, {
         abortEarly: false,

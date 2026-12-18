@@ -10,8 +10,9 @@ Sebelum memakai Agentris, Pak Tommy mencatat penjualan Soto Batok & Penyetan Pak
 | :--- | :--- | :--- |
 | `POST /classify` | Intent v5, TF-IDF kata dan karakter, augmentasi, `sublinear_tf=True`, Logistic Regression `C=10`. Ambang konfirmasi 0,66. | `intent_model.joblib` dan [intent_config.json](models/intent_config.json) dari proses training yang sama |
 | `POST /sentiment` | Sentimen V6 gabungan, ambang positif 0,51940 (dibulatkan). | `sentiment_model.joblib` |
+| `GET /v1/forecast` | Forecast penjualan harian per menu, Random Forest Regressor (MAE), Test MAE `0,8758` porsi vs Baseline MA-7 `0,9876` (`-11,3%`). | `forecast_model.joblib` |
 
-Kedua file Joblib tersedia di [GitHub Release ai-models-v1](https://github.com/alventendrawan123/agentris/releases/tag/ai-models-v1). Konfigurasi ambang intent sudah disertakan di Git. Dari `apps/ai-service`, jalankan `python scripts/download_models.py` dengan Python 3.13. Skrip memeriksa SHA-256 setiap file terhadap nilai yang tersimpan di kode. Jika unduhan gagal atau checksum berbeda, skrip berhenti sebelum mengganti model yang terpasang. [Skrip dan checksum](scripts/download_models.py)
+Ketiga file Joblib tersedia di [GitHub Release ai-models-v1](https://github.com/alventendrawan123/agentris/releases/tag/ai-models-v1). Konfigurasi ambang intent sudah disertakan di Git. Dari `apps/ai-service`, jalankan `python scripts/download_models.py` dengan Python 3.13. Skrip memeriksa SHA-256 setiap file terhadap nilai yang tersimpan di kode. Jika unduhan gagal atau checksum berbeda, skrip berhenti sebelum mengganti model yang terpasang. [Skrip dan checksum](scripts/download_models.py)
 
 ## Struktur folder
 
@@ -153,15 +154,64 @@ Kolom **API lokal** berasal dari prediksi `POST /sentiment` dengan `sentiment_mo
 
 Uji eksternal berisi **49 ulasan positif dan 1 negatif**. Model aktif mengenali satu-satunya ulasan negatif, sehingga bukti untuk kelas negatif pada pelanggan nyata masih terbatas. SHA-256 `sentiment_model.joblib` yang menghasilkan kolom API lokal adalah `0422d7ddaf5cff610021eb8b7857140e70e0b67d1f7ca250d90f7bace8dd6362`. [Pembagian dataset V6](../../data-science/datasets/sentiment/SPLIT.md)
 
+### `GET /v1/forecast`
+
+Endpoint internal untuk menyajikan saran jumlah porsi harian (`prediksi_porsi` bilangan bulat `>= 0`) bagi 23 menu warung. Endpoint ini disiapkan untuk dipanggil Backend Express pada fitur kartu saran belanja besok (`#42`) dan terdokumentasi di [Kontrak API](../../docs/API_CONTRACT.md#65-forecast-penjualan-harian-per-menu-untuk-kartu-saran-belanja-besok-42).
+
+- **Autentikasi:** Wajib menyertakan header `X-API-Key` yang cocok dengan `AI_INTERNAL_API_KEY` di `.env` (tanpa atau salah kunci mengembalikan `401 UNAUTHORIZED`).
+- **Query opsional:** `tanggal` dengan format `YYYY-MM-DD`. Jika dikosongkan, endpoint otomatis memakai tanggal **besok menurut WIB (`Asia/Jakarta`)**. Format atau tanggal tidak sah mengembalikan `422 VALIDATION_ERROR`.
+- **Cache:** Respons di-cache di memori per tanggal target untuk model aktif karena hasil prediksi tidak berubah sepanjang hari yang sama.
+- **Fallback:** Jika `models/forecast_model.joblib` belum tersedia atau gagal dimuat saat startup, endpoint mengembalikan `503 MODEL_NOT_READY`.
+
+Contoh permintaan:
+
+```http
+GET /v1/forecast?tanggal=2026-11-01
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Contoh respons `200 OK` (dipotong untuk ringkasan; respons penuh berisi 23 menu):
+
+```json
+{
+  "tanggal": "2026-11-01",
+  "hari": "Minggu",
+  "model": "random_forest_mae",
+  "sumber_data": "sintetis",
+  "last_observed_date": "2026-10-31",
+  "catatan_data": "Prediksi berbasis data penjualan sintetis hingga 2026-10-31; gunakan sebagai acuan awal sebelum transaksi nyata terkumpul minimal 4-8 minggu.",
+  "total_porsi": 22,
+  "predictions": [
+    { "menu_id": "M001", "nama_menu": "Soto ayam", "kategori": "Soto", "prediksi_porsi": 4 },
+    { "menu_id": "M012", "nama_menu": "Teh es", "kategori": "Minuman", "prediksi_porsi": 4 },
+    { "menu_id": "M014", "nama_menu": "Jeruk es", "kategori": "Minuman", "prediksi_porsi": 3 }
+  ]
+}
+```
+
+#### Melatih model forecast
+
+Jalankan di PowerShell dari folder `apps/ai-service`:
+
+```powershell
+# Latih dan evaluasi model forecast -> menulis models/forecast_model.joblib & reports/forecast_evaluation.json
+.\.venv\Scripts\python.exe training\train_forecast.py --verbose
+```
+
+Setelah model dilatih dan server FastAPI dimulai ulang, endpoint `GET /v1/forecast` dapat dicoba langsung melalui [Swagger lokal](http://127.0.0.1:8000/docs) dengan menekan tombol **Authorize** dan mengisi header `X-API-Key` sesuai `AI_INTERNAL_API_KEY`.
+
+Ringkasan lengkap perbandingan Baseline MA-7 vs model ML, uji ablasi fitur, dan keterbatasan data tersedia di [README Data Science](../../data-science/README.md#model-forecast-penjualan-harian-per-menu-36) dan [reports/forecast_evaluation.json](reports/forecast_evaluation.json).
+
 ### Kode galat
 
 Respons galat memuat `error.code` dan `error.message`.
 
 | HTTP | `error.code` | Kondisi |
 | :--- | :--- | :--- |
-| `422` | `VALIDATION_ERROR` | Input tidak valid |
+| `401` | `UNAUTHORIZED` | Header `X-API-Key` tidak ada atau tidak cocok (`GET /v1/forecast`) |
+| `422` | `VALIDATION_ERROR` | Input atau format `tanggal` tidak valid |
 | `503` | `MODEL_NOT_READY` | Model belum berhasil dimuat |
-| `500` | `INTERNAL_ERROR` | Klasifikasi gagal |
+| `500` | `INTERNAL_ERROR` | Prediksi atau pemrosesan gagal |
 
 ## Dataset dan preprocessing
 

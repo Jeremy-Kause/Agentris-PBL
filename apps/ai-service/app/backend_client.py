@@ -93,7 +93,7 @@ def get_tools_manifest():
 
 
 def execute_read_tool(tool, arguments=None):
-    if tool != "get_menus":
+    if tool not in {"get_menus", "get_recap"}:
         raise BackendClientError(
             "READ tool tidak didukung"
         )
@@ -135,3 +135,33 @@ def get_menus(search=None, kategori=None):
         )
 
     return response["result"]
+
+# Mengambil hasil rekap dari backend
+def get_recap(arguments):
+    response = execute_read_tool(
+        "get_recap",
+        arguments,
+    )
+
+    if (
+        not isinstance(response, dict)
+        or response.get("tool") != "get_recap"
+        or not isinstance(
+            response.get("result"), dict
+        )
+    ):
+        raise BackendClientError(
+            "Respons rekap tidak valid"
+        )
+
+    result = response["result"]
+
+    if (
+        result.get("metric") != arguments.get("metric")
+        or not isinstance(result.get("filter"), dict)
+    ):
+        raise BackendClientError(
+            "Respons rekap tidak sesuai permintaan"
+        )
+
+    return result
