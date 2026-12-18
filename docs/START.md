@@ -29,8 +29,9 @@ agentris/
 │   │   └── src/
 │   │       ├── apis/                   # SATU-SATUNYA folder untuk Axios & pemanggilan HTTP ke Backend
 │   │       ├── context/                # React Context global (mis. AuthProvider.jsx)
-│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Ulasan, Login, Registration, NotFound)
+│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Panduan, Login, NotFound)
 │   │       ├── components/
+│   │       │   ├── akun/               # Daftar akun & StaffFormModal (halaman Kelola Akun)
 │   │       │   ├── auth/               # Komponen form & route guard (ProtectedRoute, GuestRoute, dll.)
 │   │       │   ├── catatan/            # Fitur pencatatan (pemasukan/ & pengeluaran/)
 │   │       │   ├── chatbot/            # UI Floating ChatBot & ChatConfirmation
@@ -38,12 +39,14 @@ agentris/
 │   │       │   ├── dashboard/          # Grafik Recharts, Terlaris, RecentTransactions, ReviewSentiment
 │   │       │   ├── layout/             # Navigation & PageLayout
 │   │       │   ├── menu/               # Tabel katalog, MenuFormModal, dialog hapus menu
+│   │       │   ├── panduan/            # Topik panduan (accordion), contoh kalimat chat, Onboarding
 │   │       │   ├── riwayat/            # Daftar riwayat, EditTransactionModal, dialog hapus
 │   │       │   ├── ulasan/             # Ringkasan rating, kartu & modal ulasan
 │   │       │   └── ui/                 # KHUSUS komponen primitif shadcn/ui
 │   │       ├── hooks/                  # Custom React hooks (useRemoteData, useMenus, useCatatanData, useUlasanData, dll.)
+│   │       ├── assets/                 # Gambar yang di-import komponen (panduan/)
 │   │       ├── lib/                    # Utilitas teknis ringan (utils.js / cn, authConfig.js)
-│   │       ├── utils/                  # Helper murni (date, formatRupiah, periodFilter, channels, reviews, constants)
+│   │       ├── utils/                  # Helper murni (date, formatRupiah, periodFilter, channels, reviews, constants, panduan)
 │   │       ├── App.jsx
 │   │       ├── index.css
 │   │       └── main.jsx
@@ -68,7 +71,7 @@ agentris/
 │   │       ├── cache/                  # Modul caching opsional
 │   │       └── services/               # SEMUA fitur/domain Backend WAJIB berada di sini (pola 4 lapisan + docs/README.md):
 │   │           ├── Authentication/     # routes/ | validation/ | controller/ | repositories/ (login, refreshToken, logout)
-│   │           ├── Users/              # routes/ | validation/ | controller/ | repositories/ (register, getMe)
+│   │           ├── Users/              # routes/ | validation/ | controller/ | repositories/ (getUsers, createStaff, getMe)
 │   │           ├── Menus/              # routes/ | validation/ | controller/ | repositories/
 │   │           ├── Catatan/            # routes/ | validation/ | controller/ | repositories/
 │   │           ├── Dashboard/          # routes/ | validation/ | controller/ | repositories/
@@ -77,7 +80,7 @@ agentris/
 │   │
 │   └── ai-service/                     # [AE — AI SERVICE ONLY] Python + FastAPI + scikit-learn
 │       ├── app/                        # main.py, preprocessing.py, schemas.py
-│       ├── models/                     # intent_config.json (*.joblib / *.pkl dibagikan via Google Drive, di-ignore Git)
+│       ├── models/                     # intent_config.json dan model aktif dari GitHub Release
 │       ├── training/                   # augment.py, train_intent.py
 │       ├── README.md                   # Panduan setup, API AI, & evaluasi model
 │       └── requirements.txt
@@ -136,21 +139,21 @@ Aturan berikut dibuat agar kode tetap terpisah rapi antara **Client**, **Server*
 
 ### C. Panduan Cepat Penempatan File Saat Menambah Fitur
 
-Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
+Contoh nyata jika mengerjakan fitur **Login & Akun (`Authentication` & `Users`)**:
 
 - **Di Backend (`apps/server`) — dipisah per tanggung jawab (`Users/`, `Authentication/`, & `security/`):**
   1. `apps/server/src/security/tokenManager.js` & `cookieOptions.js` → generate/verify JWT & opsi cookie `HttpOnly`
-  2. `apps/server/src/services/Users/` → `register` (`POST /auth/register`) & `getMe` (`GET /auth/me`)
+  2. `apps/server/src/services/Users/` → `getUsers` & `createStaff` (`GET`/`POST /users`, khusus `owner`) & `getMe` (`GET /auth/me`)
   3. `apps/server/src/services/Authentication/` → `login` (`POST /auth/login`), `refreshToken` (`POST /auth/refresh`), & `logout` (`POST /auth/logout`)
   4. Daftarkan kedua router tersebut di `apps/server/src/routes/index.js` (`router.use('/', userRoutes)` & `router.use('/', authRoutes)`).
 
 - **Di Frontend (`apps/client`) — hanya UI, state, & pemanggilan HTTP (tanpa penyimpanan token):**
   1. `apps/client/src/apis/axiosClient.js` → instance Axios (`withCredentials: true`) & auto-refresh cookie saat `401`
-  2. `apps/client/src/apis/authApi.js` → fungsi `loginRequest`, `registerRequest`, `refreshRequest`, `logoutRequest`, `getProfileRequest`
+  2. `apps/client/src/apis/authApi.js` → fungsi `loginRequest`, `refreshRequest`, `logoutRequest`, `getProfileRequest` (akun staf di `userApi.js`)
   3. `apps/client/src/context/AuthProvider.jsx` & `src/hooks/useAuth.js` → state sesi user via `GET /api/auth/me`
-  4. `apps/client/src/hooks/useLoginForm.js` & `useRegistrationForm.js` → state & submit form auth
+  4. `apps/client/src/hooks/useLoginForm.js` & `useUserAccounts.js` → state & submit form login, daftar & tambah akun staf
   5. `apps/client/src/components/auth/*` → komponen form auth, `ProtectedRoute`, `GuestRoute`
-  6. `apps/client/src/pages/Login.jsx` & `src/pages/Registration.jsx` → halaman Login & Register
+  6. `apps/client/src/pages/Login.jsx` & `src/pages/Akun.jsx` → halaman Login & Kelola Akun (khusus `owner`)
 
 ---
 
@@ -177,6 +180,7 @@ Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
 | **`apps/server/.env`** | `PORT` | Port Express server, mis. `3000` |
 | **`apps/server/.env`** | `CLIENT_URL` | Origin Frontend untuk CORS, mis. `http://localhost:5173` |
 | **`apps/server/.env`** | `AI_SERVICE_URL` | URL internal FastAPI AI Service, mis. `http://localhost:8000` |
+| **`apps/server/.env` dan `apps/ai-service/.env`** | `AI_INTERNAL_API_KEY` | Secret yang sama untuk header `X-API-Key` antar-server |
 | **`apps/server/.env`** | `TRUST_PROXY_HOPS` | Jumlah proxy di depan server saat deploy agar batas percobaan login memakai IP asli pengguna; `0` saat lokal |
 | **`apps/server/.env`** | `DATABASE_URL` | Connection string PostgreSQL untuk Prisma ORM 7 |
 | **`apps/server/.env`** | `ACCESS_TOKEN_KEY` | Secret key untuk access token JWT |
@@ -184,7 +188,8 @@ Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
 | **`apps/server/.env`** | `ACCESS_TOKEN_AGE` | Masa berlaku access token, mis. `1h` |
 | **`apps/server/.env`** | `REFRESH_TOKEN_AGE` | Masa berlaku refresh token, mis. `7d` |
 | **`apps/server/.env`** | `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` | Data akun pemilik untuk `npm run prisma:seed` (password minimal 8 karakter) |
-| **`apps/ai-service/.env`** | *(sesuai kebutuhan AE)* | API key LLM (mis. `GEMINI_API`) untuk ekstraksi draft di sisi AI Service |
+| **`apps/ai-service/.env`** | `GEMINI_API_KEY` | API key Gemini untuk ekstraksi draft |
+| **`apps/ai-service/.env`** | `BACKEND_API_URL` | Base URL backend dengan path `/api` untuk membaca katalog |
 
 ---
 
@@ -271,10 +276,11 @@ Aktifkan virtual environment:
 Install dependensi dan jalankan FastAPI:
 ```bash
 pip install -r requirements.txt
+python scripts/download_models.py
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-> Untuk menyiapkan file model `.joblib` / training ulang & detail endpoint Swagger (`/docs`), lihat [apps/ai-service/README.md](../apps/ai-service/README.md).
+> Panduan ai-service menjelaskan pengisian `.env`, pengujian endpoint dengan `X-API-Key`, dan deploy Render. [README ai-service](../apps/ai-service/README.md)
 
 ---
 

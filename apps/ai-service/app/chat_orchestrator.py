@@ -17,7 +17,7 @@ _READ_DOMAIN_HINT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-_REKAP_READ_TOOLS = {"get_transactions", "get_sentiment_summary"}
+_REKAP_READ_TOOLS = {"get_recap", "get_transactions", "get_sentiment_summary"}
 
 
 def route_before_manifest(

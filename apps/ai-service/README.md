@@ -10,8 +10,9 @@ Sebelum memakai Agentris, Pak Tommy mencatat penjualan Soto Batok & Penyetan Pak
 | :--- | :--- | :--- |
 | `POST /classify` | Intent v5, TF-IDF kata dan karakter, augmentasi, `sublinear_tf=True`, Logistic Regression `C=10`. Ambang konfirmasi 0,66. | `intent_model.joblib` dan [intent_config.json](models/intent_config.json) dari proses training yang sama |
 | `POST /sentiment` | Sentimen V6 gabungan, ambang positif 0,51940 (dibulatkan). | `sentiment_model.joblib` |
+| `GET /v1/forecast` | Forecast penjualan harian per menu, Random Forest Regressor (MAE), Test MAE `0,8758` porsi vs Baseline MA-7 `0,9876` (`-11,3%`). | `forecast_model.joblib` |
 
-**Unduhan model ML di Google Drive.** Tautan unduh belum tersedia. Akses untuk `capstone@student.devacademy.id` belum terverifikasi. Paket untuk menjalankan kedua endpoint memerlukan tiga file pada tabel. Selama tautan belum tersedia, ketiganya dapat dibuat melalui langkah training di bawah.
+Ketiga file Joblib tersedia di [GitHub Release ai-models-v1](https://github.com/alventendrawan123/agentris/releases/tag/ai-models-v1). Konfigurasi ambang intent sudah disertakan di Git. Dari `apps/ai-service`, jalankan `python scripts/download_models.py` dengan Python 3.13. Skrip memeriksa SHA-256 setiap file terhadap nilai yang tersimpan di kode. Jika unduhan gagal atau checksum berbeda, skrip berhenti sebelum mengganti model yang terpasang. [Skrip dan checksum](scripts/download_models.py)
 
 ## Struktur folder
 
@@ -45,7 +46,14 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
    venv\Scripts\activate.bat
    ```
 
-2. **Siapkan model.** Letakkan ketiga file pada tabel di atas di `apps/ai-service/models/`. Untuk membuatnya dari dataset repo, ikuti [training intent](#menjalankan-ulang-training) dan [training sentimen V6 gabungan](#melatih-dan-mengevaluasi-v6-gabungan).
+2. **Unduh model dan isi konfigurasi.**
+
+   ```powershell
+   .\venv\Scripts\python.exe scripts\download_models.py
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
+   ```
+
+   Isi `AI_INTERNAL_API_KEY` dengan satu secret acak yang sama di `apps/ai-service/.env` dan `apps/server/.env`. Untuk membuat key lokal baru, jalankan `python -c "import secrets; print(secrets.token_hex(32))"` di terminal pribadi. Untuk chat transaksi, isi juga `GEMINI_API_KEY` dan `BACKEND_API_URL` di ai-service.
 
 3. **Jalankan FastAPI.** Dari `apps/ai-service`, jalankan perintah berikut.
 
@@ -55,9 +63,18 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
 
    Jika `venv` sudah aktif, kamu juga bisa menjalankan `python -m uvicorn app.main:app`. API memuat model dan ambang konfirmasi saat mulai. Mulai ulang API setelah mengganti file model atau konfigurasi.
 
-4. **Coba model lewat Swagger.** Pilih `POST /classify` untuk intent chat atau `POST /sentiment` untuk ulasan. Klik **Try it out**, isi JSON sesuai contoh di bawah, lalu klik **Execute**. [Buka Swagger lokal](http://127.0.0.1:8000/docs)
+4. **Coba model.** Di Postman lokal, kirim `POST http://127.0.0.1:8000/classify` atau `/sentiment` dengan body JSON dari contoh di bawah. Tambahkan header `X-API-Key` dengan nilai `AI_INTERNAL_API_KEY`. Hanya `GET /health` yang dapat diakses tanpa key. Aturan ini juga berlaku pada `/docs` dan `/openapi.json`.
+
+## Deploy ke Render
+
+1. Di dashboard Render, pilih **New → Blueprint**, hubungkan repo dan pilih branch yang memuat [render.yaml](../../render.yaml). Blueprint membuat web service Free dari `apps/ai-service` dengan Python 3.13.2. Build memasang dependensi lalu mengunduh dan memverifikasi kedua model. Start command menjalankan `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. [Panduan FastAPI di Render](https://render.com/docs/deploy-fastapi)
+2. Saat pembuatan, isi `GEMINI_API_KEY` dan `BACKEND_API_URL` di Render. Gunakan URL HTTPS backend produksi beserta path `/api` agar chat dapat membaca katalog menu. Blueprint mengatur `GEMINI_MODEL` dan membuat `AI_INTERNAL_API_KEY` acak untuk produksi. Nilai key dapat diambil dari **Environment** pada service. [Konfigurasi secret Blueprint](https://render.com/docs/blueprint-spec#setting-environment-variables)
+3. Setelah deploy, buka `GET /health` pada URL yang diberikan Render. Uji `POST /classify` dan `POST /sentiment` dengan header dan contoh di bawah. Keduanya harus memberi HTTP 200. Ulangi tanpa header dan pastikan HTTP 401.
+4. Lewat chat pribadi ke FS, kirim URL dasar Render sebagai `AI_SERVICE_URL` serta nilai `AI_INTERNAL_API_KEY`. FS memasang keduanya pada **backend** lalu me-restart backend. Uji chat dan ulasan melalui aplikasi. Simpan nilai key di pengelola secret atau file `.env` lokal yang diabaikan Git.
 
 ## Dokumentasi API
+
+Semua permintaan selain `GET /health` memerlukan header `X-API-Key`. Responsnya HTTP 401 untuk key yang hilang atau salah dan HTTP 503 bila `AI_INTERNAL_API_KEY` di ai-service belum diisi.
 
 ### `GET /health`
 
@@ -89,7 +106,7 @@ Nilai `perlu_konfirmasi` menjadi `true` ketika `confidence` lebih rendah dari am
 
 Endpoint menerima 1–50 ulasan di dalam `reviews`. Setiap ulasan memerlukan `id` dan `text` sepanjang 1–2.000 karakter. Model memilih label `positif` jika probabilitas positif melebihi ambang yang tersimpan dalam Joblib. Respons mengikuti urutan input. Nilai `confidence` adalah probabilitas kelas yang dipilih, dan `netral` selalu 0 karena model memakai dua kelas. [Kontrak API sentimen](../../docs/API_CONTRACT.md#64-analisis-sentimen-ulasan-untuk-halaman-ulasan--kartu-sentimen-dashboard)
 
-Di Swagger, buka `POST /sentiment`, klik **Try it out**, tempel JSON berikut, lalu klik **Execute**. Model memberi satu label per teks. Untuk mencoba ulasan “sotonya enak, tapi tidak ada tempat parkir”, contoh ini mengirim kedua opini sebagai dua entri terpisah. [Buka Swagger lokal](http://127.0.0.1:8000/docs)
+Kirim JSON berikut ke `POST /sentiment` dengan header yang sama. Model memberi satu label per teks. Untuk mencoba ulasan “sotonya enak, tapi tidak ada tempat parkir”, contoh ini mengirim kedua opini sebagai dua entri terpisah.
 
 ```json
 {
@@ -137,15 +154,64 @@ Kolom **API lokal** berasal dari prediksi `POST /sentiment` dengan `sentiment_mo
 
 Uji eksternal berisi **49 ulasan positif dan 1 negatif**. Model aktif mengenali satu-satunya ulasan negatif, sehingga bukti untuk kelas negatif pada pelanggan nyata masih terbatas. SHA-256 `sentiment_model.joblib` yang menghasilkan kolom API lokal adalah `0422d7ddaf5cff610021eb8b7857140e70e0b67d1f7ca250d90f7bace8dd6362`. [Pembagian dataset V6](../../data-science/datasets/sentiment/SPLIT.md)
 
+### `GET /v1/forecast`
+
+Endpoint internal untuk menyajikan saran jumlah porsi harian (`prediksi_porsi` bilangan bulat `>= 0`) bagi 23 menu warung. Endpoint ini disiapkan untuk dipanggil Backend Express pada fitur kartu saran belanja besok (`#42`) dan terdokumentasi di [Kontrak API](../../docs/API_CONTRACT.md#65-forecast-penjualan-harian-per-menu-untuk-kartu-saran-belanja-besok-42).
+
+- **Autentikasi:** Wajib menyertakan header `X-API-Key` yang cocok dengan `AI_INTERNAL_API_KEY` di `.env` (tanpa atau salah kunci mengembalikan `401 UNAUTHORIZED`).
+- **Query opsional:** `tanggal` dengan format `YYYY-MM-DD`. Jika dikosongkan, endpoint otomatis memakai tanggal **besok menurut WIB (`Asia/Jakarta`)**. Format atau tanggal tidak sah mengembalikan `422 VALIDATION_ERROR`.
+- **Cache:** Respons di-cache di memori per tanggal target untuk model aktif karena hasil prediksi tidak berubah sepanjang hari yang sama.
+- **Fallback:** Jika `models/forecast_model.joblib` belum tersedia atau gagal dimuat saat startup, endpoint mengembalikan `503 MODEL_NOT_READY`.
+
+Contoh permintaan:
+
+```http
+GET /v1/forecast?tanggal=2026-11-01
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Contoh respons `200 OK` (dipotong untuk ringkasan; respons penuh berisi 23 menu):
+
+```json
+{
+  "tanggal": "2026-11-01",
+  "hari": "Minggu",
+  "model": "random_forest_mae",
+  "sumber_data": "sintetis",
+  "last_observed_date": "2026-10-31",
+  "catatan_data": "Prediksi berbasis data penjualan sintetis hingga 2026-10-31; gunakan sebagai acuan awal sebelum transaksi nyata terkumpul minimal 4-8 minggu.",
+  "total_porsi": 22,
+  "predictions": [
+    { "menu_id": "M001", "nama_menu": "Soto ayam", "kategori": "Soto", "prediksi_porsi": 4 },
+    { "menu_id": "M012", "nama_menu": "Teh es", "kategori": "Minuman", "prediksi_porsi": 4 },
+    { "menu_id": "M014", "nama_menu": "Jeruk es", "kategori": "Minuman", "prediksi_porsi": 3 }
+  ]
+}
+```
+
+#### Melatih model forecast
+
+Jalankan di PowerShell dari folder `apps/ai-service`:
+
+```powershell
+# Latih dan evaluasi model forecast -> menulis models/forecast_model.joblib & reports/forecast_evaluation.json
+.\.venv\Scripts\python.exe training\train_forecast.py --verbose
+```
+
+Setelah model dilatih dan server FastAPI dimulai ulang, endpoint `GET /v1/forecast` dapat dicoba langsung melalui [Swagger lokal](http://127.0.0.1:8000/docs) dengan menekan tombol **Authorize** dan mengisi header `X-API-Key` sesuai `AI_INTERNAL_API_KEY`.
+
+Ringkasan lengkap perbandingan Baseline MA-7 vs model ML, uji ablasi fitur, dan keterbatasan data tersedia di [README Data Science](../../data-science/README.md#model-forecast-penjualan-harian-per-menu-36) dan [reports/forecast_evaluation.json](reports/forecast_evaluation.json).
+
 ### Kode galat
 
 Respons galat memuat `error.code` dan `error.message`.
 
 | HTTP | `error.code` | Kondisi |
 | :--- | :--- | :--- |
-| `422` | `VALIDATION_ERROR` | Input tidak valid |
+| `401` | `UNAUTHORIZED` | Header `X-API-Key` tidak ada atau tidak cocok (`GET /v1/forecast`) |
+| `422` | `VALIDATION_ERROR` | Input atau format `tanggal` tidak valid |
 | `503` | `MODEL_NOT_READY` | Model belum berhasil dimuat |
-| `500` | `INTERNAL_ERROR` | Klasifikasi gagal |
+| `500` | `INTERNAL_ERROR` | Prediksi atau pemrosesan gagal |
 
 ## Dataset dan preprocessing
 

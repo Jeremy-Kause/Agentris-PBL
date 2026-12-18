@@ -115,13 +115,16 @@ model ChatLog {
   actionId         String?  @unique @map("action_id") @db.VarChar(36)
   userId           String   @map("user_id") @db.VarChar(20)
   pesanUser        String   @map("pesan_user") @db.Text
-  intent           String   @db.VarChar(30)
-  confidence       Float    @db.Real
+  intent           String?  @db.VarChar(30)
+  confidence       Float?   @db.Real
   responseType     String   @default("reply") @map("response_type") @db.VarChar(20)
   statusKonfirmasi String   @default("none") @map("status_konfirmasi") @db.VarChar(20)
   draftPayload     Json?    @map("draft_payload") @db.JsonB
   balasanAi        String   @map("balasan_ai") @db.Text
   refTransaksiId   String?  @map("ref_transaksi_id") @db.VarChar(36)
+  status           String   @default("sukses") @db.VarChar(20)
+  kodeError        String?  @map("kode_error") @db.VarChar(30)
+  durasiMs         Int?     @map("durasi_ms")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

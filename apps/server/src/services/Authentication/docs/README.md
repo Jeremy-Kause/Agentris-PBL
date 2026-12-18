@@ -2,7 +2,7 @@
 
 Spesifikasi API modul **Autentikasi Sesi (`Authentication`)** pada `apps/server/src/services/Authentication`. Dokumen ini adalah **acuan utama** modul; implementasi kode wajib mengikuti isinya. Konvensi umum dan peta seluruh endpoint ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../../../../../docs/API_CONTRACT.md), sedangkan skema tabel ada di [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../../../../../docs/DATABASE_SCHEMA.md).
 
-> **Catatan Ruang Lingkup:** Modul `Authentication` menangani siklus sesi login (`POST /api/auth/login`), pembaruan access token (`POST /api/auth/refresh`), dan logout (`POST /api/auth/logout`). Pendaftaran akun (`POST /api/auth/register`) dan pengambilan profil pengguna (`GET /api/auth/me`) dikelola oleh modul [`services/Users`](../../Users/docs/README.md).
+> **Catatan Ruang Lingkup:** Modul `Authentication` menangani siklus sesi login (`POST /api/auth/login`), pembaruan access token (`POST /api/auth/refresh`), dan logout (`POST /api/auth/logout`). Pengelolaan akun (`GET`/`POST /api/users`) dan pengambilan profil pengguna (`GET /api/auth/me`) dikelola oleh modul [`services/Users`](../../Users/docs/README.md).
 
 ---
 

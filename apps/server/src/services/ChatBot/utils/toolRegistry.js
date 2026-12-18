@@ -1,6 +1,50 @@
 import { CHANNELS, DEFAULT_CHANNEL, SUMBER_DATA } from "../../../utils/channels.js";
 
 const tools = [
+    {
+    name: "get_recap",
+    type: "read",
+    requiresConfirmation: false,
+    allowedRoles: ["owner", "staff"],
+    description:
+      "Mengambil rekap keuangan, pemasukan, pengeluaran, sisa pemasukan, menu terlaris, dan sentimen berdasarkan data resmi database.",
+    parameters: {
+      type: "object",
+      properties: {
+        metric: {
+          type: "string",
+          enum: [
+            "ringkasan",
+            "pemasukan",
+            "pengeluaran",
+            "untung_kotor",
+            "top_menu",
+            "sentimen",
+          ],
+        },
+        period: {
+          type: "string",
+          enum: [
+            "hari",
+            "minggu",
+            "bulan",
+            "tahun",
+            "custom",
+          ],
+        },
+        startDate: {
+          type: "string",
+          description: "Tanggal awal YYYY-MM-DD",
+        },
+        endDate: {
+          type: "string",
+          description: "Tanggal akhir YYYY-MM-DD",
+        },
+      },
+      required: ["metric", "period"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "get_menus",
     type: "read",

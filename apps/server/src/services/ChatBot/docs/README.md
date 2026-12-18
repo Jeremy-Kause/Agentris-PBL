@@ -2,26 +2,28 @@
 
 Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Calling** pada `apps/server/src/services/ChatBot`. Dokumen ini adalah **acuan utama** modul bagi tim Backend, Frontend, dan Tim AI; implementasi kode wajib mengikuti isinya. Konvensi umum dan peta seluruh endpoint ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../../../../../docs/API_CONTRACT.md), sedangkan skema tabel ada di [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../../../../../docs/DATABASE_SCHEMA.md).
 
-> **Status: `Aktif` (3 Tools Aktif, Tanpa Riwayat DB).** Endpoint `/api/chat`, `/api/chat/confirm`, `/api/chat/tools`, dan `/api/chat/tools/execute` sudah **aktif** dan terdaftar di [src/routes/index.js](../../../routes/index.js) dengan 3 tool terimplementasi (`get_menus`, `create_penjualan`, `create_pengeluaran`), sedangkan `GET /api/chat/history` tetap berstatus `Ditunda`. Frontend ([chatApi.js](../../../../../client/src/apis/chatApi.js), [useChatBot.js](../../../../../client/src/hooks/useChatBot.js)) sudah terintegrasi memanggil `POST /api/chat` dan `POST /api/chat/confirm`. Riwayat percakapan berjalan 1 sesi di state Frontend (hilang saat refresh) tanpa menyimpan ke database, sedangkan draft konfirmasi aksi (`actionId`) disimpan sementara di memori server (`Map` + TTL 15 menit).
-
+> **Status implementasi:** Endpoint pesan, konfirmasi, riwayat, katalog tool, dan eksekusi READ telah diimplementasikan. Backend menyimpan riwayat dan draft di tabel `chat_logs`. Manifest memuat `get_menus`, `get_recap`, `create_penjualan`, dan `create_pengeluaran`.
+>
+> **Catatan cakupan:** Bagian 1–7 tetap memuat rancangan kontrak awal tim, termasuk contoh fitur yang belum diimplementasikan. Status implementasi aktual dan kontrak tambahan fitur rekap dijelaskan pada Bagian 8.
 ---
 
 ## 1. Ringkasan Modul & Arsitektur
 
 - **Base URL (Development):** `http://localhost:3000/api`
-- **Prefix Route:** `/chat` (terdaftar aktif di [src/routes/index.js](../../../routes/index.js))
+- **Prefix Route:** `/chat` (terdaftar di [src/routes/index.js](../../../routes/index.js)).
 - **Peran Backend:** Gerbang aman Frontend ↔ AI Service, **penyedia katalog & eksekutor *READ tools*** bagi tim AI, validator otoritas data (role, harga resmi, ID `nanoid`), serta eksekutor akhir *WRITE tools* setelah konfirmasi pengguna.
-- **Penyimpanan Draft Sementara (Masa Testing):** `Map` di memori server dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) dan masa berlaku **15 menit** (otomatis terhapus saat kedaluwarsa atau server restart). Pada tahap berikutnya saat riwayat persisten diaktifkan, penyimpanan ini dapat dipindahkan ke tabel `chat_logs` di [prisma/schema.prisma](../../../../prisma/schema.prisma).
+- **Penyimpanan Draft:** tabel `chat_logs` ([prisma/schema.prisma](../../../../prisma/schema.prisma)) dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) di kolom `action_id`, isi draft di `draft_payload`, dan status di `status_konfirmasi`. Draft berlaku **15 menit** sejak dibuat dan tetap bisa dikonfirmasi walau server restart.
+- **Log & Riwayat Chat:** setiap pesan yang lolos validasi dicatat satu baris di `chat_logs`, baik berhasil maupun gagal: pesan, intent, confidence, balasan, `status` (`sukses`/`gagal`), `kode_error`, dan `durasi_ms`. Riwayat ini dibaca kembali lewat `GET /api/chat/history`.
 - **Integrasi AI Service:** Backend meneruskan pesan ke `POST ${AI_SERVICE_URL}/chat`, sedangkan AI Service mengambil daftar tool dari `GET /api/chat/tools` dan mengeksekusi *READ tools* melalui `POST /api/chat/tools/execute`.
 
 ### Struktur Lapisan
 | Lapisan | File | Tanggung Jawab |
 | :--- | :--- | :--- |
-| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
-| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, dan `toolExecuteSchema`. |
-| **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
-| **Utils** | [utils/toolRegistry.js](../utils/toolRegistry.js), [utils/toolExecutor.js](../utils/toolExecutor.js), [utils/draftStore.js](../utils/draftStore.js), [utils/aiChatClient.js](../utils/aiChatClient.js), [utils/internalAuth.js](../utils/internalAuth.js) | Definisi tools aktif dalam JSON Schema (3 tools aktif dari rancangan 12 tools), eksekutor read/write ke repository modul terkait, penyimpanan draft sementara (`Map` + TTL 15 menit), klien HTTP ke AI Service (`X-API-Key`, timeout 60 detik), dan middleware autentikasi internal `X-API-Key`. |
-| **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Adapter akses lintas repository (`Menus`, `Catatan`, `Ulasan`) serta persiapan persistensi `chat_logs` pada tahap berikutnya. |
+| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`, `/chat/history`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
+| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, `chatHistoryQuerySchema`, dan `toolExecuteSchema`. |
+| **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`, `getChatHistory`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
+| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/aiChatClient.js`, `utils/recapService.js` | Registrasi dan eksekusi tool, komunikasi dengan AI Service, serta perhitungan rekap menggunakan data Dashboard. |
+| **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Akses tabel `chat_logs` (log, draft, riwayat) dan adapter lintas repository (`Menus`, `Catatan`, `Ulasan`). |
 
 ---
 
@@ -49,6 +51,14 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 
 ### Alur Kerja ChatBot (READ vs WRITE)
 
+Diagram dan alur berikut menggambarkan rancangan umum
+READ dan WRITE tool. Beberapa tool yang disebutkan
+masih merupakan bagian dari rancangan awal tim.
+
+Alur aktual fitur rekap menggunakan hybrid parameter
+extraction dan deterministic formatter sebagaimana
+dijelaskan pada Bagian 8.7.
+
 1. **Alur READ (Pertanyaan informasi menu, catatan/riwayat, atau kondisi sentimen):**
    - AI Service mengambil daftar tool dari `GET /api/chat/tools`.
    - Saat user bertanya di `POST /api/chat`, AI Service menentukan *read tool* yang sesuai lalu memanggil `POST /api/chat/tools/execute` ke Backend.
@@ -56,7 +66,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 2. **Alur WRITE (Perintah tambah/ubah/hapus menu atau catatan transaksi):**
    - Bila butuh mencari ID menu atau ID transaksi terlebih dahulu, AI Service boleh memanggil *read tool* (`get_menus` / `get_transactions`) lewat `POST /api/chat/tools/execute`.
    - Setelah menyusun payload sesuai standar kontrak API, AI Service **berhenti** dan mengembalikan `{ type: "tool_call", reply, tool: { name, arguments } }` ke Backend.
-   - Backend mengecek role, memvalidasi payload & database, menghitung ulang nominal resmi, menyimpan draft di memori (`ACT-XXXXXXXX`, TTL 15 menit), lalu mengirim `{ status: "success", message, data: { reply, confirmation } }` ke Frontend untuk ditampilkan di `ChatConfirmation.jsx`.
+   - Backend mengecek role, memvalidasi payload & database, menghitung ulang nominal resmi, menyimpan draft di `chat_logs` (`ACT-XXXXXXXX`, berlaku 15 menit), lalu mengirim `{ status: "success", message, data: { reply, confirmation } }` ke Frontend untuk ditampilkan di `ChatConfirmation.jsx`.
    - User menekan **Konfirmasi** (`decision: "approved"`) atau **Batal** (`decision: "rejected"`) di `POST /api/chat/confirm` → Backend langsung mengeksekusi ke database (atau membatalkan) tanpa memanggil AI Service lagi.
 
 ```mermaid
@@ -69,7 +79,7 @@ sequenceDiagram
 
     Note over AI,BE: Sinkronisasi Katalog Tool
     AI->>BE: GET /api/chat/tools (X-API-Key)
-    BE-->>AI: Manifest tools aktif (saat ini 3 tools) & JSON Schema
+    BE-->>AI: Tool manifest & JSON Schema
 
     User->>BE: POST /api/chat { text } (Cookie accessToken)
     BE->>AI: POST /chat (X-API-Key) { text, referenceDate, userRole }
@@ -93,14 +103,14 @@ sequenceDiagram
         LLM-->>AI: tool_call (WRITE: create/update/delete menu atau catatan)
         AI-->>BE: { type: "tool_call", reply, tool: { name, arguments } }
         BE->>BE: Cek role + validasi Joi + cek DB & hitung harga resmi
-        BE->>BE: Simpan draft sementara di Map (actionId: ACT-XXXXXXXX, TTL 15m)
+        BE->>DB: Simpan draft di chat_logs (actionId: ACT-XXXXXXXX, berlaku 15 menit)
         BE-->>User: 200 { status: "success", message, data: { reply, confirmation } }
         User->>BE: POST /api/chat/confirm { actionId, decision } (Cookie accessToken)
         alt decision = approved
             BE->>DB: Eksekusi mutasi ke Menus / Penjualan / Pengeluaran
             BE-->>User: 201 / 200 { status: "success", message, data: { actionId, tool, status: "approved", reply, result } }
         else decision = rejected
-            BE->>BE: Tandai draft rejected
+            BE->>DB: Tandai draft rejected di chat_logs
             BE-->>User: 200 { status: "success", message, data: { actionId, tool, status: "rejected", reply, result: null } }
         end
     end
@@ -114,13 +124,14 @@ sequenceDiagram
 | :---: | :--- | :--- |
 | `200` | `success` | Pesan chat berhasil diproses (jawaban READ maupun draft WRITE), manifest tool diambil, *read tool* dieksekusi, konfirmasi ditolak (`rejected`), atau aksi `update_*`/`delete_*` berhasil dieksekusi. |
 | `201` | `success` | Konfirmasi disetujui (`decision: "approved"`) untuk aksi pembuatan data baru (`create_menu`, `create_penjualan`, `create_pengeluaran`). |
-| `400` | `fail` | Validasi Joi gagal (`text` kosong/>500 karakter, `decision` di luar `approved`/`rejected`, argumen tool tidak valid, atau rentang tanggal terbalik). |
+| `400` | `fail` | Validasi Joi gagal (`text` kosong/>500 karakter, `decision` di luar `approved`/`rejected`, `page`/`limit` riwayat tidak valid, argumen tool tidak valid, atau rentang tanggal terbalik). |
 | `401` | `fail` | Cookie `accessToken` tidak valid/kedaluwarsa (jalur User), atau header `X-API-Key` tidak ada/salah (jalur Tool Internal). |
 | `403` | `fail` | Pengguna non-`owner` mencoba mengeksekusi aksi menu, pengguna mencoba mengonfirmasi draft milik pengguna lain, atau AI Service mencoba memanggil *write tool* di `/api/chat/tools/execute`. |
 | `404` | `fail` | `actionId` tidak ditemukan atau sudah kedaluwarsa (>15 menit), nama tool tidak terdaftar, atau ID menu/transaksi target tidak ditemukan. |
 | `409` | `fail` | `actionId` sudah pernah diproses sebelumnya, atau nama menu bentrok (*duplicate*) saat eksekusi `create_menu`/`update_menu`. |
 | `500` | `error` | Kesalahan internal server / database yang tidak tertangani. |
-| `503` | `error` | AI Service tidak dapat dihubungi, timeout, atau mengembalikan gangguan layanan. |
+| `503` | `error` | AI Service tidak dapat dihubungi atau error (`data.code: "AI_UNAVAILABLE"`), atau kuota Gemini habis (`data.code: "AI_QUOTA_EXCEEDED"`). |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu `AI_SERVICE_TIMEOUT_MS` (bawaan 30 detik), `data.code: "AI_TIMEOUT"`. |
 
 ---
 
@@ -128,11 +139,11 @@ sequenceDiagram
 
 | Jalur | Fitur | Method | Endpoint | Auth / Role | Status |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` |
-| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` |
+| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken`, owner/staff | `Aktif` |
+| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken`, pemilik draft dan role sesuai tool | `Aktif` |
 | **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Aktif` |
-| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Aktif` |
-| **Tahap Berikutnya** | [Riwayat Chat](#55-riwayat-chat-ditunda--tahap-berikutnya) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` |
+| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key`, khusus read | `Aktif` |
+| **User** | [Riwayat Chat](#55-riwayat-chat) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` |
 
 ---
 
@@ -201,6 +212,19 @@ Mengirim pesan teks pengguna ke asisten Agentris (tanpa session/history pada mas
   }
   ```
 
+  *Menu yang belum dikenali:* jika AI Service mengirim `unmatchedItems`, draft `create_penjualan` tetap dibuat. Menu yang cocok ada di `payload.items`, sisanya di `payload.unknownItems` dan ikut ditulis di `description` dengan tanda "(belum dikenali)". `payload.items` boleh kosong bila semua menu belum dikenali. Draft seperti ini baru bisa disimpan setelah pengguna memilih menu atau menghapus item tersebut (lihat [§5.2](#52-konfirmasi-eksekusi-aksi)).
+  ```json
+  "payload": {
+    "tanggal": "2026-12-18",
+    "namaPembeli": "GoFood",
+    "items": [
+      { "menuId": "M001", "name": "Soto ayam", "quantity": 2, "price": 10000, "subtotal": 20000 }
+    ],
+    "unknownItems": [{ "name": "penyetan lele", "quantity": 1 }],
+    "total": 20000
+  }
+  ```
+
   *Contoh B — Perbarui Menu (`update_menu`, khusus `owner`):*
   ```json
   {
@@ -257,16 +281,30 @@ Mengirim pesan teks pengguna ke asisten Agentris (tanpa session/history pada mas
 - **Penanganan Kegagalan Draft / Role di Backend:**
   - Jika user non-`owner` meminta aksi menu (`create_menu`/`update_menu`/`delete_menu`), Backend tidak membuat draft dan membalas `200 OK` dengan `confirmation: null` serta `reply`: `"Maaf, pengelolaan menu hanya dapat dilakukan oleh akun Owner."` *(atau `403` saat tahap konfirmasi)*.
   - Jika payload `tool_call` dari LLM tidak lolos validasi Joi atau ID menu/transaksi tidak ada di DB, Backend tidak membuat draft rusak dan mengembalikan `200 OK` dengan `confirmation: null` serta `reply` klarifikasi sopan.
+- **Pencatatan:** setiap pesan yang lolos validasi Joi menulis tepat satu baris `chat_logs`: pesan, `intent` & `confidence` dari AI Service, balasan, `status`, `kode_error`, dan `durasi_ms`. Pesan yang ditolak validasi (`400`) tidak diteruskan ke AI Service dan tidak dicatat. Gagal menulis log tidak menggagalkan balasan biasa, tetapi draft wajib tersimpan.
 - **Error Umum:**
   - `400 Bad Request`: `text` kosong atau lebih dari 500 karakter.
   - `401 Unauthorized`: belum login / token tidak valid.
-  - `503 Service Unavailable`: `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }`.
+  - Error AI Service memakai pesan bahasa awam dan menyertakan `data.code` supaya Frontend bisa menawarkan pencatatan manual:
+    | HTTP | `data.code` | Penyebab | `message` |
+    | :---: | :--- | :--- | :--- |
+    | `504` | `AI_TIMEOUT` | AI Service tidak menjawab dalam `AI_SERVICE_TIMEOUT_MS` (bawaan 30 detik). | Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat. |
+    | `503` | `AI_QUOTA_EXCEEDED` | AI Service membalas `429` (kuota Gemini habis). | Asisten sedang terlalu banyak dipakai. Coba lagi nanti, atau catat lewat menu Catat. |
+    | `503` | `AI_UNAVAILABLE` | AI Service mati, membalas `5xx`, atau responsnya tidak dikenali. | Asisten sedang tidak bisa dihubungi. Untuk sementara, catat lewat menu Catat. |
+
+    ```json
+    {
+      "status": "error",
+      "message": "Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat.",
+      "data": { "code": "AI_TIMEOUT" }
+    }
+    ```
 
 ---
 
 ### 5.2 Konfirmasi Eksekusi Aksi
 
-Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di memori sementara Backend. Endpoint ini berjalan **sepenuhnya di Backend** tanpa memanggil AI Service lagi.
+Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di tabel `chat_logs`. Status draft berpindah `pending` → `processing` → `approved` (atau `failed` jika eksekusi gagal), atau `pending` → `rejected`; perpindahan dikunci di database sehingga satu draft tidak bisa diproses dua kali. Jika disetujui, `ref_transaksi_id` diisi ID nota penjualan atau `batch_id`/ID pengeluaran. Endpoint ini berjalan **sepenuhnya di Backend** tanpa memanggil AI Service lagi.
 
 - **Method:** `POST`
 - **Endpoint:** `/api/chat/confirm`
@@ -278,11 +316,35 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
     "decision": "approved"
   }
   ```
+  Draft `create_penjualan` dan `create_pengeluaran` boleh disimpan dengan isi hasil edit pengguna lewat `payload`:
+  ```json
+  {
+    "actionId": "ACT-7K3P9X2A",
+    "decision": "approved",
+    "payload": {
+      "tanggal": "2026-12-18",
+      "namaPembeli": "GoFood",
+      "items": [
+        { "menuId": "M001", "quantity": 2 },
+        { "menuId": "M009", "quantity": 1 }
+      ],
+      "total": 33000
+    }
+  }
+  ```
 - **Aturan Validasi (`chatConfirmSchema`):**
   | Field | Wajib | Tipe & Batasan | Keterangan |
   | :--- | :---: | :--- | :--- |
   | `actionId` | Ya | `string`, trimmed, 1–36 karakter | ID draft dari `data.confirmation.actionId` pada `POST /api/chat`. |
   | `decision` | Ya | `approved` \| `rejected` | Keputusan pengguna atas draft aksi. |
+  | `payload` | Tidak | `object` dengan `total` bilangan bulat ≥ 0 | Isi draft hasil edit. Untuk pemasukan: `tanggal`, `namaPembeli`, `items[{ menuId, quantity }]`. Untuk pengeluaran: `tanggal`, `kategori`, `items[{ item, harga, keterangan? }]`. Diabaikan bila `decision: "rejected"`. |
+
+- **Draft hasil edit:**
+  - `payload` divalidasi dengan skema yang sama seperti `POST /api/penjualan` / `POST /api/pengeluaran`. Harga dan total dihitung ulang dari menu aktif di database.
+  - `total` wajib sama dengan hitungan server. Jika berbeda (harga menu berubah setelah form dibuka), permintaan ditolak `409` dan draft tetap `pending`.
+  - Draft yang masih punya `unknownItems` hanya bisa disimpan dengan `payload`. Tanpa `payload` ditolak `400`.
+  - Penolakan validasi (`400`/`409`) terjadi sebelum draft dikunci, jadi pengguna bisa memperbaiki isian lalu menyimpan lagi.
+  - Isi akhir disimpan di `draft_payload`. Jika berbeda dari draft AI, ditambah `edited: true` dan `originalPayload` (draft asli dari AI) untuk evaluasi akurasi AI.
 
 - **Response `201 Created` (`decision: "approved"` untuk aksi `create_*`):**
   ```json
@@ -293,6 +355,7 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
       "actionId": "ACT-7K3P9X2A",
       "tool": "create_penjualan",
       "status": "approved",
+      "summary": "Catatan pemasukan (Rp 36.000)",
       "reply": "Pemasukan berhasil dicatat untuk 3 Des 2026:\n\n- 3x Soto Ayam (Rp30.000)\n- 2x Teh Es (Rp6.000)\n\nTotal pemasukan: Rp36.000.",
       "result": {
         "idTransaksi": "PJ-9M2K4P7W",
@@ -320,11 +383,11 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
   }
   ```
 - **Error Umum:**
-  - `400 Bad Request`: `actionId` kosong atau `decision` bukan `approved`/`rejected`.
+  - `400 Bad Request`: `actionId` kosong, `decision` bukan `approved`/`rejected`, isi `payload` tidak valid (`"Isian draft belum lengkap. Periksa lagi item, jumlah, dan harganya."`), menu di `payload` sudah nonaktif (`"Ada menu yang sudah tidak tersedia. Pilih menu lain, lalu simpan lagi."`), atau draft masih punya menu yang belum dikenali (`"Masih ada menu yang belum dikenali. Pilih menu yang sesuai atau hapus item tersebut."`).
   - `401 Unauthorized`: belum login / token tidak valid.
   - `403 Forbidden`: draft milik user lain atau role bukan `owner` untuk aksi menu.
-  - `404 Not Found`: `{ "status": "fail", "message": "Draft konfirmasi tidak ditemukan atau sudah kedaluwarsa" }`.
-  - `409 Conflict`: `{ "status": "fail", "message": "Konfirmasi aksi ini sudah pernah diproses sebelumnya" }` atau nama menu bentrok saat eksekusi.
+  - `404 Not Found`: `{ "status": "fail", "message": "Draft tidak ditemukan atau sudah kedaluwarsa" }` (lebih dari 15 menit sejak draft dibuat).
+  - `409 Conflict`: `{ "status": "fail", "message": "Draft sudah atau sedang diproses" }`, `"Draft sudah diproses"` jika permintaan lain mengunci draft lebih dulu, `"Harga menu sudah berubah. Periksa lagi totalnya, lalu simpan ulang."` jika `payload.total` berbeda dari hitungan server, atau nama menu bentrok saat eksekusi.
 
 ---
 
@@ -398,7 +461,7 @@ Menyediakan daftar seluruh tool yang dimiliki Backend beserta deskripsi, sifat (
     }
   }
   ```
-  *(Saat ini `GET /api/chat/tools` mengembalikan **3 tools aktif** — `get_menus`, `create_penjualan`, `create_pengeluaran` — dari rancangan 12 tools yang dirinci beserta statusnya di [§6](#6-katalog-lengkap-tools-acuan-tim-ai).)*
+*(Rancangan katalog 12 tools dijelaskan pada [Bagian 6](#6-rancangan-katalog-lengkap-tools-acuan-tim-ai). Manifest runtime aktual berisi empat tools sebagaimana dijelaskan pada [Bagian 8.8](#88-status-tool-manifest).)*
 - **Error Umum:**
   - `401 Unauthorized`: header `X-API-Key` tidak ada atau tidak cocok.
 
@@ -530,18 +593,77 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
 
 ---
 
-### 5.5 Riwayat Chat *(Ditunda — Tahap Berikutnya)*
+### 5.5 Riwayat Chat
 
-- **Method & Endpoint:** `GET /api/chat/history` *(Auth: Cookie `accessToken`)*
-- **Status:** **Belum diimplementasikan pada tahap testing.** Riwayat percakapan saat ini bersifat sementara 1 sesi di state Frontend (`useChatBot.js`). Spesifikasi penuh akan diaktifkan ketika persistensi tabel `chat_logs` mulai diterapkan.
+Mengambil riwayat chat milik pengguna yang sedang login, dari yang terbaru. Satu item mewakili satu baris `chat_logs`, yaitu satu pesan pengguna beserta balasannya. Frontend memuatnya saat jendela chat pertama kali dibuka.
+
+- **Method:** `GET`
+- **Endpoint:** `/api/chat/history?page=1&limit=20`
+- **Auth:** Cookie `accessToken` (semua role; hanya riwayat milik sendiri)
+- **Query (`chatHistoryQuerySchema`):**
+  | Query | Wajib | Tipe & Batasan | Bawaan |
+  | :--- | :---: | :--- | :---: |
+  | `page` | Tidak | `integer` ≥ 1 | `1` |
+  | `limit` | Tidak | `integer` 1–50 | `20` |
+- **Response `200 OK`:**
+  ```json
+  {
+    "status": "success",
+    "message": "Riwayat chat berhasil diambil",
+    "data": {
+      "chats": [
+        {
+          "id": "42",
+          "pesanUser": "Beli gas elpiji 22 ribu",
+          "balasanAi": "Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat.",
+          "intent": null,
+          "responseType": "error",
+          "status": "gagal",
+          "kodeError": "AI_TIMEOUT",
+          "confirmation": null,
+          "createdAt": "2026-12-18T03:12:09.000Z"
+        },
+        {
+          "id": "41",
+          "pesanUser": "Terjual 3 soto ayam dan 2 teh es",
+          "balasanAi": "Mohon konfirmasi catatan pemasukan berikut.",
+          "intent": "pemasukan",
+          "responseType": "confirmation",
+          "status": "sukses",
+          "kodeError": null,
+          "confirmation": {
+            "actionId": "ACT-ZJA8SZ8R",
+            "tool": "create_penjualan",
+            "method": "POST",
+            "targetEndpoint": "/api/penjualan",
+            "title": "Tambah catatan pemasukan?",
+            "description": "3x Soto ayam (Rp 30.000), 2x Teh es (Rp 6.000) | Tanggal: 2026-12-18 | Kanal: Umum",
+            "summary": "Catatan pemasukan (Rp 36.000)",
+            "payload": { "tanggal": "2026-12-18", "namaPembeli": "Umum", "items": ["..."], "total": 36000 },
+            "status": "approved",
+            "expiresAt": "2026-12-18T03:25:01.000Z"
+          },
+          "createdAt": "2026-12-18T03:10:01.000Z"
+        }
+      ],
+      "pagination": { "page": 1, "limit": 20, "total": 2, "totalPages": 1 }
+    }
+  }
+  ```
+- **Nilai `confirmation.status`:** `pending` (masih bisa dikonfirmasi), `expired` (`pending` tetapi sudah lewat 15 menit), `processing`, `approved`, `rejected`, atau `failed`.
+- **Error Umum:**
+  - `400 Bad Request`: `page`/`limit` bukan bilangan bulat atau di luar batas.
+  - `401 Unauthorized`: belum login / token tidak valid.
 
 ---
 
-## 6. Katalog Lengkap Tools (Acuan Tim AI)
+## 6. Rancangan Katalog Lengkap Tools (Acuan Tim AI)
 
-Rancangan penuh mencakup **12 tools** (3 `read` + 9 `write`). Saat ini **5 tools sudah diimplementasikan dan aktif** di [`utils/toolRegistry.js`](../utils/toolRegistry.js) dan dikembalikan oleh `GET /api/chat/tools`:
-- **Aktif (5 tools):** seluruh 3 READ tools (`get_menus`, `get_transactions`, `get_sentiment_summary`) dan 2 WRITE tools (`create_penjualan`, `create_pengeluaran`).
-- **Rencana (7 tools):** `create_menu`, `update_menu`, `delete_menu`, `update_penjualan`, `delete_penjualan`, `update_pengeluaran`, `delete_pengeluaran`.
+Bagian ini mempertahankan rancangan awal 12 tools (3 read dan 9 write) sebagai referensi pengembangan tim.
+
+Daftar tersebut bukan manifest runtime aktual. Pada branch pengembangan fitur rekap, manifest aktual berisi empat tools (2 read dan 2 write) sebagaimana dijelaskan pada Bagian 8.8.
+
+Contoh request dan response untuk tool yang belum tersedia merupakan rancangan kontrak, bukan fitur yang sudah dapat dieksekusi.
 
 ### 6.1 READ Tools (`type: "read"`, `requiresConfirmation: false`)
 
@@ -577,9 +699,7 @@ Kontrak komunikasi dari **Backend (`apps/server`)** menuju **AI Service (`apps/a
 
 ### Request (`POST ${AI_SERVICE_URL}/chat`)
 
-- **Header Wajib:**
-  - `Content-Type: application/json`
-  - **`X-API-Key: <AI_INTERNAL_API_KEY>`** *(diverifikasi secara timing-safe di AI Service; request tanpa key atau key tidak cocok ditolak `401 Unauthorized`, dan jika key server belum dikonfigurasi mengembalikan `503 Service Unavailable`).*
+Backend mengirim header `X-API-Key` berisi nilai `AI_INTERNAL_API_KEY` yang sama dengan ai-service.
 
 ```json
 {
@@ -602,11 +722,32 @@ AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `
 ```json
 {
   "type": "reply",
-  "reply": "Berikut daftar menu soto yang tersedia: Soto Ayam (Rp10.000)."
+  "reply": "Sentimen ulasan minggu ini dominan positif (67%) dengan 8 positif, 2 netral, dan 2 negatif.",
+  "intent": "rekap",
+  "confidence": 0.94
 }
 ```
 
-**2. `type: "tool_call"` (Alur WRITE — LLM sudah memilih tool aktif & menyusun payload sesuai [§6.2](#62-write-tools-type-write-requiresconfirmation-true)):**
+Untuk `create_penjualan`, menu yang tidak cocok dengan daftar menu dikirim di `unmatchedItems` (maksimal 20, `name` 1–150 karakter, `quantity` bilangan bulat ≥ 1). `tool.arguments.items` hanya berisi menu yang cocok dan boleh kosong:
+```json
+{
+  "type": "tool_call",
+  "reply": "Mohon konfirmasi catatan pemasukan berikut. Ada menu yang belum dikenali, pilih menu yang sesuai atau hapus dari daftar.",
+  "tool": {
+    "name": "create_penjualan",
+    "arguments": {
+      "tanggal": "2026-12-18",
+      "namaPembeli": "GoFood",
+      "items": [{ "menuId": "M001", "quantity": 2 }]
+    }
+  },
+  "unmatchedItems": [{ "name": "penyetan lele", "quantity": 1 }]
+}
+```
+
+Kedua bentuk boleh menyertakan `intent` dan `confidence` hasil klasifikasi. Backend menyimpannya di `chat_logs`. Jika tidak ada, `intent` diisi dari nama tool (`create_penjualan` → `pemasukan`, `create_pengeluaran` → `pengeluaran`) atau dibiarkan `null`.
+
+**2. `type: "tool_call"` (Alur WRITE — LLM sudah memilih tool & menyusun payload sesuai [§6.2](#62-write-tools-type-write-requiresconfirmation-true)):**
 ```json
 {
   "type": "tool_call",
@@ -633,5 +774,518 @@ AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `
 - Di sisi Backend, [`utils/toolExecutor.js`](../utils/toolExecutor.js) tetap memvalidasi ulang `tool.arguments` secara ketat dengan Joi (`allowUnknown: false`, `convert: false`) dan mencocokkan ID/harga resmi ke database sebelum membuat draft konfirmasi.
 
 ### Penanganan Error AI Service
-- Timeout panggilan Backend → AI Service di [`utils/aiChatClient.js`](../utils/aiChatClient.js) ditetapkan **`60` detik** (`REQUEST_TIMEOUT = 60000` ms) untuk mengakomodasi putaran *Agentic Read-Tool Loop* dan retry Gemini.
-- Error dari AI Service (`401`, `422`, `500`, `503`, respons tidak sesuai skema, atau timeout jaringan) selalu dinormalisasi Backend menjadi `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }` dengan HTTP `503`.
+- Batas waktu panggilan Backend → AI Service diatur `AI_SERVICE_TIMEOUT_MS` (bawaan **30 detik**), termasuk waktu membaca isi respons.
+- Backend memetakan error AI Service ke kode untuk Frontend (detail teknis tidak diteruskan):
+  | Kondisi dari AI Service | Respons Backend |
+  | :--- | :--- |
+  | Tidak menjawab dalam batas waktu | `504`, `data.code: "AI_TIMEOUT"` |
+  | HTTP `429` (`QUOTA_EXCEEDED`, kuota Gemini habis) | `503`, `data.code: "AI_QUOTA_EXCEEDED"` |
+  | Tidak bisa dihubungi, HTTP `4xx`/`5xx` lain, atau respons tidak dikenali | `503`, `data.code: "AI_UNAVAILABLE"` |
+- Pesan untuk pengguna ada di [§5.1](#51-kirim-pesan). Setiap kegagalan tetap dicatat di `chat_logs` dengan `status: "gagal"` dan `kode_error`.
+
+---
+
+## 8. Ekstensi Kontrak Rekap ChatBot
+
+Status: telah diimplementasikan dan diuji secara lokal pada
+branch `feature/jalil-ai-recap`. Permintaan yang dikenali parser deterministik tidak memerlukan Gemini untuk ekstraksi parameter.
+
+Bagian ini menjelaskan kontrak aktual fitur rekap ChatBot.
+Rancangan tool lainnya pada bagian sebelumnya tetap
+dipertahankan sebagai referensi pengembangan tim.
+
+### 8.1 READ Tool: get_recap
+
+| Properti | Nilai |
+|---|---|
+| Name | `get_recap` |
+| Type | `read` |
+| Requires Confirmation | `false` |
+| Allowed Roles | `owner`, `staff` |
+| Method | `POST` |
+| Endpoint | `/api/chat/tools/execute` |
+| Authentication | `X-API-Key` |
+
+Tool ini menggunakan repository, period resolver, dan
+summary builder dari modul Dashboard agar hasil rekap
+konsisten dengan data aktual yang ditampilkan aplikasi.
+
+Implementasi utama berada pada:
+
+- `utils/recapService.js`
+- `utils/toolRegistry.js`
+- `utils/toolExecutor.js`
+
+### 8.2 Parameter dan JSON Schema
+
+| Parameter | Tipe | Wajib | Keterangan |
+|---|---|---|---|
+| `metric` | string | Ya | Jenis rekap |
+| `period` | string | Ya | Periode rekap |
+| `startDate` | string | Untuk custom | Tanggal awal |
+| `endDate` | string | Untuk custom | Tanggal akhir |
+
+JSON Schema parameter pada tool manifest:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "metric": {
+      "type": "string",
+      "enum": [
+        "ringkasan",
+        "pemasukan",
+        "pengeluaran",
+        "untung_kotor",
+        "top_menu",
+        "sentimen"
+      ]
+    },
+    "period": {
+      "type": "string",
+      "enum": [
+        "hari",
+        "minggu",
+        "bulan",
+        "tahun",
+        "custom"
+      ]
+    },
+    "startDate": {
+      "type": "string"
+    },
+    "endDate": {
+      "type": "string"
+    }
+  },
+  "required": ["metric", "period"],
+  "additionalProperties": false
+}
+```
+
+Schema di atas menampilkan struktur inti parameter tanpa
+field deskripsi masing-masing properti.
+
+Validasi tanggal dan kewajiban tanggal untuk periode custom
+dilakukan kembali oleh Backend.
+
+#### Perbedaan Manifest dan Validasi Runtime
+
+Tool manifest mewajibkan parameter `metric` dan `period`.
+AI Service mengikuti kontrak tersebut ketika memanggil
+get_recap.
+
+Pada validasi runtime Backend, `metric` tetap wajib,
+sedangkan `period` memiliki default `minggu` karena
+menggunakan dashboardQuerySchema.
+
+Jika period bernilai custom, startDate dan endDate
+wajib disertakan.
+
+Perbedaan ini tidak mengubah kontrak tool manifest.
+AI Service tetap harus mengirimkan metric dan period
+secara eksplisit.
+
+### 8.3 Metric yang Didukung
+
+| Metric | Keterangan |
+|---|---|
+| `ringkasan` | Pemasukan, pengeluaran, sisa pemasukan, dan statistik nota |
+| `pemasukan` | Total pemasukan pada periode terpilih |
+| `pengeluaran` | Total pengeluaran pada periode terpilih |
+| `untung_kotor` | Selisih pemasukan dan pengeluaran |
+| `top_menu` | Daftar maksimal lima menu terlaris |
+| `sentimen` | Ringkasan sentimen ulasan pelanggan |
+
+Metric `untung_kotor` merupakan nama internal untuk
+sisa pemasukan, yaitu total pemasukan dikurangi total
+pengeluaran, bukan laba kotor akuntansi.
+
+### 8.4 Aturan Periode
+
+Seluruh periode mengikuti kontrak Dashboard dan zona
+waktu Asia/Jakarta (WIB).
+
+| Period | Cakupan |
+|---|---|
+| `hari` | Tanggal hari ini |
+| `minggu` | Tujuh hari terakhir termasuk hari ini |
+| `bulan` | Tanggal pertama hingga terakhir bulan berjalan |
+| `tahun` | Tanggal 1 Januari hingga hari ini |
+| `custom` | Rentang tanggal awal dan akhir yang ditentukan |
+
+Aturan validasi:
+
+- Tanggal menggunakan format `YYYY-MM-DD`.
+- Tanggal harus valid secara kalender.
+- Tanggal awal dan akhir wajib untuk periode custom.
+- Rentang tanggal bersifat inklusif.
+- Tanggal awal tidak boleh melebihi tanggal akhir.
+- Metric dan period harus termasuk nilai yang didukung.
+
+Permintaan kemarin, bulan lalu, bulan dan tahun eksplisit,
+serta rentang tanggal tertentu dapat dikonversi menjadi
+periode custom oleh AI Service.
+
+### 8.5 Contoh Request
+
+Request internal:
+
+```http
+POST /api/chat/tools/execute
+Content-Type: application/json
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Request body:
+
+```json
+{
+  "tool": "get_recap",
+  "arguments": {
+    "metric": "ringkasan",
+    "period": "custom",
+    "startDate": "2026-11-01",
+    "endDate": "2026-11-30"
+  }
+}
+```
+
+Contoh request menggunakan periode relatif:
+
+```json
+{
+  "tool": "get_recap",
+  "arguments": {
+    "metric": "pemasukan",
+    "period": "hari"
+  }
+}
+```
+
+### 8.6 Struktur Response
+
+Hasil tool dikembalikan melalui `data.tool` dan
+`data.result`.
+
+Setiap result memiliki `metric` dan `filter`.
+
+Field tambahan berdasarkan metric:
+
+| Metric | Field hasil |
+|---|---|
+| `ringkasan` | `balance`, `highlights` |
+| `pemasukan` | `pemasukan` |
+| `pengeluaran` | `pengeluaran` |
+| `untung_kotor` | `sisaPemasukan` |
+| `top_menu` | `topMenus` |
+| `sentimen` | `sentiment` |
+
+Contoh response untuk periode tanpa transaksi:
+
+```json
+{
+  "status": "success",
+  "message": "Tool 'get_recap' berhasil dijalankan",
+  "data": {
+    "tool": "get_recap",
+    "result": {
+      "metric": "ringkasan",
+      "filter": {
+        "period": "custom",
+        "startDate": "2026-11-01",
+        "endDate": "2026-11-30"
+      },
+      "balance": {
+        "pemasukan": 0,
+        "pengeluaran": 0,
+        "selisih": 0
+      },
+      "highlights": {
+        "totalNota": 0,
+        "averageOrderValue": 0,
+        "maxDailyNota": 0,
+        "busiestDates": []
+      }
+    }
+  }
+}
+```
+
+#### Aturan Perhitungan Keuangan
+
+- Pemasukan dihitung dari total transaksi penjualan.
+- Total satu nota dihitung satu kali, bukan berulang
+  berdasarkan jumlah detail item.
+- Pengeluaran dihitung dari total catatan pengeluaran.
+- Selisih merupakan pemasukan dikurangi pengeluaran.
+- Seluruh nominal dihitung oleh Backend.
+
+#### Statistik Nota
+
+| Field | Keterangan |
+|---|---|
+| `totalNota` | Jumlah nota penjualan |
+| `averageOrderValue` | Rata-rata nominal per nota, dibulatkan |
+| `maxDailyNota` | Jumlah nota harian tertinggi |
+| `busiestDates` | Daftar tanggal dengan jumlah nota harian tertinggi |
+
+Jika beberapa tanggal memiliki jumlah nota tertinggi
+yang sama, seluruh tanggal tersebut dapat ditampilkan.
+
+#### Struktur Menu Terlaris
+
+Setiap elemen `topMenus` memiliki:
+
+| Field | Keterangan |
+|---|---|
+| `rank` | Peringkat menu |
+| `name` | Nama menu |
+| `sold` | Jumlah porsi terjual |
+| `revenue` | Total pendapatan menu |
+
+Pengurutan mengikuti helper Dashboard: jumlah terjual
+menurun, pendapatan menurun, kemudian nama menu menaik.
+
+Jika tidak ada penjualan, hasil berupa array kosong.
+
+#### Struktur Sentimen
+
+Objek `sentiment` mengikuti hasil summary builder Dashboard.
+
+| Field | Keterangan |
+|---|---|
+| `total` | Jumlah ulasan |
+| `positif` | Jumlah ulasan positif |
+| `netral` | Jumlah ulasan netral |
+| `negatif` | Jumlah ulasan negatif |
+| `belumDianalisis` | Jumlah ulasan belum dianalisis |
+| `positifPct` | Persentase positif |
+| `netralPct` | Persentase netral |
+| `negatifPct` | Persentase negatif |
+
+Tool membaca hasil sentimen yang tersedia pada database.
+Tool tidak menjalankan analisis sentimen baru.
+
+Field `dominantSentiment` dan `averageRating` pada
+rancangan get_sentiment_summary bukan bagian dari
+kontrak aktual get_recap.
+
+### 8.7 Alur Pemrosesan Rekap
+
+```mermaid
+sequenceDiagram
+    actor User as Pengguna
+    participant BE as Backend
+    participant AI as AI Service
+    participant LLM as Gemini
+    participant DB as PostgreSQL
+
+    User->>BE: POST /api/chat
+    BE->>BE: Autentikasi dan otorisasi
+    BE->>AI: text, referenceDate, userRole
+    AI->>AI: Intent classification dan recap guard
+    AI->>AI: Deterministic parser
+
+    opt Pola tidak dikenali parser
+        AI->>LLM: Ekstraksi parameter rekap
+        LLM-->>AI: Parameter rekap
+    end
+
+    AI->>AI: Validasi parameter
+
+    alt Parameter membutuhkan klarifikasi
+        AI-->>BE: Clarification reply
+        BE-->>User: Reply, confirmation null
+    else Parameter valid
+        AI->>BE: POST /api/chat/tools/execute
+        BE->>BE: Validasi API key dan argumen
+        BE->>DB: Query read-only
+        DB-->>BE: Data aktual
+        BE->>BE: Dashboard summary builder
+        BE-->>AI: Hasil get_recap
+        AI->>AI: Deterministic formatter
+        AI-->>BE: type reply
+        BE-->>User: Reply, confirmation null
+    end
+```
+
+Gemini digunakan sebagai fallback ekstraksi parameter.
+Nominal keuangan tidak dihitung oleh Gemini.
+
+Hasil get_recap tidak dikirim kembali ke Gemini untuk
+menyusun jawaban akhir.
+
+Permintaan yang membutuhkan klarifikasi tidak memanggil
+get_recap dan tidak membuat draft konfirmasi.
+
+### 8.8 Status Tool Manifest
+
+Manifest aktual pada branch pengembangan fitur rekap:
+
+| Tool | Type | Requires Confirmation | Allowed Roles |
+|---|---|---|---|
+| `get_menus` | read | false | owner, staff |
+| `get_recap` | read | false | owner, staff |
+| `create_penjualan` | write | true | owner, staff |
+| `create_pengeluaran` | write | true | owner, staff |
+
+Total: empat tools, terdiri dari dua READ dan dua WRITE.
+
+Manifest dapat diambil melalui:
+
+```http
+GET /api/chat/tools
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Daftar 12 tools pada Bagian 6 merupakan rancangan awal
+dan bukan manifest runtime aktual pada branch ini.
+
+Tool get_recap tidak menggantikan seluruh cakupan
+get_transactions maupun get_sentiment_summary yang
+terdapat pada rancangan awal.
+
+### 8.9 Keamanan dan Otorisasi
+
+- Endpoint ChatBot pengguna memerlukan autentikasi.
+- Role pengguna berasal dari JWT yang diverifikasi Backend.
+- Akses ChatBot dibatasi untuk owner dan staff.
+- Endpoint tool internal dilindungi X-API-Key.
+- Endpoint eksekusi internal hanya menerima READ tool.
+- Role internal untuk eksekusi READ menggunakan staff.
+- Tool get_recap mengizinkan role owner dan staff.
+- Argumen tool divalidasi sebelum pengambilan data.
+- Tool get_recap tidak membuat confirmation draft.
+- Tool get_recap tidak menambah, mengubah, atau
+  menghapus transaksi.
+- Tool WRITE tetap membutuhkan konfirmasi pengguna.
+- Tidak ada perubahan schema database.
+
+Role internal READ bukan pengganti autentikasi dan
+otorisasi pengguna pada endpoint ChatBot publik.
+
+### 8.10 Penanganan Error
+
+| HTTP Status | Kondisi |
+|---|---|
+| `200` | READ tool berhasil dijalankan |
+| `400` | Metric, period, atau tanggal tidak valid |
+| `401` | X-API-Key tidak ada atau tidak sesuai |
+| `403` | WRITE tool dipanggil melalui endpoint READ |
+| `404` | Nama tool tidak terdaftar |
+| `500` | Kesalahan internal yang tidak tertangani |
+| `503` | Gangguan layanan atau konfigurasi internal tidak tersedia |
+
+Tabel tersebut menjelaskan kondisi umum endpoint internal.
+
+Untuk permintaan ChatBot dengan parameter rekap yang
+ambigu atau tidak valid, AI Service dapat mengembalikan
+jawaban klarifikasi tanpa mengeksekusi READ tool.
+
+Respons klarifikasi yang berhasil diproses oleh endpoint
+ChatBot dapat memiliki HTTP 200 dan confirmation null.
+
+### 8.11 Contoh Integrasi Frontend
+
+Request:
+
+```http
+POST /api/chat
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "Rekap pemasukan bulan November 2026"
+}
+```
+
+Contoh response untuk periode tanpa pemasukan:
+
+```json
+{
+  "status": "success",
+  "message": "Pesan berhasil diproses",
+  "data": {
+    "reply": "Total pemasukan warung periode 1 November 2026 sampai 30 November 2026 adalah Rp0.",
+    "confirmation": null
+  }
+}
+```
+
+Frontend tidak perlu membuat confirmation card untuk
+jawaban rekap.
+
+Nominal pada contoh response bergantung pada kondisi
+database dan periode yang diminta pengguna.
+
+### 8.12 Hasil Pengujian Lokal
+
+| Pengujian | Hasil |
+|---|---|
+| Registrasi dan eksekusi READ tool | 11/11 PASS |
+| Backend security dan validation | 10/10 PASS |
+| Backend period testing | 7/7 PASS |
+| Custom date range backend | 9/9 PASS |
+| Live recap API retesting | 12/12 PASS |
+| Final data integrity | 14/14 PASS |
+| Authorized regression cleanup | 3/3 transaksi |
+| Post-cleanup verification | 16/16 PASS |
+| Final regression sign-off | 24/24 PASS |
+
+Pengujian regression juga mencakup:
+
+- Pembuatan draft pemasukan dan pengeluaran.
+- Pembatalan draft tanpa perubahan transaksi.
+- Persistensi transaksi setelah konfirmasi.
+- Penolakan konfirmasi berulang secara berurutan.
+- Penanganan pertanyaan di luar konteks.
+- Integritas Catatan dan Dashboard.
+
+Tiga transaksi dummy regression telah dihapus melalui
+endpoint transaksi yang sesuai setelah mendapatkan
+persetujuan penghapusan.
+
+Snapshot Catatan dan Dashboard kembali sesuai dengan
+baseline sebelum regression testing.
+
+### 8.13 Keterbatasan yang Diketahui
+
+- Cakupan permintaan rekap bergantung pada intent
+  classification, recap guard, parser, dan fallback Gemini.
+- Tidak seluruh variasi bahasa pengguna telah diuji.
+- Pengujian sentimen end-to-end menggunakan kondisi
+  ulasan kosong.
+- Saat pengujian awal rekap, riwayat dan draft belum disimpan di database. Uji ulang dengan penyimpanan `chat_logs` diperlukan untuk memeriksa integrasi.
+- Pengujian duplicate confirmation dilakukan secara
+  berurutan, bukan pengujian concurrency atau restart.
+
+Regression testing menemukan dua keterbatasan pada
+routing transaksi ambigu:
+
+| ID | Input | Status |
+|---|---|---|
+| AMB03 | Catat pengeluaran | FAIL |
+| AMB04 | Catat pemasukan | PARTIAL |
+
+Kedua kasus tidak menghasilkan draft konfirmasi dan
+tidak mengubah data transaksi.
+
+Berdasarkan perbandingan source code, keterbatasan
+tersebut diduga berasal dari routing transaksi yang
+sudah tersedia sebelumnya. Runtime branch main belum
+diverifikasi langsung.
+
+Perbaikan ditunda untuk pekerjaan routing transaksi
+terpisah dan tidak menjadi blocker fitur rekap.
+
+### 8.14 Referensi Implementasi
+
+- [Recap Service](../utils/recapService.js)
+- [Tool Registry](../utils/toolRegistry.js)
+- [Tool Executor](../utils/toolExecutor.js)
+- [ChatBot Controller](../controller/chatBotController.js)
+- [AI Worker Documentation](../../../../../ai-service/docs/AI_WORKER.md)
+- [Recap Testing Report](../../../../../ai-service/docs/RECAP_TEST_REPORT.md)

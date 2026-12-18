@@ -16,11 +16,23 @@ export const createPenjualan = (data) => {
   })
 }
 
-export const findAllPenjualan = (filter = {}) => {
+export const findAllPenjualan = (filter = {}, { skip, take } = {}) => {
   return prisma.penjualan.findMany({
-    where: buildCatatanWhere(filter),
+    where: buildCatatanWhere(filter, 'sumberPesanan'),
     include: { details: { orderBy: { idDetail: 'asc' } } },
-    orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }],
+    // idTransaksi sebagai penentu terakhir supaya urutan antarhalaman tetap stabil.
+    orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }, { idTransaksi: 'desc' }],
+    skip,
+    take,
+  })
+}
+
+// Jumlah nota dan total pemasukan dalam filter, untuk daftar yang dibagi per halaman.
+export const summarizePenjualan = (filter = {}) => {
+  return prisma.penjualan.aggregate({
+    where: buildCatatanWhere(filter, 'sumberPesanan'),
+    _count: { _all: true },
+    _sum: { totalTransaksi: true },
   })
 }
 

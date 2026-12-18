@@ -4,7 +4,16 @@ import { formatUser, generateNextUserId } from '../utils/userFormatter.js'
 import { ConflictError, NotFoundError } from '../../../exceptions/index.js'
 import response from '../../../utils/response.js'
 
-export const register = async (req, res) => {
+export const getUsers = async (req, res) => {
+  const users = await userRepository.findAllUsers()
+
+  return response(res, 200, 'Daftar akun berhasil diambil', {
+    users: users.map((user) => formatUser(user, { includeCreatedAt: true })),
+  })
+}
+
+// Endpoint ini hanya membuat akun staf. Akun pemilik dibuat lewat `npm run prisma:seed`.
+export const createStaff = async (req, res) => {
   const { nama, email, password } = req.validate
 
   const existing = await userRepository.findUserByEmail(email)
@@ -21,10 +30,10 @@ export const register = async (req, res) => {
     nama,
     email,
     passwordHash,
-    role: 'owner',
+    role: 'staff',
   })
 
-  return response(res, 201, 'Registrasi berhasil', {
+  return response(res, 201, 'Akun staf berhasil dibuat', {
     user: formatUser(created, { includeCreatedAt: true }),
   })
 }

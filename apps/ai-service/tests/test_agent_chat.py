@@ -1209,7 +1209,11 @@ class FastApiEndpointTests(unittest.TestCase):
                 self.assertEqual(health.status_code, 200)
 
                 # /extract sudah dihapus
-                extract = client.post("/extract", json={"text": "Beli beras 50000", "intent": "pengeluaran"})
+                extract = client.post(
+                    "/extract",
+                    headers={"X-API-Key": "test-secret-key"},
+                    json={"text": "Beli beras 50000", "intent": "pengeluaran"},
+                )
                 self.assertEqual(extract.status_code, 404)
 
                 # /chat tanpa X-API-Key -> 401

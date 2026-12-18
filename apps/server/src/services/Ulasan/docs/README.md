@@ -211,6 +211,7 @@ Menghapus 1 ulasan secara permanen dari tabel `ulasan`.
 Analisis sentimen ulasan ditangani sepenuhnya oleh **tim AI** pada layanan internal `${AI_SERVICE_URL}/sentiment` (status `Rencana`; lihat juga [peta endpoint AI Service](../../../../../../docs/API_CONTRACT.md#52-ringkasan-seluruh-endpoint)). Backend mengirim batch ulasan dengan batas waktu **8 detik** (`SENTIMENT_TIMEOUT_MS = 8000`) lalu menyimpan `sentiment` dan `confidence` langsung ke database.
 
 - **Method & Endpoint Internal:** `POST http://localhost:8000/sentiment`
+- Backend mengirim header `X-API-Key` berisi nilai `AI_INTERNAL_API_KEY` yang sama dengan ai-service.
 - **Request Body (dikirim Backend ke AI Service):**
   ```json
   {

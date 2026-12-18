@@ -105,3 +105,35 @@ def execute_read_tool(
         raise BackendClientError(f"Respons eksekusi READ tool '{tool}' tidak valid")
 
     return response["result"]
+
+
+def get_menus(
+    search: str | None = None,
+    kategori: str | None = None,
+    user_role: str | None = None,
+) -> dict[str, Any]:
+    arguments: dict[str, Any] = {}
+    if search:
+        arguments["search"] = search
+    if kategori:
+        arguments["kategori"] = kategori
+
+    result = execute_read_tool("get_menus", arguments, user_role=user_role)
+    if not isinstance(result, dict) or not isinstance(result.get("menus"), list):
+        raise BackendClientError("Respons daftar menu tidak valid")
+    return result
+
+
+# Mengambil hasil rekap dari backend
+def get_recap(
+    arguments: dict[str, Any],
+    user_role: str | None = None,
+) -> dict[str, Any]:
+    result = execute_read_tool("get_recap", arguments, user_role=user_role)
+    if (
+        not isinstance(result, dict)
+        or result.get("metric") != arguments.get("metric")
+        or not isinstance(result.get("filter"), dict)
+    ):
+        raise BackendClientError("Respons rekap tidak sesuai permintaan")
+    return result
