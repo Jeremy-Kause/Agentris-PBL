@@ -1,0 +1,386 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "total_cases": 12,
+  "results": {
+    "zero_shot": {
+      "summary": {
+        "passed": 11,
+        "total": 12,
+        "accuracy": 0.9167,
+        "draft_passed": 6,
+        "draft_total": 6,
+        "clarification_passed": 5,
+        "clarification_total": 6,
+        "median_latency_ms": 650.8,
+        "median_prompt_tokens": 285
+      },
+      "cases": [
+        {
+          "id": "PM-01",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "soto ayam",
+              "quantity": 3
+            },
+            {
+              "namaMenu": "es teh",
+              "quantity": 2
+            }
+          ],
+          "passed": true,
+          "latency_ms": 778.5,
+          "prompt_tokens": 286
+        },
+        {
+          "id": "PM-02",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "penyetan lele",
+              "quantity": 2
+            },
+            {
+              "namaMenu": "teh hangat",
+              "quantity": 1
+            }
+          ],
+          "passed": true,
+          "latency_ms": 450.8,
+          "prompt_tokens": 287
+        },
+        {
+          "id": "PM-03",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "nasi putih",
+              "quantity": 5
+            },
+            {
+              "namaMenu": "tempe goreng",
+              "quantity": 4
+            }
+          ],
+          "passed": true,
+          "latency_ms": 605.7,
+          "prompt_tokens": 286
+        },
+        {
+          "id": "PM-04",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 497.4,
+          "prompt_tokens": 280
+        },
+        {
+          "id": "PM-05",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 788.7,
+          "prompt_tokens": 284
+        },
+        {
+          "id": "PM-06",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 566.9,
+          "prompt_tokens": 292
+        },
+        {
+          "id": "PG-01",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "beras",
+              "harga": 65000
+            },
+            {
+              "item": "minyak goreng",
+              "harga": 32000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 708.2,
+          "prompt_tokens": 288
+        },
+        {
+          "id": "PG-02",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "es batu",
+              "harga": 15000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 465.7,
+          "prompt_tokens": 279
+        },
+        {
+          "id": "PG-03",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "cabai rawit",
+              "harga": 45000
+            },
+            {
+              "item": "bawang putih",
+              "harga": 28000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 515.8,
+          "prompt_tokens": 291
+        },
+        {
+          "id": "PG-04",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 801.7,
+          "prompt_tokens": 280
+        },
+        {
+          "id": "PG-05",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "keperluan warung",
+              "harga": 50000
+            }
+          ],
+          "passed": false,
+          "latency_ms": 695.9,
+          "prompt_tokens": 282
+        },
+        {
+          "id": "PG-06",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 2974.4,
+          "prompt_tokens": 285
+        }
+      ]
+    },
+    "few_shot": {
+      "summary": {
+        "passed": 11,
+        "total": 12,
+        "accuracy": 0.9167,
+        "draft_passed": 6,
+        "draft_total": 6,
+        "clarification_passed": 5,
+        "clarification_total": 6,
+        "median_latency_ms": 649.3,
+        "median_prompt_tokens": 584
+      },
+      "cases": [
+        {
+          "id": "PM-01",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "soto ayam",
+              "quantity": 3
+            },
+            {
+              "namaMenu": "es teh",
+              "quantity": 2
+            }
+          ],
+          "passed": true,
+          "latency_ms": 468.5,
+          "prompt_tokens": 585
+        },
+        {
+          "id": "PM-02",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "penyetan lele",
+              "quantity": 2
+            },
+            {
+              "namaMenu": "teh hangat",
+              "quantity": 1
+            }
+          ],
+          "passed": true,
+          "latency_ms": 384.2,
+          "prompt_tokens": 586
+        },
+        {
+          "id": "PM-03",
+          "intent": "pemasukan",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "namaMenu": "nasi putih",
+              "quantity": 5
+            },
+            {
+              "namaMenu": "tempe goreng",
+              "quantity": 4
+            }
+          ],
+          "passed": true,
+          "latency_ms": 398.4,
+          "prompt_tokens": 585
+        },
+        {
+          "id": "PM-04",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 638.7,
+          "prompt_tokens": 579
+        },
+        {
+          "id": "PM-05",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 446.4,
+          "prompt_tokens": 583
+        },
+        {
+          "id": "PM-06",
+          "intent": "pemasukan",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 985.5,
+          "prompt_tokens": 591
+        },
+        {
+          "id": "PG-01",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "beras",
+              "harga": 65000
+            },
+            {
+              "item": "minyak goreng",
+              "harga": 32000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 659.9,
+          "prompt_tokens": 587
+        },
+        {
+          "id": "PG-02",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "es batu",
+              "harga": 15000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 444.4,
+          "prompt_tokens": 578
+        },
+        {
+          "id": "PG-03",
+          "intent": "pengeluaran",
+          "expected_status": "draft",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "cabai rawit",
+              "harga": 45000
+            },
+            {
+              "item": "bawang putih",
+              "harga": 28000
+            }
+          ],
+          "passed": true,
+          "latency_ms": 692.4,
+          "prompt_tokens": 590
+        },
+        {
+          "id": "PG-04",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 931.5,
+          "prompt_tokens": 579
+        },
+        {
+          "id": "PG-05",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "draft",
+          "actual_items": [
+            {
+              "item": "keperluan warung",
+              "harga": 50000
+            }
+          ],
+          "passed": false,
+          "latency_ms": 812.4,
+          "prompt_tokens": 581
+        },
+        {
+          "id": "PG-06",
+          "intent": "pengeluaran",
+          "expected_status": "needs_clarification",
+          "actual_status": "needs_clarification",
+          "actual_items": [],
+          "passed": true,
+          "latency_ms": 674.8,
+          "prompt_tokens": 584
+        }
+      ]
+    }
+  }
+}

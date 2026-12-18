@@ -86,17 +86,22 @@ _SLANG_MAP_V3: dict[str, str] = {
 }
 
 
-def _normalize_text_v3(text: str, *, include_question_token: bool) -> str:
+def _normalize_text_v3(text: str, *, include_question_token: bool, keep_integers: bool = False) -> str:
     text = text.lower()
     text = _DATE_V3_PATTERN.sub(" tanggal ", text)
     text = _TIME_V3_PATTERN.sub(" waktu ", text)
     text = _YEAR_V3_PATTERN.sub(" tahun ", text)
     text = _SPELLED_NOMINAL_V3_PATTERN.sub(" nominal ", text)
-    text = _DIGIT_NOMINAL_V3_PATTERN.sub(" nominal ", text)
+    if keep_integers:
+        text = _DIGIT_NOMINAL_V3_PATTERN.sub(
+            lambda match: match[0] if match[0].isdigit() else " nominal ", text
+        )
+    else:
+        text = _DIGIT_NOMINAL_V3_PATTERN.sub(" nominal ", text)
     if include_question_token:
         text = text.replace("?", " tanya ")
     text = _REPEATED_CHAR_PATTERN.sub(r"\1", text)
-    tokens = _NON_WORD_PATTERN.sub(" ", text).split()
+    tokens = re.findall(r"[a-z0-9]+", text) if keep_integers else _NON_WORD_PATTERN.sub(" ", text).split()
     return " ".join(_SLANG_MAP_V3.get(token, token) for token in tokens)
 
 
@@ -126,13 +131,13 @@ _DEFERRED_NOMINAL_PATTERN = re.compile(
 
 
 # V4: tandai organisasi non-warung, topik matematika, dan nominal yang belum disebut sebelum V3.
-def normalize_text_v4(text: str) -> str:
+def normalize_text_v4(text: str, *, keep_integers: bool = False) -> str:
     text = text.lower()
     text = _EXTERNAL_ORG_PATTERN.sub(" organisasilain ", text)
     text = _FRACTION_PATTERN.sub(" matematika ", text)
     text = _NON_FINANCE_UNIT_PATTERN.sub(" matematika ", text)
     text = _DEFERRED_NOMINAL_PATTERN.sub(" tanpanominal ", text)
-    return _normalize_text_v3(text, include_question_token=False)
+    return _normalize_text_v3(text, include_question_token=False, keep_integers=keep_integers)
 
 
 # --- V5 (aktif di produksi): penanda arah aliran uang dari sudut pandang warung ---
@@ -180,8 +185,8 @@ _OUTFLOW_PATTERN = re.compile(
 
 
 # V5: tambahkan token ctx_uang_masuk atau ctx_uang_keluar jika klausa menunjukkan arah uang yang jelas.
-def normalize_text_v5(text: str) -> str:
-    normalized = normalize_text_v4(text)
+def normalize_text_v5(text: str, *, keep_integers: bool = False) -> str:
+    normalized = normalize_text_v4(text, keep_integers=keep_integers)
 
     # Ganti nominal dulu agar titik desimal dan ribuan tidak memutus klausa.
     masked_text = _DIGIT_NOMINAL_V3_PATTERN.sub(" nominal ", text.lower())
@@ -202,4 +207,21 @@ def normalize_text_v5(text: str) -> str:
         return normalized
     direction_token = "ctx_uang_masuk" if has_inflow else "ctx_uang_keluar"
     return f"{normalized} {direction_token}"
+
+
+_LOCAL_WORDS = {
+    "siji": "satu", "loro": "dua", "telu": "tiga", "papat": "empat",
+    "sotto": "soto", "gofud": "gofood",
+}
+_DIGITS = {
+    "nol": "0", "satu": "1", "dua": "2", "tiga": "3", "empat": "4",
+    "lima": "5", "enam": "6", "tujuh": "7", "delapan": "8", "sembilan": "9",
+}
+
+
+def clean(text: str) -> str:
+    """Normalisasi untuk pipeline intent baru. Model rilis v5 memakai normalize_text_v5."""
+    text = re.sub(r"\b\w+\b", lambda word: _LOCAL_WORDS.get(word[0], word[0]), text.lower())
+    normalized = normalize_text_v5(text, keep_integers=True)
+    return " ".join(_DIGITS.get(word, word) for word in normalized.split())
 

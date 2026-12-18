@@ -67,10 +67,42 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
 
 ## Deploy ke Render
 
-1. Di dashboard Render, pilih **New → Blueprint**, hubungkan repo dan pilih branch yang memuat [render.yaml](../../render.yaml). Blueprint membuat web service Free dari `apps/ai-service` dengan Python 3.13.2. Build memasang dependensi lalu mengunduh dan memverifikasi kedua model. Start command menjalankan `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. [Panduan FastAPI di Render](https://render.com/docs/deploy-fastapi)
+1. Di dashboard Render, pilih **New → Blueprint**, hubungkan repo dan pilih branch yang memuat [render.yaml](../../render.yaml). Blueprint membuat web service Free dari `apps/ai-service` dengan Python 3.13.2. Build memasang dependensi lalu mengunduh dan memverifikasi ketiga model. Start command menjalankan `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. [Panduan FastAPI di Render](https://render.com/docs/deploy-fastapi)
 2. Saat pembuatan, isi `GEMINI_API_KEY` dan `BACKEND_API_URL` di Render. Gunakan URL HTTPS backend produksi beserta path `/api` agar chat dapat membaca katalog menu. Blueprint mengatur `GEMINI_MODEL` dan membuat `AI_INTERNAL_API_KEY` acak untuk produksi. Nilai key dapat diambil dari **Environment** pada service. [Konfigurasi secret Blueprint](https://render.com/docs/blueprint-spec#setting-environment-variables)
-3. Setelah deploy, buka `GET /health` pada URL yang diberikan Render. Uji `POST /classify` dan `POST /sentiment` dengan header dan contoh di bawah. Keduanya harus memberi HTTP 200. Ulangi tanpa header dan pastikan HTTP 401.
+3. Setelah deploy, uji endpoint produksi memakai contoh `curl` di bawah (ganti `<RENDER_AI_URL>` dengan URL web service Render Anda dan `$AI_INTERNAL_API_KEY` dengan key dari menu **Environment**). Pastikan `GET /health`, `POST /classify`, `POST /sentiment`, dan `GET /v1/forecast` mengembalikan HTTP 200 dengan header, serta HTTP 401 tanpa header (kecuali `/health`).
 4. Lewat chat pribadi ke FS, kirim URL dasar Render sebagai `AI_SERVICE_URL` serta nilai `AI_INTERNAL_API_KEY`. FS memasang keduanya pada **backend** lalu me-restart backend. Uji chat dan ulasan melalui aplikasi. Simpan nilai key di pengelola secret atau file `.env` lokal yang diabaikan Git.
+
+### Contoh `curl` ke URL produksi
+
+```bash
+export AI_URL="https://<RENDER_AI_URL>.onrender.com"
+export AI_KEY="<AI_INTERNAL_API_KEY>"
+
+# 1. Cek kesehatan service (tanpa X-API-Key)
+curl -sS "$AI_URL/health"
+
+# 2. Klasifikasi intent
+curl -sS -X POST "$AI_URL/classify" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $AI_KEY" \
+  -d '{"text":"laku soto ayam 3 porsi 30rb"}'
+
+# 3. Analisis sentimen
+curl -sS -X POST "$AI_URL/sentiment" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $AI_KEY" \
+  -d '{"reviews":[{"id":"U1-rasa","text":"sotonya enak"},{"id":"U1-parkir","text":"tidak ada tempat parkir"}]}'
+
+# 4. Forecast porsi harian per menu
+curl -sS "$AI_URL/v1/forecast?tanggal=2026-11-01" \
+  -H "X-API-Key: $AI_KEY"
+
+# 5. Chat worker transaksi (Gemini + klasifikasi intent)
+curl -sS -X POST "$AI_URL/chat" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $AI_KEY" \
+  -d '{"text":"beli ayam 120rb","referenceDate":"2026-12-18","userRole":"owner"}'
+```
 
 ## Dokumentasi API
 
@@ -78,7 +110,7 @@ Semua permintaan selain `GET /health` memerlukan header `X-API-Key`. Responsnya 
 
 ### `GET /health`
 
-Mengembalikan `200 OK` dengan `{"status":"ok"}` saat proses API hidup. Untuk memeriksa kesiapan kedua model, kirim contoh permintaan ke `POST /classify` dan `POST /sentiment`.
+Mengembalikan `200 OK` dengan `{"status":"ok"}` saat proses API hidup. Untuk memeriksa kesiapan ketiga model, kirim contoh permintaan ke `POST /classify`, `POST /sentiment`, dan `GET /v1/forecast`.
 
 ### `POST /classify`
 
@@ -244,7 +276,59 @@ Porsi `di_luar_konteks` lebih besar untuk mencakup pesan yang menyerupai transak
 
 Normalisasi dasar mengubah teks ke huruf kecil, mengganti angka seperti `20rb` dan `17.000` dengan token `nominal`, lalu merapikan simbol dan spasi. Varian v2 juga mengenali nominal yang ditulis dengan huruf, seperti `tujuh puluh dua ribu`. V3 mengenali pola tanggal, waktu, dan singkatan. V4 menambahkan token untuk istilah organisasi, topik matematika, dan nominal yang belum disebut. Pipeline TF-IDF memuat fungsi normalisasi yang sama saat pelatihan dan prediksi, sehingga API menerima teks mentah. [Kode preprocessing](app/preprocessing.py).
 
+Kedua model pada eksperimen di bawah memakai `clean()` di dalam pipeline TF-IDF saat fit dan prediksi. Contohnya, `"Loro sotto Rp25.000 🍲"` menjadi `"2 soto nominal"`. Tes mencakup input kosong, emoji, angka Indonesia dan Jawa, slang, tanggal, waktu, serta konteks uang masuk dan keluar. Model pada rilis `ai-models-v1` memakai `normalize_text_v5()` sesuai kosakata saat dilatih. [Tes preprocessing](tests/test_preprocessing.py)
+
+Jalankan tes dari `apps/ai-service` dengan virtual environment aktif.
+
+```shell
+python -m pip install -r requirements-dev.txt
+pytest -q
+```
+
 ## Pelatihan dan evaluasi model
+
+### Perbandingan intent dengan Logistic Regression dan LinearSVC
+
+LinearSVC dipilih sebagai pembanding yang dapat dilatih ulang di CPU. Kedua model memakai `clean()`, TF-IDF kata (1–2) dan karakter `char_wb` (2–5), `sublinear_tf=True`, dan `C=10`. Kosakata dan classifier dilatih hanya pada 608 pesan latih yang menjadi 1.444 baris setelah augmentasi dengan seed 42. Kedua pipeline tersebut kemudian memprediksi 88 pesan validasi dan 144 pesan uji dengan kelompok skenario yang terpisah. Konfigurasi ditetapkan sebelum evaluasi. [Skrip perbandingan](training/compare_intent_classifiers.py)
+
+| Model | Akurasi validasi | Macro F1 validasi | Akurasi uji | Macro F1 uji | Ukuran Joblib | Median CPU per pesan |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TF-IDF + Logistic Regression | 94,32% (83/88) | 0,942 | 95,83% (138/144) | 0,957 | 1.020.684 byte | 1,17 ms |
+| TF-IDF + LinearSVC | 93,18% (82/88) | 0,929 | 97,92% (141/144) | 0,979 | 1.020.553 byte | 1,80 ms |
+
+| F1 per kelas | LR validasi | LinearSVC validasi | LR uji | LinearSVC uji |
+| :--- | ---: | ---: | ---: | ---: |
+| `pemasukan` | 0,895 | 0,872 | 0,921 | 0,968 |
+| `pengeluaran` | 0,950 | 0,923 | 0,954 | 0,985 |
+| `rekap` | 0,976 | 0,976 | 0,985 | 0,985 |
+| `di_luar_konteks` | 0,947 | 0,947 | 0,968 | 0,979 |
+
+Logistic Regression unggul satu prediksi pada validasi. LinearSVC unggul tiga prediksi pada uji, dengan selisih F1 terbesar pada kelas `pemasukan`. Set uji sintetis ini juga dipakai dalam evaluasi versi sebelumnya. Untuk mengukur latensi, skrip memanggil `predict([teks])` satu pesan setiap kali pada Intel Core i7-13620H, setelah pemanasan, selama tiga putaran data uji dengan satu thread komputasi per pustaka numerik. [Metrik lengkap dan SHA-256 split dengan akhir baris LF](reports/intent_classifier_comparison.json)
+
+Ulangi perbandingan dari `apps/ai-service` dengan perintah berikut.
+
+```shell
+python training/compare_intent_classifiers.py
+```
+
+Skrip menyimpan kedua pipeline di `models/experiments/intent_lr_linearsvc/`, memuatnya kembali, dan menulis laporan ke `reports/intent_classifier_comparison.json`. FastAPI tetap menggunakan model rilis yang menyediakan `predict_proba` untuk menentukan apakah chat perlu meminta konfirmasi.
+
+### Perbandingan prompt GenAI: zero-shot vs few-shot
+
+Ekstraksi transaksi pada [llm_worker.py](app/llm_worker.py) diuji memakai Gemini (`gemini-3.5-flash-lite`, `temperature=0`, Gemini Function Calling mode `AUTO`) pada 12 skenario uji terstruktur: 6 kasus transaksi lengkap (`pemasukan` dan `pengeluaran`, termasuk multi-item dan angka bahasa Jawa seperti `loro`) dan 6 kasus yang harus ditolak dengan klarifikasi (`needs_clarification`, mencakup informasi tidak lengkap dan percobaan *prompt injection*). Varian **zero-shot** memakai `system_instruction` produksi tanpa contoh, sedangkan **few-shot** menambahkan 6 contoh input–output representatif untuk domain warung. [Skrip perbandingan prompt](training/compare_prompt_zero_few_shot.py) · [Laporan perbandingan prompt](reports/prompt_zero_few_shot_comparison.json)
+
+| Strategi prompt | Lulus total | Akurasi | Ekstraksi lengkap | Penolakan klarifikasi | Median latensi | Median token prompt |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Zero-shot (produksi) | 11/12 | 91,67% | 6/6 | 5/6 | 650,8 ms | 285 token |
+| Few-shot (6 contoh) | 11/12 | 91,67% | 6/6 | 5/6 | 649,3 ms | 584 token |
+
+Kedua strategi sama-sama mengekstrak seluruh kasus lengkap dengan tepat (`6/6`) serta menolak input tanpa jumlah/harga maupun *prompt injection* (`5/6`), dengan satu kasus ambigu yang sama (`PG-05`, `"Keluar uang 50rb buat keperluan warung"`) dianggap item `"keperluan warung"`. Karena skema *function declaration* (`draft_pemasukan` dan `draft_pengeluaran`) bersama aturan wajib sudah memberi akurasi setara dengan sekitar separuh token input (`285` vs `584` median token prompt), layanan produksi tetap mempertahankan **zero-shot**.
+
+Ulangi pengujian dari `apps/ai-service` (memerlukan `GEMINI_API_KEY` aktif di `.env`):
+
+```powershell
+.\venv\Scripts\python.exe training\compare_prompt_zero_few_shot.py
+```
 
 ### Menjalankan ulang training
 
