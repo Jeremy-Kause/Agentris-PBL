@@ -35,7 +35,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
   "message": "Pesan kesalahan yang jelas"
 }
 ```
-*(Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi `400`, rincian kesalahan digabung ke dalam string `message`.)*
+*(Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi `400`, rincian kesalahan digabung ke dalam string `message`. Khusus error AI pada `POST /api/chat` (`503`/`504`), kode error dikirim di `data.code`: `AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, atau `AI_UNAVAILABLE`.)*
 
 ### Kode Status HTTP
 
@@ -50,7 +50,8 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | `409` | `fail` | Konflik data (email/nama menu sudah terdaftar, atau konfirmasi chat sudah diproses). |
 | `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama. |
 | `500` | `error` | Kesalahan tak terduga di server. |
-| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap / kuota AI habis. |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu (khusus `POST /api/chat`, `data.code: "AI_TIMEOUT"`). |
 
 ---
 
@@ -87,9 +88,9 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | Backend | `GET` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Daftar ulasan & ringkasan sentimen |
 | Backend | `POST` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Simpan ulasan + analisis sentimen AI (jika tersedia) |
 | Backend | `DELETE` | `/api/ulasan/:id` | Cookie (`owner`) | Aktif | `services/Ulasan` — Hapus ulasan |
-| Backend | `GET` | `/api/chat/history` | Cookie `accessToken` | Rencana | `services/ChatBot` — Riwayat percakapan & status konfirmasi |
-| Backend | `POST` | `/api/chat` | Cookie `accessToken` | Rencana | `services/ChatBot` — Kirim pesan AI (task konfirmasi atau jawaban pertanyaan) |
-| Backend | `POST` | `/api/chat/confirm` | Cookie `accessToken` | Rencana | `services/ChatBot` — Setujui / batalkan konfirmasi eksekusi tool |
+| Backend | `GET` | `/api/chat/history` | Cookie `accessToken` | Aktif | `services/ChatBot` — Riwayat percakapan & status konfirmasi (`?page=&limit=`) |
+| Backend | `POST` | `/api/chat` | Cookie `accessToken` | Aktif | `services/ChatBot` — Kirim pesan AI (task konfirmasi atau jawaban pertanyaan) |
+| Backend | `POST` | `/api/chat/confirm` | Cookie `accessToken` | Aktif | `services/ChatBot` — Setujui / batalkan konfirmasi eksekusi tool |
 | AI Service | `GET` | `/health` | Internal | Aktif | Cek proses FastAPI |
 | AI Service | `POST` | `/classify` | Internal | Aktif | Klasifikasi 4 intent (`pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`) |
 | AI Service | `POST` | `/extract` | Internal | Rencana | Ekstraksi item transaksi / parameter query rekap |
@@ -178,7 +179,7 @@ Detail mekanisme cookie, opsi environment, dan fallback body ada di [Authenticat
 AI Service menyinkronkan daftar 12 tools (3 `read` + 9 `write`) dari `GET /api/chat/tools` (`X-API-Key`). Saat pengguna mengirim pesan lewat `POST /api/chat`, Backend meneruskan teks beserta `referenceDate` dan konteks `userRole` (dari JWT) ke AI Service (`POST /chat`):
 
 - **Alur READ (menu, catatan/riwayat, kondisi sentimen):** AI Service memanggil `POST /api/chat/tools/execute` (`X-API-Key`), menerima data ringkas dari Backend, lalu LLM menyusun jawaban akhir di `data.reply` (`confirmation: null`).
-- **Alur WRITE (tambah/ubah/hapus menu atau catatan):** AI Service mengembalikan draft `tool_call`. Backend memverifikasi role, validasi Joi, dan harga resmi di database, menyimpan draft sementara di memori (`ACT-XXXXXXXX`), lalu mengirim objek `confirmation` ke Frontend. Aksi baru dieksekusi di Backend setelah pengguna menyetujui lewat `POST /api/chat/confirm`.
+- **Alur WRITE (tambah/ubah/hapus menu atau catatan):** AI Service mengembalikan draft `tool_call`. Backend memverifikasi role, validasi Joi, dan harga resmi di database, menyimpan draft di tabel `chat_logs` (`ACT-XXXXXXXX`, berlaku 15 menit), lalu mengirim objek `confirmation` ke Frontend. Aksi baru dieksekusi di Backend setelah pengguna menyetujui lewat `POST /api/chat/confirm`.
 
 Diagram alur lengkap ada di [ChatBot README §2](../apps/server/src/services/ChatBot/docs/README.md#alur-kerja-chatbot-read-vs-write).
 
@@ -253,7 +254,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 }
 ```
 
-> **Catatan Konsistensi:** Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi (`400`), middleware `ErrorHandler` mengirim pesan detail pertama (`err.details[0].message`) ke dalam string `message`.
+> **Catatan Konsistensi:** Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi (`400`), middleware `ErrorHandler` mengirim pesan detail pertama (`err.details[0].message`) ke dalam string `message`. Khusus error AI pada `POST /api/chat` (`503`/`504`), kode error ada di `data.code` (`AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, `AI_UNAVAILABLE`).
 
 ---
 
@@ -265,28 +266,28 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
   "status": "success",
   "message": "Riwayat chat berhasil diambil",
   "data": {
-    "messages": [
+    "chats": [
       {
-        "id": "msg-101-user",
-        "role": "user",
-        "content": "Terjual 3 soto ayam & 2 teh es",
-        "createdAt": "2026-12-03T05:10:00.000Z"
-      },
-      {
-        "id": "msg-101-assistant",
-        "role": "assistant",
-        "content": "Sebelum dicatat, mohon konfirmasi detail pemasukan berikut:",
+        "id": "41",
+        "pesanUser": "Terjual 3 soto ayam & 2 teh es",
+        "balasanAi": "Mohon konfirmasi catatan pemasukan berikut.",
+        "intent": "pemasukan",
+        "responseType": "confirmation",
+        "status": "sukses",
+        "kodeError": null,
         "confirmation": {
-          "actionId": "ACT-00125",
+          "actionId": "ACT-7K3P9X2A",
           "tool": "create_penjualan",
           "title": "Tambah catatan pemasukan?",
-          "description": "3x Soto Ayam (Rp30.000), 2x Teh Es (Rp6.000) • Total Rp36.000",
-          "summary": "Catatan pemasukan (Rp36.000)",
-          "status": "approved"
+          "description": "3x Soto ayam (Rp 30.000), 2x Teh es (Rp 6.000) | Tanggal: 2026-12-03 | Kanal: Umum",
+          "summary": "Catatan pemasukan (Rp 36.000)",
+          "status": "approved",
+          "expiresAt": "2026-12-03T05:25:01.000Z"
         },
         "createdAt": "2026-12-03T05:10:01.000Z"
       }
-    ]
+    ],
+    "pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
   }
 }
 ```
@@ -417,7 +418,8 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 | `409` | `fail` | Konflik data (email atau nama menu sudah terdaftar, atau konfirmasi chat sudah pernah diproses). |
 | `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama (maksimal 5 per 15 menit). |
 | `500` | `error` | Kesalahan tak terduga di server. |
-| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap / kuota AI habis. |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu (khusus `POST /api/chat`, `data.code: "AI_TIMEOUT"`). |
 
 Penyebab spesifik tiap status code per modul ada di bagian **"3. Daftar Status Code HTTP"** pada README modul.
 
@@ -474,11 +476,11 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | Backend | Ulasan | `POST` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.1](../apps/server/src/services/Ulasan/docs/README.md#51-tambah-ulasan) |
 | Backend | Ulasan | `GET` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.2](../apps/server/src/services/Ulasan/docs/README.md#52-daftar--ringkasan-ulasan) |
 | Backend | Ulasan | `DELETE` | `/api/ulasan/:id` | Cookie `accessToken` + role `owner` | `Aktif` | [Ulasan §5.3](../apps/server/src/services/Ulasan/docs/README.md#53-hapus-ulasan) |
-| Backend | AI ChatBot | `POST` | `/api/chat` | Cookie `accessToken` | `Rencana` | [ChatBot §5.1](../apps/server/src/services/ChatBot/docs/README.md#51-kirim-pesan) |
-| Backend | AI ChatBot | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Rencana` | [ChatBot §5.2](../apps/server/src/services/ChatBot/docs/README.md#52-konfirmasi-eksekusi-aksi) |
+| Backend | AI ChatBot | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` | [ChatBot §5.1](../apps/server/src/services/ChatBot/docs/README.md#51-kirim-pesan) |
+| Backend | AI ChatBot | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` | [ChatBot §5.2](../apps/server/src/services/ChatBot/docs/README.md#52-konfirmasi-eksekusi-aksi) |
 | Backend | AI ChatBot | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` | [ChatBot §5.3](../apps/server/src/services/ChatBot/docs/README.md#53-katalog--skema-tools) |
 | Backend | AI ChatBot | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` | [ChatBot §5.4](../apps/server/src/services/ChatBot/docs/README.md#54-eksekusi-read-tool) |
-| Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat-ditunda--tahap-berikutnya) |
+| Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat) |
 | AI Service | AI Internal | `GET` | `/health` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
 | AI Service | AI Internal | `POST` | `/classify` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
 | AI Service | AI Internal | `POST` | `/chat` | Internal | `Rencana` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |

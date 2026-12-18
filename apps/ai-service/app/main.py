@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from google.genai.errors import APIError
+from pydantic import BaseModel
 
 from app.backend_client import BackendClientError
 from app.chat_orchestrator import process_transaction
@@ -203,6 +204,21 @@ def extract(req: ExtractRequest):
         )
 
 
+# Sertakan hasil klasifikasi supaya backend bisa mencatat intent di chat_logs.
+def _with_classification(result, classification: ClassifyResponse):
+    if isinstance(result, BaseModel):
+        result = result.model_dump()
+
+    if isinstance(result, dict):
+        return {
+            **result,
+            "intent": classification.intent,
+            "confidence": classification.confidence,
+        }
+
+    return result
+
+
 @app.post(
     "/chat",
     response_model=ChatReplyResponse | ChatToolResponse,
@@ -210,6 +226,10 @@ def extract(req: ExtractRequest):
         422: {
             "model": ErrorResponse,
             "description": "Input tidak valid",
+        },
+        429: {
+            "model": ErrorResponse,
+            "description": "Kuota Gemini habis",
         },
         500: {
             "model": ErrorResponse,
@@ -231,12 +251,25 @@ def chat(req: ChatRequest, request: Request):
         if isinstance(classification, JSONResponse):
             return classification
 
-        return process_transaction(
-            req,
+        return _with_classification(
+            process_transaction(
+                req,
+                classification,
+            ),
             classification,
         )
 
     except (APIError, BackendClientError) as exc:
+        if isinstance(exc, APIError) and exc.code == 429:
+            logger.warning("Kuota Gemini habis")
+
+            return error_response(
+                429,
+                "QUOTA_EXCEEDED",
+                "Kuota layanan AI sedang habis, "
+                "silakan coba lagi nanti atau gunakan pencatatan manual",
+            )
+
         logger.warning(
             "Layanan chat tidak tersedia: %s",
             type(exc).__name__,

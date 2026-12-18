@@ -11,17 +11,18 @@ Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Cal
 - **Base URL (Development):** `http://localhost:3000/api`
 - **Prefix Route:** `/chat` (didaftarkan di [src/routes/index.js](../../../routes/index.js) saat modul diimplementasikan)
 - **Peran Backend:** Gerbang aman Frontend ↔ AI Service, **penyedia katalog & eksekutor *READ tools*** bagi tim AI, validator otoritas data (role, harga resmi, ID `nanoid`), serta eksekutor akhir *WRITE tools* setelah konfirmasi pengguna.
-- **Penyimpanan Draft Sementara (Masa Testing):** `Map` di memori server dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) dan masa berlaku **15 menit** (otomatis terhapus saat kedaluwarsa atau server restart). Pada tahap berikutnya saat riwayat persisten diaktifkan, penyimpanan ini dapat dipindahkan ke tabel `chat_logs` di [prisma/schema.prisma](../../../../prisma/schema.prisma).
+- **Penyimpanan Draft:** tabel `chat_logs` ([prisma/schema.prisma](../../../../prisma/schema.prisma)) dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) di kolom `action_id`, isi draft di `draft_payload`, dan status di `status_konfirmasi`. Draft berlaku **15 menit** sejak dibuat dan tetap bisa dikonfirmasi walau server restart.
+- **Log & Riwayat Chat:** setiap pesan yang lolos validasi dicatat satu baris di `chat_logs`, baik berhasil maupun gagal: pesan, intent, confidence, balasan, `status` (`sukses`/`gagal`), `kode_error`, dan `durasi_ms`. Riwayat ini dibaca kembali lewat `GET /api/chat/history`.
 - **Integrasi AI Service:** Backend meneruskan pesan ke `POST ${AI_SERVICE_URL}/chat`, sedangkan AI Service mengambil daftar tool dari `GET /api/chat/tools` dan mengeksekusi *READ tools* melalui `POST /api/chat/tools/execute`.
 
 ### Struktur Lapisan
 | Lapisan | File | Tanggung Jawab |
 | :--- | :--- | :--- |
-| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
-| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, dan `toolExecuteSchema`. |
-| **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
-| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/draftStore.js`, `utils/aiChatClient.js` | Definisi 12 tools (JSON Schema), eksekutor read/write ke repository modul terkait, penyimpanan draft sementara (`Map` + TTL), dan klien HTTP ke AI Service. |
-| **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Adapter akses lintas repository (`Menus`, `Catatan`, `Ulasan`) serta persiapan persistensi `chat_logs` pada tahap berikutnya. |
+| **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`, `/chat/history`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
+| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, `chatHistoryQuerySchema`, dan `toolExecuteSchema`. |
+| **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`, `getChatHistory`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
+| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/aiChatClient.js` | Definisi 12 tools (JSON Schema), eksekutor read/write ke repository modul terkait, dan klien HTTP ke AI Service (batas waktu + kode error). |
+| **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Akses tabel `chat_logs` (log, draft, riwayat) dan adapter lintas repository (`Menus`, `Catatan`, `Ulasan`). |
 
 ---
 
@@ -55,7 +56,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 2. **Alur WRITE (Perintah tambah/ubah/hapus menu atau catatan transaksi):**
    - Bila butuh mencari ID menu atau ID transaksi terlebih dahulu, AI Service boleh memanggil *read tool* (`get_menus` / `get_transactions`) lewat `POST /api/chat/tools/execute`.
    - Setelah menyusun payload sesuai standar kontrak API, AI Service **berhenti** dan mengembalikan `{ type: "tool_call", reply, tool: { name, arguments } }` ke Backend.
-   - Backend mengecek role, memvalidasi payload & database, menghitung ulang nominal resmi, menyimpan draft di memori (`ACT-XXXXXXXX`, TTL 15 menit), lalu mengirim `{ status: "success", message, data: { reply, confirmation } }` ke Frontend untuk ditampilkan di `ChatConfirmation.jsx`.
+   - Backend mengecek role, memvalidasi payload & database, menghitung ulang nominal resmi, menyimpan draft di `chat_logs` (`ACT-XXXXXXXX`, berlaku 15 menit), lalu mengirim `{ status: "success", message, data: { reply, confirmation } }` ke Frontend untuk ditampilkan di `ChatConfirmation.jsx`.
    - User menekan **Konfirmasi** (`decision: "approved"`) atau **Batal** (`decision: "rejected"`) di `POST /api/chat/confirm` → Backend langsung mengeksekusi ke database (atau membatalkan) tanpa memanggil AI Service lagi.
 
 ```mermaid
@@ -92,14 +93,14 @@ sequenceDiagram
         LLM-->>AI: tool_call (WRITE: create/update/delete menu atau catatan)
         AI-->>BE: { type: "tool_call", reply, tool: { name, arguments } }
         BE->>BE: Cek role + validasi Joi + cek DB & hitung harga resmi
-        BE->>BE: Simpan draft sementara di Map (actionId: ACT-XXXXXXXX, TTL 15m)
+        BE->>DB: Simpan draft di chat_logs (actionId: ACT-XXXXXXXX, berlaku 15 menit)
         BE-->>User: 200 { status: "success", message, data: { reply, confirmation } }
         User->>BE: POST /api/chat/confirm { actionId, decision } (Cookie accessToken)
         alt decision = approved
             BE->>DB: Eksekusi mutasi ke Menus / Penjualan / Pengeluaran
             BE-->>User: 201 / 200 { status: "success", message, data: { actionId, tool, status: "approved", reply, result } }
         else decision = rejected
-            BE->>BE: Tandai draft rejected
+            BE->>DB: Tandai draft rejected di chat_logs
             BE-->>User: 200 { status: "success", message, data: { actionId, tool, status: "rejected", reply, result: null } }
         end
     end
@@ -113,13 +114,14 @@ sequenceDiagram
 | :---: | :--- | :--- |
 | `200` | `success` | Pesan chat berhasil diproses (jawaban READ maupun draft WRITE), manifest tool diambil, *read tool* dieksekusi, konfirmasi ditolak (`rejected`), atau aksi `update_*`/`delete_*` berhasil dieksekusi. |
 | `201` | `success` | Konfirmasi disetujui (`decision: "approved"`) untuk aksi pembuatan data baru (`create_menu`, `create_penjualan`, `create_pengeluaran`). |
-| `400` | `fail` | Validasi Joi gagal (`text` kosong/>500 karakter, `decision` di luar `approved`/`rejected`, argumen tool tidak valid, atau rentang tanggal terbalik). |
+| `400` | `fail` | Validasi Joi gagal (`text` kosong/>500 karakter, `decision` di luar `approved`/`rejected`, `page`/`limit` riwayat tidak valid, argumen tool tidak valid, atau rentang tanggal terbalik). |
 | `401` | `fail` | Cookie `accessToken` tidak valid/kedaluwarsa (jalur User), atau header `X-API-Key` tidak ada/salah (jalur Tool Internal). |
 | `403` | `fail` | Pengguna non-`owner` mencoba mengeksekusi aksi menu, pengguna mencoba mengonfirmasi draft milik pengguna lain, atau AI Service mencoba memanggil *write tool* di `/api/chat/tools/execute`. |
 | `404` | `fail` | `actionId` tidak ditemukan atau sudah kedaluwarsa (>15 menit), nama tool tidak terdaftar, atau ID menu/transaksi target tidak ditemukan. |
 | `409` | `fail` | `actionId` sudah pernah diproses sebelumnya, atau nama menu bentrok (*duplicate*) saat eksekusi `create_menu`/`update_menu`. |
 | `500` | `error` | Kesalahan internal server / database yang tidak tertangani. |
-| `503` | `error` | AI Service tidak dapat dihubungi, timeout, atau mengembalikan gangguan layanan. |
+| `503` | `error` | AI Service tidak dapat dihubungi atau error (`data.code: "AI_UNAVAILABLE"`), atau kuota Gemini habis (`data.code: "AI_QUOTA_EXCEEDED"`). |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu `AI_SERVICE_TIMEOUT_MS` (bawaan 30 detik), `data.code: "AI_TIMEOUT"`. |
 
 ---
 
@@ -127,11 +129,11 @@ sequenceDiagram
 
 | Jalur | Fitur | Method | Endpoint | Auth / Role | Status |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Rencana` |
-| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Rencana` |
+| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` |
+| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` |
 | **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` |
 | **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` |
-| **Tahap Berikutnya** | [Riwayat Chat](#55-riwayat-chat-ditunda--tahap-berikutnya) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` |
+| **User** | [Riwayat Chat](#55-riwayat-chat) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` |
 
 ---
 
@@ -255,16 +257,30 @@ Mengirim pesan teks pengguna ke asisten Agentris (tanpa session/history pada mas
 - **Penanganan Kegagalan Draft / Role di Backend:**
   - Jika user non-`owner` meminta aksi menu (`create_menu`/`update_menu`/`delete_menu`), Backend tidak membuat draft dan membalas `200 OK` dengan `confirmation: null` serta `reply`: `"Maaf, pengelolaan menu hanya dapat dilakukan oleh akun Owner."` *(atau `403` saat tahap konfirmasi)*.
   - Jika payload `tool_call` dari LLM tidak lolos validasi Joi atau ID menu/transaksi tidak ada di DB, Backend tidak membuat draft rusak dan mengembalikan `200 OK` dengan `confirmation: null` serta `reply` klarifikasi sopan.
+- **Pencatatan:** setiap pesan yang lolos validasi Joi menulis tepat satu baris `chat_logs`: pesan, `intent` & `confidence` dari AI Service, balasan, `status`, `kode_error`, dan `durasi_ms`. Pesan yang ditolak validasi (`400`) tidak diteruskan ke AI Service dan tidak dicatat. Gagal menulis log tidak menggagalkan balasan biasa, tetapi draft wajib tersimpan.
 - **Error Umum:**
   - `400 Bad Request`: `text` kosong atau lebih dari 500 karakter.
   - `401 Unauthorized`: belum login / token tidak valid.
-  - `503 Service Unavailable`: `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }`.
+  - Error AI Service memakai pesan bahasa awam dan menyertakan `data.code` supaya Frontend bisa menawarkan pencatatan manual:
+    | HTTP | `data.code` | Penyebab | `message` |
+    | :---: | :--- | :--- | :--- |
+    | `504` | `AI_TIMEOUT` | AI Service tidak menjawab dalam `AI_SERVICE_TIMEOUT_MS` (bawaan 30 detik). | Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat. |
+    | `503` | `AI_QUOTA_EXCEEDED` | AI Service membalas `429` (kuota Gemini habis). | Asisten sedang terlalu banyak dipakai. Coba lagi nanti, atau catat lewat menu Catat. |
+    | `503` | `AI_UNAVAILABLE` | AI Service mati, membalas `5xx`, atau responsnya tidak dikenali. | Asisten sedang tidak bisa dihubungi. Untuk sementara, catat lewat menu Catat. |
+
+    ```json
+    {
+      "status": "error",
+      "message": "Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat.",
+      "data": { "code": "AI_TIMEOUT" }
+    }
+    ```
 
 ---
 
 ### 5.2 Konfirmasi Eksekusi Aksi
 
-Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di memori sementara Backend. Endpoint ini berjalan **sepenuhnya di Backend** tanpa memanggil AI Service lagi.
+Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di tabel `chat_logs`. Status draft berpindah `pending` → `processing` → `approved` (atau `failed` jika eksekusi gagal), atau `pending` → `rejected`; perpindahan dikunci di database sehingga satu draft tidak bisa diproses dua kali. Jika disetujui, `ref_transaksi_id` diisi ID nota penjualan atau `batch_id`/ID pengeluaran. Endpoint ini berjalan **sepenuhnya di Backend** tanpa memanggil AI Service lagi.
 
 - **Method:** `POST`
 - **Endpoint:** `/api/chat/confirm`
@@ -321,8 +337,8 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
   - `400 Bad Request`: `actionId` kosong atau `decision` bukan `approved`/`rejected`.
   - `401 Unauthorized`: belum login / token tidak valid.
   - `403 Forbidden`: draft milik user lain atau role bukan `owner` untuk aksi menu.
-  - `404 Not Found`: `{ "status": "fail", "message": "Draft konfirmasi tidak ditemukan atau sudah kedaluwarsa" }`.
-  - `409 Conflict`: `{ "status": "fail", "message": "Konfirmasi aksi ini sudah pernah diproses sebelumnya" }` atau nama menu bentrok saat eksekusi.
+  - `404 Not Found`: `{ "status": "fail", "message": "Draft tidak ditemukan atau sudah kedaluwarsa" }` (lebih dari 15 menit sejak draft dibuat).
+  - `409 Conflict`: `{ "status": "fail", "message": "Draft sudah atau sedang diproses" }`, `"Draft sudah diproses"` jika permintaan lain mengunci draft lebih dulu, atau nama menu bentrok saat eksekusi.
 
 ---
 
@@ -513,10 +529,67 @@ Endpoint khusus yang dipanggil oleh AI Service untuk menjalankan **tool bertipe 
 
 ---
 
-### 5.5 Riwayat Chat *(Ditunda — Tahap Berikutnya)*
+### 5.5 Riwayat Chat
 
-- **Method & Endpoint:** `GET /api/chat/history` *(Auth: Cookie `accessToken`)*
-- **Status:** **Belum diimplementasikan pada tahap testing.** Riwayat percakapan saat ini bersifat sementara 1 sesi di state Frontend (`useChatBot.js`). Spesifikasi penuh akan diaktifkan ketika persistensi tabel `chat_logs` mulai diterapkan.
+Mengambil riwayat chat milik pengguna yang sedang login, dari yang terbaru. Satu item mewakili satu baris `chat_logs`, yaitu satu pesan pengguna beserta balasannya. Frontend memuatnya saat jendela chat pertama kali dibuka.
+
+- **Method:** `GET`
+- **Endpoint:** `/api/chat/history?page=1&limit=20`
+- **Auth:** Cookie `accessToken` (semua role; hanya riwayat milik sendiri)
+- **Query (`chatHistoryQuerySchema`):**
+  | Query | Wajib | Tipe & Batasan | Bawaan |
+  | :--- | :---: | :--- | :---: |
+  | `page` | Tidak | `integer` ≥ 1 | `1` |
+  | `limit` | Tidak | `integer` 1–50 | `20` |
+- **Response `200 OK`:**
+  ```json
+  {
+    "status": "success",
+    "message": "Riwayat chat berhasil diambil",
+    "data": {
+      "chats": [
+        {
+          "id": "42",
+          "pesanUser": "Beli gas elpiji 22 ribu",
+          "balasanAi": "Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat.",
+          "intent": null,
+          "responseType": "error",
+          "status": "gagal",
+          "kodeError": "AI_TIMEOUT",
+          "confirmation": null,
+          "createdAt": "2026-12-18T03:12:09.000Z"
+        },
+        {
+          "id": "41",
+          "pesanUser": "Terjual 3 soto ayam dan 2 teh es",
+          "balasanAi": "Mohon konfirmasi catatan pemasukan berikut.",
+          "intent": "pemasukan",
+          "responseType": "confirmation",
+          "status": "sukses",
+          "kodeError": null,
+          "confirmation": {
+            "actionId": "ACT-ZJA8SZ8R",
+            "tool": "create_penjualan",
+            "method": "POST",
+            "targetEndpoint": "/api/penjualan",
+            "title": "Tambah catatan pemasukan?",
+            "description": "3x Soto ayam (Rp 30.000), 2x Teh es (Rp 6.000) | Tanggal: 2026-12-18 | Kanal: Umum",
+            "summary": "Catatan pemasukan (Rp 36.000)",
+            "payload": { "tanggal": "2026-12-18", "namaPembeli": "Umum", "items": ["..."], "total": 36000 },
+            "status": "approved",
+            "expiresAt": "2026-12-18T03:25:01.000Z"
+          },
+          "createdAt": "2026-12-18T03:10:01.000Z"
+        }
+      ],
+      "pagination": { "page": 1, "limit": 20, "total": 2, "totalPages": 1 }
+    }
+  }
+  ```
+- **Nilai `confirmation.status`:** `pending` (masih bisa dikonfirmasi), `expired` (`pending` tetapi sudah lewat 15 menit), `processing`, `approved`, `rejected`, atau `failed`.
+- **Error Umum:**
+  - `400 Bad Request`: `page`/`limit` bukan bilangan bulat atau di luar batas.
+  - `401 Unauthorized`: belum login / token tidak valid.
 
 ---
 
@@ -578,9 +651,13 @@ AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `
 ```json
 {
   "type": "reply",
-  "reply": "Sentimen ulasan minggu ini dominan positif (67%) dengan 8 positif, 2 netral, dan 2 negatif."
+  "reply": "Sentimen ulasan minggu ini dominan positif (67%) dengan 8 positif, 2 netral, dan 2 negatif.",
+  "intent": "rekap",
+  "confidence": 0.94
 }
 ```
+
+Kedua bentuk boleh menyertakan `intent` dan `confidence` hasil klasifikasi. Backend menyimpannya di `chat_logs`. Jika tidak ada, `intent` diisi dari nama tool (`create_penjualan` → `pemasukan`, `create_pengeluaran` → `pengeluaran`) atau dibiarkan `null`.
 
 **2. `type: "tool_call"` (Alur WRITE — LLM sudah memilih tool & menyusun payload sesuai [§6.2](#62-write-tools-type-write-requiresconfirmation-true)):**
 ```json
@@ -600,5 +677,11 @@ AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `
 ```
 
 ### Penanganan Error AI Service
-- Timeout panggilan Backend → AI Service disarankan **15–20 detik** (karena alur READ melibatkan 2 putaran ke LLM + 1 panggilan tool).
-- Error dari AI Service (`422`, `500`, `503`, atau timeout jaringan) selalu dinormalisasi Backend menjadi `{ "status": "error", "message": "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual" }` dengan HTTP `503`.
+- Batas waktu panggilan Backend → AI Service diatur `AI_SERVICE_TIMEOUT_MS` (bawaan **30 detik**), termasuk waktu membaca isi respons.
+- Backend memetakan error AI Service ke kode untuk Frontend (detail teknis tidak diteruskan):
+  | Kondisi dari AI Service | Respons Backend |
+  | :--- | :--- |
+  | Tidak menjawab dalam batas waktu | `504`, `data.code: "AI_TIMEOUT"` |
+  | HTTP `429` (`QUOTA_EXCEEDED`, kuota Gemini habis) | `503`, `data.code: "AI_QUOTA_EXCEEDED"` |
+  | Tidak bisa dihubungi, HTTP `4xx`/`5xx` lain, atau respons tidak dikenali | `503`, `data.code: "AI_UNAVAILABLE"` |
+- Pesan untuk pengguna ada di [§5.1](#51-kirim-pesan). Setiap kegagalan tetap dicatat di `chat_logs` dengan `status: "gagal"` dan `kode_error`.

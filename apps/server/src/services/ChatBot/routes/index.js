@@ -3,6 +3,7 @@ import express from "express";
 import {
   sendMessage,
   confirmAction,
+  getChatHistory,
   getToolsManifest,
   executeReadTool,
 } from "../controller/chatBotController.js";
@@ -14,10 +15,11 @@ import { authenticateInternalApiKey } from "../utils/internalAuth.js";
 import {
   chatMessageSchema,
   chatConfirmSchema,
+  chatHistoryQuerySchema,
   toolExecuteSchema,
 } from "../validation/schema.js";
 
-import validate from "../../../middlewares/validate.js";
+import validate, { validateQuery } from "../../../middlewares/validate.js";
 
 const router = express.Router();
 
@@ -37,6 +39,14 @@ router.post(
   authorizeRole("owner", "staff"),
   validate(chatConfirmSchema),
   confirmAction,
+);
+
+router.get(
+  "/chat/history",
+  authenticateToken,
+  authorizeRole("owner", "staff"),
+  validateQuery(chatHistoryQuerySchema),
+  getChatHistory,
 );
 
 // INTERNAL AI ENDPOINTS

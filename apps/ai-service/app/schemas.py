@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 Intent = Literal["pemasukan", "pengeluaran", "rekap", "di_luar_konteks"]
 Sentiment = Literal["positif", "netral", "negatif"]
-ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR"]
+ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR", "QUOTA_EXCEEDED"]
 
 
 class ClassifyRequest(BaseModel):
@@ -100,6 +100,9 @@ class ChatRequest(ClassifyRequest):
 class ChatReplyResponse(BaseModel):
     type: Literal["reply"] = "reply"
     reply: str
+    # Hasil klasifikasi intent, dicatat backend di chat_logs
+    intent: Intent | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 # Skema pemanggilan tool
@@ -116,3 +119,5 @@ class ChatToolResponse(BaseModel):
     type: Literal["tool_call"] = "tool_call"
     reply: str
     tool: ChatToolCall
+    intent: Intent | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)

@@ -90,6 +90,7 @@ HOST=localhost
 PORT=3000
 CLIENT_URL=http://localhost:5173
 AI_SERVICE_URL=http://localhost:8000
+AI_SERVICE_TIMEOUT_MS=30000
 
 # Contoh PostgreSQL lokal (tanpa SSL):
 DATABASE_URL_PRISMA="postgresql://postgres:password_anda@localhost:5432/agentris"
@@ -117,6 +118,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | `3000` | Tidak | Port Express server (default `3000`). |
 | `CLIENT_URL` | `http://localhost:5173` | Ya | Origin Frontend untuk konfigurasi CORS (`credentials: true`). Jangan tambahkan `/` di akhir. |
 | `AI_SERVICE_URL` | `http://localhost:8000` | Opsional | Alamat FastAPI AI Service (`apps/ai-service`). |
+| `AI_SERVICE_TIMEOUT_MS` | `30000` | Opsional | Batas waktu menunggu jawaban AI Service untuk `POST /api/chat`. Lewat dari ini, chat dibalas `504` dengan `data.code: "AI_TIMEOUT"`. |
 | `DATABASE_URL_PRISMA` | `postgresql://...` | Ya | Connection string PostgreSQL yang dibaca oleh `prisma.config.js` dan `src/utils/prisma.js`. |
 | `ACCESS_TOKEN_KEY` | *(string acak panjang)* | Ya | Secret key untuk menandatangani & memverifikasi Access Token JWT. |
 | `REFRESH_TOKEN_KEY` | *(string acak panjang)* | Ya | Secret key untuk menandatangani & memverifikasi Refresh Token JWT. |
@@ -182,6 +184,7 @@ Untuk menguji endpoint lainnya (seperti login, akun staf, menu, catatan, ulasan)
 | `npm run prisma:generate` | `prisma generate` | Membangun ulang `@prisma/client` sesuai isi `prisma/schema.prisma`. |
 | `npm run prisma:migrate` | `prisma migrate dev` | Membuat file migrasi baru saat development setelah mengubah `schema.prisma`. |
 | `npm run prisma:deploy` | `prisma migrate deploy` | Menerapkan migrasi yang sudah ada di `prisma/migrations/` ke database. |
+| `npm test` | `node --test` | Menjalankan tes otomatis di `test/` (modul ChatBot dengan AI Service tiruan, tanpa database). |
 | `npm run prisma:studio` | `prisma studio` | Membuka antarmuka web lokal untuk melihat & mengelola isi tabel database. |
 
 ---
@@ -345,6 +348,7 @@ HOST=localhost
 PORT=3000
 CLIENT_URL=http://localhost:5173
 AI_SERVICE_URL=http://localhost:8000
+AI_SERVICE_TIMEOUT_MS=30000
 TRUST_PROXY_HOPS=0
 
 DATABASE_URL_PRISMA="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
@@ -404,6 +408,7 @@ Buka `http://localhost:3000/` di browser atau Postman/cURL. Jika berhasil, serve
 | `npm run prisma:generate` | `prisma generate` | Membangun ulang `@prisma/client` sesuai isi `prisma/schema.prisma`. |
 | `npm run prisma:migrate` | `prisma migrate dev` | Membuat file migrasi baru saat development setelah mengubah `schema.prisma`. |
 | `npm run prisma:deploy` | `prisma migrate deploy` | Menerapkan migrasi yang sudah ada di `prisma/migrations/` ke database. |
+| `npm test` | `node --test` | Menjalankan tes otomatis di `test/` (modul ChatBot dengan AI Service tiruan, tanpa database). |
 | `npm run prisma:seed` | `prisma db seed` | Membuat akun pemilik dari `SEED_OWNER_*` di `.env` (dilewati jika email sudah terdaftar). |
 | `npm run prisma:studio` | `prisma studio` | Membuka antarmuka web lokal untuk melihat & mengelola isi tabel database. |
 

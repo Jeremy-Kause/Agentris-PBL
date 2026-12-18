@@ -310,6 +310,8 @@ referenceDate diberikan oleh backend berdasarkan tanggal WIB.
 {
   "type": "tool_call",
   "reply": "Mohon konfirmasi catatan pengeluaran berikut.",
+  "intent": "pengeluaran",
+  "confidence": 0.92,
   "tool": {
     "name": "create_pengeluaran",
     "arguments": {
@@ -328,6 +330,9 @@ referenceDate diberikan oleh backend berdasarkan tanggal WIB.
 
 Tool call merupakan usulan transaksi, bukan bukti bahwa
 transaksi sudah disimpan.
+
+Respons `reply` dan `tool_call` menyertakan `intent` dan `confidence`
+hasil klasifikasi. Backend menyimpannya di tabel `chat_logs`.
 
 ## 10. Implemented Tools
 
@@ -391,13 +396,16 @@ kebijakan pengelolaan data tim.
 |---|---|
 | Gemini request timeout | 10 seconds |
 | Gemini maximum attempts | 2 |
-| Backend AI request timeout | 60 seconds |
-| Frontend send chat timeout | 65 seconds |
+| Backend AI request timeout | 30 seconds (`AI_SERVICE_TIMEOUT_MS`) |
+| Frontend send chat timeout | 45 seconds |
 
 Retry Gemini diterapkan pada HTTP 500, 502, 503, dan 504.
 
-Ketika AI Service tidak tersedia, backend mengembalikan HTTP 503
-dan pengguna diarahkan menggunakan pencatatan manual.
+Jika Gemini membalas HTTP 429 (kuota habis), `/chat` mengembalikan
+HTTP 429 dengan kode `QUOTA_EXCEEDED`. Backend meneruskannya sebagai
+HTTP 503 `AI_QUOTA_EXCEEDED`. AI Service yang tidak tersedia menjadi
+HTTP 503 `AI_UNAVAILABLE`, dan timeout menjadi HTTP 504 `AI_TIMEOUT`.
+Di semua kasus itu pengguna diarahkan ke pencatatan manual.
 
 Timeout frontend khusus pengiriman pesan chatbot tidak mengubah
 timeout global Axios maupun request konfirmasi.

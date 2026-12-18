@@ -1,12 +1,6 @@
 import response from "../../../utils/response.js";
 
 import {
-  createDraft,
-  getDraft,
-  updateDraftStatus,
-} from "../utils/draftStore.js";
-
-import {
   executeExpenseWrite,
   executeIncomeWrite,
   prepareExpenseDraft,
@@ -19,10 +13,53 @@ import {
   getToolsManifest as buildToolsManifest,
 } from "../utils/toolRegistry.js";
 
-import { sendChatToAI, AIChatClientError } from "../utils/aiChatClient.js";
+import {
+  AI_ERROR_CODES,
+  AIChatClientError,
+  sendChatToAI,
+} from "../utils/aiChatClient.js";
+
+import {
+  countChatLogs,
+  createChatLog,
+  findChatByActionId,
+  findChatHistory,
+  updateChatConfirmationStatus,
+} from "../repositories/chatBotRepository.js";
 
 import { getTodayWib } from "../../../utils/date.js";
+import { generatePrefixedId } from "../../../utils/idGenerator.js";
 import { ClientError } from "../../../exceptions/index.js";
+
+// Draft konfirmasi berlaku 15 menit sejak dibuat.
+export const DRAFT_TTL_MS = 15 * 60 * 1000;
+
+// Pesan untuk pengguna saat AI Service bermasalah. Kodenya ikut dikirim di data.code.
+const AI_ERROR_RESPONSES = {
+  [AI_ERROR_CODES.TIMEOUT]: {
+    statusCode: 504,
+    message:
+      "Asisten terlalu lama menjawab. Coba kirim lagi sebentar lagi, atau catat lewat menu Catat.",
+  },
+  [AI_ERROR_CODES.QUOTA_EXCEEDED]: {
+    statusCode: 503,
+    message:
+      "Asisten sedang terlalu banyak dipakai. Coba lagi nanti, atau catat lewat menu Catat.",
+  },
+  [AI_ERROR_CODES.UNAVAILABLE]: {
+    statusCode: 503,
+    message:
+      "Asisten sedang tidak bisa dihubungi. Untuk sementara, catat lewat menu Catat.",
+  },
+};
+
+const SERVER_ERROR_REPLY = "Terjadi kesalahan saat memproses pesan.";
+
+// Dipakai jika AI Service versi lama belum mengirim intent.
+const TOOL_INTENTS = {
+  create_penjualan: "pemasukan",
+  create_pengeluaran: "pengeluaran",
+};
 
 const formatRupiah = (amount) =>
   new Intl.NumberFormat("id-ID", {
@@ -39,6 +76,84 @@ const formatTanggalIndonesia = (tanggal) =>
     timeZone: "Asia/Jakarta",
   }).format(new Date(tanggal));
 
+const resolveDependencies = (dependencies = {}) => ({
+  ...dependencies,
+  sendChatToAI: dependencies.sendChatToAI ?? sendChatToAI,
+  createChatLog: dependencies.createChatLog ?? createChatLog,
+  findChatByActionId: dependencies.findChatByActionId ?? findChatByActionId,
+  updateChatConfirmationStatus:
+    dependencies.updateChatConfirmationStatus ?? updateChatConfirmationStatus,
+  findChatHistory: dependencies.findChatHistory ?? findChatHistory,
+  countChatLogs: dependencies.countChatLogs ?? countChatLogs,
+  now: dependencies.now ?? Date.now,
+});
+
+function readClassification(aiResult) {
+  const intent =
+    typeof aiResult?.intent === "string" && aiResult.intent
+      ? aiResult.intent.slice(0, 30)
+      : (TOOL_INTENTS[aiResult?.tool?.name] ?? null);
+
+  const confidence =
+    typeof aiResult?.confidence === "number" &&
+    aiResult.confidence >= 0 &&
+    aiResult.confidence <= 1
+      ? aiResult.confidence
+      : null;
+
+  return { intent, confidence };
+}
+
+const getDraftExpiry = (log) =>
+  new Date(log.createdAt).getTime() + DRAFT_TTL_MS;
+
+// Bentuk kartu konfirmasi yang dikirim ke Frontend, sama untuk respons chat dan riwayat.
+function toConfirmation(log, now) {
+  const draft = log.draftPayload ?? {};
+  const expiresAt = getDraftExpiry(log);
+  const status =
+    log.statusKonfirmasi === "pending" && now >= expiresAt
+      ? "expired"
+      : log.statusKonfirmasi;
+
+  return {
+    actionId: log.actionId,
+    tool: draft.tool,
+    method: draft.method,
+    targetEndpoint: draft.targetEndpoint,
+    title: draft.title,
+    description: draft.description,
+    summary: draft.summary,
+    payload: draft.payload,
+    status,
+    expiresAt: new Date(expiresAt).toISOString(),
+  };
+}
+
+// Log percakapan tidak boleh menggagalkan balasan ke pengguna.
+async function saveChatLog(deps, data) {
+  try {
+    await deps.createChatLog(data);
+  } catch (error) {
+    console.error("Gagal menyimpan chat_logs", error);
+  }
+}
+
+// Draft disimpan di chat_logs supaya tetap bisa dikonfirmasi setelah server restart.
+async function createDraftLog(deps, data) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await deps.createChatLog({
+        ...data,
+        actionId: generatePrefixedId("ACT"),
+      });
+    } catch (error) {
+      if (error?.code !== "P2002" || attempt >= 3) {
+        throw error;
+      }
+    }
+  }
+}
 
 // CONFIRM ACTION
 
@@ -47,6 +162,7 @@ export async function confirmAction(req, res, next) {
 }
 
 export async function handleConfirmAction(req, res, next, dependencies = {}) {
+  const deps = resolveDependencies(dependencies);
   const { actionId, decision } = req.body;
   const userId = req.user?.id;
   const userRole = req.user?.role;
@@ -59,16 +175,23 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
     return response(res, 400, "Keputusan tidak valid");
   }
 
-  const draft = getDraft(actionId);
+  let log;
 
-  if (!draft) {
+  try {
+    log = await deps.findChatByActionId(actionId);
+  } catch (error) {
+    return next(error);
+  }
+
+  if (!log || log.responseType !== "confirmation" || !log.draftPayload) {
     return response(res, 404, "Draft tidak ditemukan atau sudah kedaluwarsa");
   }
 
-  if (draft.userId !== userId) {
+  if (log.userId !== userId) {
     return response(res, 403, "Draft bukan milik pengguna ini");
   }
 
+  const draft = log.draftPayload;
   const tool = getToolByName(draft.tool);
 
   if (
@@ -80,14 +203,28 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
     return response(res, 403, "Akses tool ditolak");
   }
 
-  if (draft.status !== "pending") {
+  if (log.statusKonfirmasi !== "pending") {
     return response(res, 409, "Draft sudah atau sedang diproses");
+  }
+
+  if (deps.now() >= getDraftExpiry(log)) {
+    return response(res, 404, "Draft tidak ditemukan atau sudah kedaluwarsa");
   }
 
   // PEMBATALAN TRANSAKSI
 
   if (decision === "rejected") {
-    const rejected = updateDraftStatus(actionId, "pending", "rejected");
+    let rejected;
+
+    try {
+      rejected = await deps.updateChatConfirmationStatus(
+        actionId,
+        "pending",
+        "rejected",
+      );
+    } catch (error) {
+      return next(error);
+    }
 
     if (!rejected) {
       return response(res, 409, "Draft sudah diproses");
@@ -104,11 +241,28 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
 
   // PENGUNCIAN DRAFT
 
-  const lockedDraft = updateDraftStatus(actionId, "pending", "processing");
+  let locked;
 
-  if (!lockedDraft) {
+  try {
+    locked = await deps.updateChatConfirmationStatus(
+      actionId,
+      "pending",
+      "processing",
+    );
+  } catch (error) {
+    return next(error);
+  }
+
+  if (!locked) {
     return response(res, 409, "Draft sudah diproses");
   }
+
+  const lockedDraft = {
+    ...draft,
+    actionId,
+    userId: log.userId,
+    status: "processing",
+  };
 
   let result;
 
@@ -121,7 +275,7 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
           lockedDraft,
           userId,
           userRole,
-          dependencies,
+          deps,
         );
         break;
 
@@ -130,7 +284,7 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
           lockedDraft,
           userId,
           userRole,
-          dependencies,
+          deps,
         );
         break;
 
@@ -138,12 +292,28 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
         throw new Error("WRITE tool belum diimplementasikan");
     }
   } catch (error) {
-    updateDraftStatus(actionId, "processing", "failed");
+    try {
+      await deps.updateChatConfirmationStatus(actionId, "processing", "failed");
+    } catch (updateError) {
+      console.error("Gagal menandai draft chat gagal", updateError);
+    }
 
     return next(error);
   }
 
-  updateDraftStatus(actionId, "processing", "approved");
+  const refTransaksiId =
+    lockedDraft.tool === "create_penjualan"
+      ? result.idTransaksi
+      : (result[0]?.batchId ?? result[0]?.idPengeluaran ?? null);
+
+  // Transaksi sudah tersimpan; kegagalan mencatat status tidak membatalkannya.
+  try {
+    await deps.updateChatConfirmationStatus(actionId, "processing", "approved", {
+      refTransaksiId,
+    });
+  } catch (error) {
+    console.error("Gagal menandai draft chat disetujui", error);
+  }
 
   // FORMAT RESPONS TRANSAKSI
 
@@ -240,6 +410,7 @@ export async function sendMessage(req, res, next) {
 }
 
 export async function handleSendMessage(req, res, next, dependencies = {}) {
+  const deps = resolveDependencies(dependencies);
   const userId = req.user?.id;
   const userRole = req.user?.role;
   const text = req.body?.text;
@@ -256,22 +427,41 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
     return response(res, 400, "Pesan tidak valid");
   }
 
-  try {
-    const callAI = dependencies.sendChatToAI ?? sendChatToAI;
+  const pesanUser = text.trim();
+  const startedAt = deps.now();
+  let classification = { intent: null, confidence: null };
 
-    const aiResult = await callAI({
-      text: text.trim(),
+  // Setiap hasil, berhasil maupun gagal, dicatat satu baris di chat_logs.
+  const buildLog = (data) => ({
+    userId,
+    pesanUser,
+    ...classification,
+    durasiMs: Math.max(0, Math.round(deps.now() - startedAt)),
+    ...data,
+  });
+
+  const reply = async (balasanAi) => {
+    await saveChatLog(deps, buildLog({ responseType: "reply", balasanAi }));
+
+    return response(res, 200, "Pesan berhasil diproses", {
+      reply: balasanAi,
+      confirmation: null,
+    });
+  };
+
+  try {
+    const aiResult = await deps.sendChatToAI({
+      text: pesanUser,
       referenceDate: getTodayWib(),
       userRole,
     });
 
+    classification = readClassification(aiResult);
+
     // RESPONS PERCAKAPAN BIASA
 
     if (aiResult.type === "reply") {
-      return response(res, 200, "Pesan berhasil diproses", {
-        reply: aiResult.reply,
-        confirmation: null,
-      });
+      return await reply(aiResult.reply);
     }
 
     // RESPONS TOOL CALL
@@ -286,10 +476,7 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
         !tool.requiresConfirmation ||
         !tool.allowedRoles.includes(userRole)
       ) {
-        return response(res, 200, "Pesan berhasil diproses", {
-          reply: "Tindakan tersebut tidak dapat dilakukan.",
-          confirmation: null,
-        });
+        return await reply("Tindakan tersebut tidak dapat dilakukan.");
       }
 
       let payload;
@@ -313,7 +500,7 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
             break;
 
           case "create_penjualan":
-            payload = await prepareIncomeDraft(args, userRole, dependencies);
+            payload = await prepareIncomeDraft(args, userRole, deps);
 
             title = "Tambah catatan pemasukan?";
 
@@ -329,18 +516,13 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
             break;
 
           default:
-            return response(res, 200, "Pesan berhasil diproses", {
-              reply: "Tindakan belum didukung.",
-              confirmation: null,
-            });
+            return await reply("Tindakan belum didukung.");
         }
       } catch (error) {
         if (error instanceof ClientError) {
-          return response(res, 200, "Pesan berhasil diproses", {
-            reply:
-              "Data transaksi belum valid. Mohon periksa kembali informasi transaksi Anda.",
-            confirmation: null,
-          });
+          return await reply(
+            "Data transaksi belum valid. Mohon periksa kembali informasi transaksi Anda.",
+          );
         }
 
         throw error;
@@ -350,36 +532,117 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
 
       description += ` | Tanggal: ${payload.tanggal}` + ` | Kanal: ${channel}`;
 
-      const draft = createDraft({
-        userId,
-        tool: name,
-        method: "POST",
-        targetEndpoint:
-          name === "create_penjualan" ? "/api/penjualan" : "/api/pengeluaran",
-        title,
-        description,
-        summary,
-        payload,
-      });
-
-      const { userId: ownerId, ...confirmation } = draft;
+      const log = await createDraftLog(
+        deps,
+        buildLog({
+          responseType: "confirmation",
+          statusKonfirmasi: "pending",
+          draftPayload: {
+            tool: name,
+            method: "POST",
+            targetEndpoint:
+              name === "create_penjualan"
+                ? "/api/penjualan"
+                : "/api/pengeluaran",
+            title,
+            description,
+            summary,
+            payload,
+          },
+          balasanAi: aiResult.reply,
+        }),
+      );
 
       return response(res, 200, "Draft transaksi berhasil dibuat", {
         reply: aiResult.reply,
-        confirmation,
+        confirmation: toConfirmation(log, deps.now()),
       });
     }
 
-    throw new AIChatClientError("Tipe respons AI tidak valid");
+    throw new AIChatClientError(
+      AI_ERROR_CODES.UNAVAILABLE,
+      "Tipe respons AI tidak valid",
+    );
   } catch (error) {
     if (error instanceof AIChatClientError) {
-      return response(
-        res,
-        503,
-        "Layanan AI sedang tidak tersedia, silakan gunakan pencatatan manual",
+      const { statusCode, message } =
+        AI_ERROR_RESPONSES[error.code] ??
+        AI_ERROR_RESPONSES[AI_ERROR_CODES.UNAVAILABLE];
+
+      await saveChatLog(
+        deps,
+        buildLog({
+          responseType: "error",
+          status: "gagal",
+          kodeError: error.code,
+          balasanAi: message,
+        }),
       );
+
+      return response(res, statusCode, message, { code: error.code });
     }
 
+    await saveChatLog(
+      deps,
+      buildLog({
+        responseType: "error",
+        status: "gagal",
+        kodeError: "SERVER_ERROR",
+        balasanAi: SERVER_ERROR_REPLY,
+      }),
+    );
+
+    return next(error);
+  }
+}
+
+// CHAT HISTORY
+
+export async function getChatHistory(req, res, next) {
+  return handleGetChatHistory(req, res, next);
+}
+
+export async function handleGetChatHistory(req, res, next, dependencies = {}) {
+  const deps = resolveDependencies(dependencies);
+  const userId = req.user?.id;
+  const page = req.validate?.page ?? 1;
+  const limit = req.validate?.limit ?? 20;
+
+  if (!userId) {
+    return response(res, 401, "Autentikasi diperlukan");
+  }
+
+  try {
+    const [logs, total] = await Promise.all([
+      deps.findChatHistory(userId, { skip: (page - 1) * limit, take: limit }),
+      deps.countChatLogs(userId),
+    ]);
+
+    const now = deps.now();
+
+    return response(res, 200, "Riwayat chat berhasil diambil", {
+      chats: logs.map((log) => ({
+        id: String(log.id),
+        pesanUser: log.pesanUser,
+        balasanAi: log.balasanAi,
+        intent: log.intent,
+        responseType: log.responseType,
+        status: log.status,
+        kodeError: log.kodeError,
+        confirmation:
+          log.responseType === "confirmation" && log.draftPayload
+            ? toConfirmation(log, now)
+            : null,
+        createdAt: new Date(log.createdAt).toISOString(),
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
     return next(error);
   }
 }
