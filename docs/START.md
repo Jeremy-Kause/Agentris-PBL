@@ -29,7 +29,7 @@ agentris/
 │   │   └── src/
 │   │       ├── apis/                   # SATU-SATUNYA folder untuk Axios & pemanggilan HTTP ke Backend
 │   │       ├── context/                # React Context global (mis. AuthProvider.jsx)
-│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Login, NotFound)
+│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Panduan, Login, NotFound)
 │   │       ├── components/
 │   │       │   ├── akun/               # Daftar akun & StaffFormModal (halaman Kelola Akun)
 │   │       │   ├── auth/               # Komponen form & route guard (ProtectedRoute, GuestRoute, dll.)
@@ -39,12 +39,14 @@ agentris/
 │   │       │   ├── dashboard/          # Grafik Recharts, Terlaris, RecentTransactions, ReviewSentiment
 │   │       │   ├── layout/             # Navigation & PageLayout
 │   │       │   ├── menu/               # Tabel katalog, MenuFormModal, dialog hapus menu
+│   │       │   ├── panduan/            # Topik panduan (accordion), contoh kalimat chat, Onboarding
 │   │       │   ├── riwayat/            # Daftar riwayat, EditTransactionModal, dialog hapus
 │   │       │   ├── ulasan/             # Ringkasan rating, kartu & modal ulasan
 │   │       │   └── ui/                 # KHUSUS komponen primitif shadcn/ui
 │   │       ├── hooks/                  # Custom React hooks (useRemoteData, useMenus, useCatatanData, useUlasanData, dll.)
+│   │       ├── assets/                 # Gambar yang di-import komponen (panduan/)
 │   │       ├── lib/                    # Utilitas teknis ringan (utils.js / cn, authConfig.js)
-│   │       ├── utils/                  # Helper murni (date, formatRupiah, periodFilter, channels, reviews, constants)
+│   │       ├── utils/                  # Helper murni (date, formatRupiah, periodFilter, channels, reviews, constants, panduan)
 │   │       ├── App.jsx
 │   │       ├── index.css
 │   │       └── main.jsx
