@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { X } from 'lucide-react'
+import Toast from '@/components/common/Toast'
 import { Button } from '@/components/ui/button'
 import { useChat } from '@/hooks/useChat'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,8 @@ function ChatBot({ buttonClassName = '' }) {
     loadOlderHistory,
     retryHistory,
     scrollRequest,
+    alert,
+    clearAlert,
   } = useChat()
 
   const showWelcome =
@@ -84,6 +87,8 @@ function ChatBot({ buttonClassName = '' }) {
           )}
         </ChatWindow>
       )}
+
+      <Toast alert={alert} onClose={clearAlert} />
 
       <ChatToggleButton
         isOpen={isOpen}

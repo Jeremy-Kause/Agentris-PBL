@@ -10,8 +10,10 @@ export async function sendChatRequest(text) {
   return response.data.data
 }
 
-export async function confirmChatRequest(actionId, decision) {
-  const response = await api.post('/chat/confirm', { actionId, decision })
+// payload berisi draft hasil edit pengguna; tanpa payload, draft dari AI disimpan apa adanya.
+export async function confirmChatRequest(actionId, decision, payload) {
+  const body = payload ? { actionId, decision, payload } : { actionId, decision }
+  const response = await api.post('/chat/confirm', body)
   return response.data.data
 }
 

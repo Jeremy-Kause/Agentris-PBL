@@ -69,11 +69,15 @@ function ChatMessageList({
                 <BubbleChat content={msg.content} role={msg.role}>
                   {msg.confirmation && (
                     <ChatConfirmation
+                      tool={msg.confirmation.tool}
+                      payload={msg.confirmation.payload}
                       title={msg.confirmation.title}
                       description={msg.confirmation.description}
                       summary={msg.confirmation.summary}
                       status={msg.confirmation.status}
-                      onApprove={() => onConfirmDecision?.(msg.id, true)}
+                      onApprove={(payload) =>
+                        onConfirmDecision?.(msg.id, true, payload)
+                      }
                       onReject={() => onConfirmDecision?.(msg.id, false)}
                     />
                   )}
