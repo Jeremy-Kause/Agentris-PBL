@@ -1,5 +1,6 @@
 """Agentris sales dashboard for Streamlit Community Cloud."""
 from hashlib import sha256
+from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -8,18 +9,8 @@ import streamlit as st
 from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 
 st.set_page_config(page_title="Analisis penjualan | Agentris", page_icon="📊", layout="wide")
-st.html("""
-<style>
-[data-testid="stMetric"] { container-type: inline-size; }
-[data-testid="stMetricValue"] > div {
-    font-size: clamp(1rem, 12cqw, 1.85rem);
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.35;
-}
-</style>
-""")
-BLUE, TEAL = "#2563eb", "#078575"
+st.html(Path(__file__).with_name("dashboard.css"))
+BLUE, TEAL = "#155DFC", "#007D61"
 DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
 

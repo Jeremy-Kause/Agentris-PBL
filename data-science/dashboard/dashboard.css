@@ -1,0 +1,30 @@
+[data-testid="stMainBlockContainer"] {
+    max-width: 1320px;
+    padding: 4.5rem clamp(1rem, 4vw, 4rem) 3rem;
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMain"] h1 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    letter-spacing: -.04em;
+    padding: 0;
+}
+[data-testid="stMain"] h4 { font-size: 1.1rem; padding: 0; }
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stMain"] [data-testid="stLayoutWrapper"] > div:has(> [data-testid="stVerticalBlock"]) {
+    border-radius: 18px;
+}
+[data-testid="stMain"] [data-testid="stVerticalBlock"][data-border="true"],
+[data-testid="stMain"] [data-testid="stMetric"],
+[data-testid="stExpander"] details {
+    background: var(--st-secondary-background-color, #fff);
+    border-radius: 18px;
+}
+[data-testid="stMetric"] { container-type: inline-size; }
+[data-testid="stMetricValue"] > div {
+    font-size: clamp(1rem, 12cqw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -.035em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
