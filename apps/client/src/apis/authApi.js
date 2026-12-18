@@ -5,11 +5,6 @@ export async function loginRequest({ email, password }) {
   return response.data.data
 }
 
-export async function registerRequest({ nama, email, password }) {
-  const response = await api.post('/auth/register', { nama, email, password })
-  return response.data.data
-}
-
 export async function refreshRequest() {
   await api.post('/auth/refresh')
 }

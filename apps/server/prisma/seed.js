@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import * as userRepository from '../src/services/Users/repositories/userRepository.js'
 import { generateNextUserId } from '../src/services/Users/utils/userFormatter.js'
-import { registerSchema } from '../src/services/Users/validation/schema.js'
+import { createUserSchema } from '../src/services/Users/validation/schema.js'
 import prisma from '../src/utils/prisma.js'
 
 const OWNER_ENV = {
@@ -14,7 +14,7 @@ const readOwnerFromEnv = () => {
   const input = Object.fromEntries(
     Object.entries(OWNER_ENV).map(([field, envName]) => [field, process.env[envName]]),
   )
-  const { error, value } = registerSchema.validate(input, { abortEarly: false })
+  const { error, value } = createUserSchema.validate(input, { abortEarly: false })
 
   if (error) {
     const details = error.details.map(

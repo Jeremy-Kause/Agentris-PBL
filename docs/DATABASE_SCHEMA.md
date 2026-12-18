@@ -1,7 +1,7 @@
 # Skema & Standar Database — Agentris
 
 Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`apps/server`), disusun sebagai acuan pengembangan berdasarkan:
-1. Fitur Frontend (`apps/client`: `Catatan`, `Riwayat`, `Dashboard`, `Ulasan`, serta Login/Register).
+1. Fitur Frontend (`apps/client`: `Catatan`, `Riwayat`, `Dashboard`, `Ulasan`, `Akun`, serta Login).
 2. Rancangan API di [docs/API_CONTRACT.md](API_CONTRACT.md) dan standar struktur proyek di [docs/START.md](START.md).
 3. Dataset hasil pembersihan tim Data Science di `data-science/datasets/` (`referensi_menu.csv`, `penjualan_sintetis_clean.csv`, dan `pengeluaran_sintetis_clean.csv`).
 
@@ -29,7 +29,7 @@ Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`
 
 | No | Nama Tabel | Kegunaan Utama | Endpoint & Halaman Terkait |
 | :---: | :--- | :--- | :--- |
-| 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` |
+| 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/users`, `/api/auth/login`, `/api/auth/me` |
 | 2 | `refresh_tokens` | Menyimpan sesi refresh token untuk rotasi token & logout aman. | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` |
 | 3 | `menus` | Katalog daftar menu warung (ID, kategori, nama menu, harga). | `GET /api/menus` (`Catatan` → `MenuItems`, `Search`) |
 | 4 | `penjualan` | Header nota pemasukan (1 baris = 1 nota transaksi). | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-01`, `PB-04`) |
@@ -158,7 +158,7 @@ erDiagram
 ## 4. Detail Struktur Setiap Tabel
 
 ### 4.1 `users`
-Menyimpan kredensial dan role pengguna untuk autentikasi (`register`/`login`) dan otorisasi (`owner`/`staff`).
+Menyimpan kredensial dan role pengguna untuk autentikasi (`login`) dan otorisasi (`owner`/`staff`). Akun `owner` dibuat lewat seed, sedangkan akun `staff` dibuat pemilik lewat `POST /api/users`.
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -167,7 +167,7 @@ Menyimpan kredensial dan role pengguna untuk autentikasi (`register`/`login`) da
 | `email` | `VARCHAR(150)` | `NOT NULL, UNIQUE` | Disimpan huruf kecil (*lowercase*), dipakai saat login. |
 | `password_hash` | `TEXT` | `NOT NULL` | Hash password menggunakan `bcrypt`. |
 | `role` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'owner'` | Nilai valid: `'owner'`, `'staff'`. |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu registrasi akun. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu akun dibuat. |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu perubahan profil/password terakhir. |
 
 ---

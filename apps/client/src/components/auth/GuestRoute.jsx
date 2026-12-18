@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import SessionLoader from './SessionLoader'
 
-// Halaman login/registrasi hanya untuk pengguna yang belum masuk.
+// Halaman login hanya untuk pengguna yang belum masuk.
 function GuestRoute() {
   const { status } = useAuth()
   const location = useLocation()

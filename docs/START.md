@@ -29,8 +29,9 @@ agentris/
 │   │   └── src/
 │   │       ├── apis/                   # SATU-SATUNYA folder untuk Axios & pemanggilan HTTP ke Backend
 │   │       ├── context/                # React Context global (mis. AuthProvider.jsx)
-│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Ulasan, Login, Registration, NotFound)
+│   │       ├── pages/                  # Halaman route (Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Login, NotFound)
 │   │       ├── components/
+│   │       │   ├── akun/               # Daftar akun & StaffFormModal (halaman Kelola Akun)
 │   │       │   ├── auth/               # Komponen form & route guard (ProtectedRoute, GuestRoute, dll.)
 │   │       │   ├── catatan/            # Fitur pencatatan (pemasukan/ & pengeluaran/)
 │   │       │   ├── chatbot/            # UI Floating ChatBot & ChatConfirmation
@@ -68,7 +69,7 @@ agentris/
 │   │       ├── cache/                  # Modul caching opsional
 │   │       └── services/               # SEMUA fitur/domain Backend WAJIB berada di sini (pola 4 lapisan + docs/README.md):
 │   │           ├── Authentication/     # routes/ | validation/ | controller/ | repositories/ (login, refreshToken, logout)
-│   │           ├── Users/              # routes/ | validation/ | controller/ | repositories/ (register, getMe)
+│   │           ├── Users/              # routes/ | validation/ | controller/ | repositories/ (getUsers, createStaff, getMe)
 │   │           ├── Menus/              # routes/ | validation/ | controller/ | repositories/
 │   │           ├── Catatan/            # routes/ | validation/ | controller/ | repositories/
 │   │           ├── Dashboard/          # routes/ | validation/ | controller/ | repositories/
@@ -136,21 +137,21 @@ Aturan berikut dibuat agar kode tetap terpisah rapi antara **Client**, **Server*
 
 ### C. Panduan Cepat Penempatan File Saat Menambah Fitur
 
-Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
+Contoh nyata jika mengerjakan fitur **Login & Akun (`Authentication` & `Users`)**:
 
 - **Di Backend (`apps/server`) — dipisah per tanggung jawab (`Users/`, `Authentication/`, & `security/`):**
   1. `apps/server/src/security/tokenManager.js` & `cookieOptions.js` → generate/verify JWT & opsi cookie `HttpOnly`
-  2. `apps/server/src/services/Users/` → `register` (`POST /auth/register`) & `getMe` (`GET /auth/me`)
+  2. `apps/server/src/services/Users/` → `getUsers` & `createStaff` (`GET`/`POST /users`, khusus `owner`) & `getMe` (`GET /auth/me`)
   3. `apps/server/src/services/Authentication/` → `login` (`POST /auth/login`), `refreshToken` (`POST /auth/refresh`), & `logout` (`POST /auth/logout`)
   4. Daftarkan kedua router tersebut di `apps/server/src/routes/index.js` (`router.use('/', userRoutes)` & `router.use('/', authRoutes)`).
 
 - **Di Frontend (`apps/client`) — hanya UI, state, & pemanggilan HTTP (tanpa penyimpanan token):**
   1. `apps/client/src/apis/axiosClient.js` → instance Axios (`withCredentials: true`) & auto-refresh cookie saat `401`
-  2. `apps/client/src/apis/authApi.js` → fungsi `loginRequest`, `registerRequest`, `refreshRequest`, `logoutRequest`, `getProfileRequest`
+  2. `apps/client/src/apis/authApi.js` → fungsi `loginRequest`, `refreshRequest`, `logoutRequest`, `getProfileRequest` (akun staf di `userApi.js`)
   3. `apps/client/src/context/AuthProvider.jsx` & `src/hooks/useAuth.js` → state sesi user via `GET /api/auth/me`
-  4. `apps/client/src/hooks/useLoginForm.js` & `useRegistrationForm.js` → state & submit form auth
+  4. `apps/client/src/hooks/useLoginForm.js` & `useUserAccounts.js` → state & submit form login, daftar & tambah akun staf
   5. `apps/client/src/components/auth/*` → komponen form auth, `ProtectedRoute`, `GuestRoute`
-  6. `apps/client/src/pages/Login.jsx` & `src/pages/Registration.jsx` → halaman Login & Register
+  6. `apps/client/src/pages/Login.jsx` & `src/pages/Akun.jsx` → halaman Login & Kelola Akun (khusus `owner`)
 
 ---
 

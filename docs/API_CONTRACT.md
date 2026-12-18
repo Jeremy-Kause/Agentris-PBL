@@ -42,7 +42,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
 | `200` | `success` | Request berhasil (`GET`, update, delete, logout). |
-| `201` | `success` | Resource baru berhasil dibuat (`POST` transaksi/menu/ulasan/register). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` transaksi/menu/ulasan/akun staf). |
 | `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik. |
 | `401` | `fail` | Tidak terautentikasi (token tidak ada, salah, atau kedaluwarsa). |
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai). |
@@ -60,11 +60,12 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | :--- | :---: | :--- | :--- | :---: | :--- |
 | Backend | `GET` | `/` | Publik | Aktif | `src/index.js` — Cek server hidup |
 | Backend | `GET` | `/api/health` | Publik | Rencana | Cek status server, DB, & AI Service |
-| Backend | `POST` | `/api/auth/register` | Publik | Aktif | `services/Users` — Registrasi akun |
 | Backend | `POST` | `/api/auth/login` | Publik | Aktif | `services/Authentication` — Login JWT |
 | Backend | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | Aktif | `services/Authentication` — Perbarui cookie `accessToken` |
 | Backend | `POST` | `/api/auth/logout` | Cookie `accessToken` | Aktif | `services/Authentication` — Hapus cookie & cabut refresh token |
 | Backend | `GET` | `/api/auth/me` | Cookie `accessToken` | Aktif | `services/Users` — Profil user aktif |
+| Backend | `GET` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Daftar akun |
+| Backend | `POST` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Tambah akun staf |
 | Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu (`?search=&kategori=&aktif=`) |
 | Backend | `GET` | `/api/menus/name/:name` | Cookie `accessToken` | Aktif | `services/Menus` — Cari menu berdasarkan nama |
 | Backend | `GET` | `/api/menus/:id` | Cookie `accessToken` | Aktif | `services/Menus` — Detail menu berdasarkan ID |
@@ -103,7 +104,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 
 | Modul | Service | Prefix Endpoint | Status | Dokumentasi Lengkap |
 | :--- | :--- | :--- | :---: | :--- |
-| Pengguna (`Users`) | Backend | `/api/auth/register`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](../apps/server/src/services/Users/docs/README.md) |
+| Pengguna (`Users`) | Backend | `/api/users`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](../apps/server/src/services/Users/docs/README.md) |
 | Autentikasi Sesi (`Authentication`) | Backend | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `Aktif` | [services/Authentication/docs/README.md](../apps/server/src/services/Authentication/docs/README.md) |
 | Katalog Menu (`Menus`) | Backend | `/api/menus` | `Aktif` | [services/Menus/docs/README.md](../apps/server/src/services/Menus/docs/README.md) |
 | Catatan Transaksi (`Catatan`) | Backend | `/api/catatan`, `/api/penjualan`, `/api/pengeluaran` | `Aktif` | [services/Catatan/docs/README.md](../apps/server/src/services/Catatan/docs/README.md) |
@@ -164,7 +165,7 @@ Daftar variabel `.env` resmi untuk Frontend, Backend, dan AI Service ada di [STA
 
 ### 2.3 Alur Autentikasi & Sesi (`HttpOnly` Cookie)
 
-1. Pengguna masuk melalui `POST /api/auth/login` (atau mendaftar lewat `POST /api/auth/register`).
+1. Pengguna masuk melalui `POST /api/auth/login`. Tidak ada pendaftaran untuk umum: akun pemilik dibuat lewat seed, dan akun staf dibuat pemilik lewat `POST /api/users`.
 2. Jika kredensial valid, Backend mengirim cookie `HttpOnly` berisi `accessToken` (path `/`) dan `refreshToken` (path `/api/auth`), sementara body JSON hanya mengembalikan profil `user`.
 3. Setiap permintaan ke endpoint terproteksi dari Frontend mengirim cookie secara otomatis (`withCredentials: true`). Middleware `authenticateToken` memverifikasi token dan menempelkan data pengguna ke `req.user`.
 4. Jika `accessToken` kedaluwarsa (`401`), Frontend memanggil `POST /api/auth/refresh` agar Backend menerbitkan `accessToken` baru berdasarkan cookie `refreshToken` yang masih aktif.
@@ -408,7 +409,7 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
 | `200` | `success` | Request berhasil (`GET`, update, delete, logout, atau konfirmasi chat ditolak). |
-| `201` | `success` | Resource baru berhasil dibuat (`POST` register, menu, penjualan, pengeluaran, ulasan, atau konfirmasi chat disetujui). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` akun staf, menu, penjualan, pengeluaran, ulasan, atau konfirmasi chat disetujui). |
 | `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik / nilai kanal di luar daftar resmi. |
 | `401` | `fail` | Tidak terautentikasi (cookie/token tidak ada, salah, atau kedaluwarsa). |
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai, mis. non-`owner` memanggil endpoint khusus `owner`). |
@@ -431,7 +432,7 @@ Penyebab spesifik tiap status code per modul ada di bagian **"3. Daftar Status C
 | No | Fitur | Service / Modul | Status | Deskripsi Singkat |
 | :---: | :--- | :--- | :---: | :--- |
 | 1 | [Health Check](../apps/server/README.md#health-check) | Backend (`src/index.js`) | `Aktif` / `Rencana` | Pemeriksaan status hidup server API, koneksi database, dan AI Service. |
-| 2 | Pengguna & Autentikasi ([Users](../apps/server/src/services/Users/docs/README.md), [Authentication](../apps/server/src/services/Authentication/docs/README.md)) | Backend (`services/Users`, `services/Authentication`) | `Aktif` | Registrasi akun, login, refresh token, logout, dan profil pengguna aktif berbasis `HttpOnly` cookie. |
+| 2 | Pengguna & Autentikasi ([Users](../apps/server/src/services/Users/docs/README.md), [Authentication](../apps/server/src/services/Authentication/docs/README.md)) | Backend (`services/Users`, `services/Authentication`) | `Aktif` | Login, refresh token, logout, profil pengguna aktif berbasis `HttpOnly` cookie, serta pembuatan akun staf oleh pemilik. |
 | 3 | [Katalog Menu](../apps/server/src/services/Menus/docs/README.md) | Backend (`services/Menus`) | `Aktif` | Pengelolaan daftar menu warung (lihat/cari/filter, detail per ID, tambah, ubah, dan hapus menu). |
 | 4 | [Catatan Transaksi](../apps/server/src/services/Catatan/docs/README.md) | Backend (`services/Catatan`) | `Aktif` | Riwayat transaksi gabungan (`/api/catatan`), nota penjualan (`/api/penjualan`), dan pengeluaran (`/api/pengeluaran`). |
 | 5 | [Dashboard & Riwayat](../apps/server/src/services/Dashboard/docs/README.md) | Backend (`services/Dashboard`) | `Aktif` / `Rencana` | Agregasi saldo, highlights, grafik adaptif, top 5 terlaris, transaksi terbaru, & sentimen (`/api/dashboard` aktif; `/api/riwayat` rencana). |
@@ -447,11 +448,12 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
 | Backend | Health Check | `GET` | `/` | Publik | `Aktif` | [Server README · Health Check](../apps/server/README.md#health-check) |
 | Backend | Health Check | `GET` | `/api/health` | Publik | `Rencana` | [Server README · Health Check](../apps/server/README.md#health-check) |
-| Backend | Autentikasi | `POST` | `/api/auth/register` | Publik | `Aktif` | [Users §5.1](../apps/server/src/services/Users/docs/README.md#51-registrasi-pengguna) |
 | Backend | Autentikasi | `POST` | `/api/auth/login` | Publik | `Aktif` | [Authentication §5.1](../apps/server/src/services/Authentication/docs/README.md#51-login) |
 | Backend | Autentikasi | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | `Aktif` | [Authentication §5.2](../apps/server/src/services/Authentication/docs/README.md#52-perbarui-access-token-refresh) |
 | Backend | Autentikasi | `POST` | `/api/auth/logout` | Cookie `refreshToken` *(opsional)* | `Aktif` | [Authentication §5.3](../apps/server/src/services/Authentication/docs/README.md#53-logout) |
-| Backend | Autentikasi | `GET` | `/api/auth/me` | Cookie `accessToken` | `Aktif` | [Users §5.2](../apps/server/src/services/Users/docs/README.md#52-profil-pengguna-aktif) |
+| Backend | Autentikasi | `GET` | `/api/auth/me` | Cookie `accessToken` | `Aktif` | [Users §5.3](../apps/server/src/services/Users/docs/README.md#53-profil-pengguna-aktif) |
+| Backend | Akun | `GET` | `/api/users` | Cookie `accessToken` + role `owner` | `Aktif` | [Users §5.1](../apps/server/src/services/Users/docs/README.md#51-daftar-akun) |
+| Backend | Akun | `POST` | `/api/users` | Cookie `accessToken` + role `owner` | `Aktif` | [Users §5.2](../apps/server/src/services/Users/docs/README.md#52-tambah-akun-staf) |
 | Backend | Katalog Menu | `POST` | `/api/menus` | Cookie `accessToken` + role `owner` | `Aktif` | [Menus §5.1](../apps/server/src/services/Menus/docs/README.md#51-tambah-menu) |
 | Backend | Katalog Menu | `GET` | `/api/menus` | Cookie `accessToken` | `Aktif` | [Menus §5.2](../apps/server/src/services/Menus/docs/README.md#52-daftar--filter-menu) |
 | Backend | Katalog Menu | `GET` | `/api/menus/:id` | Cookie `accessToken` | `Aktif` | [Menus §5.3](../apps/server/src/services/Menus/docs/README.md#53-detail-menu) |
