@@ -9,6 +9,17 @@ import streamlit as st
 from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 
 st.set_page_config(page_title="Analisis penjualan | Agentris", page_icon="📊", layout="wide")
+# Keep long rupiah values and menu names readable in narrow columns.
+st.html("""
+<style>
+[data-testid="stMetric"] { container-type: inline-size }
+[data-testid="stMetricValue"] > div {
+    font-size: clamp(1rem, 13cqw, 2rem);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+</style>
+""")
 BLUE, TEAL = "#155DFC", "#007D61"
 MONTHS = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
 DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
