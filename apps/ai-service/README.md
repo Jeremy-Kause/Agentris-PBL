@@ -194,7 +194,42 @@ Porsi `di_luar_konteks` lebih besar untuk mencakup pesan yang menyerupai transak
 
 Normalisasi dasar mengubah teks ke huruf kecil, mengganti angka seperti `20rb` dan `17.000` dengan token `nominal`, lalu merapikan simbol dan spasi. Varian v2 juga mengenali nominal yang ditulis dengan huruf, seperti `tujuh puluh dua ribu`. V3 mengenali pola tanggal, waktu, dan singkatan. V4 menambahkan token untuk istilah organisasi, topik matematika, dan nominal yang belum disebut. Pipeline TF-IDF memuat fungsi normalisasi yang sama saat pelatihan dan prediksi, sehingga API menerima teks mentah. [Kode preprocessing](app/preprocessing.py).
 
+Kedua model pada eksperimen di bawah memakai `clean()` di dalam pipeline TF-IDF saat fit dan prediksi. Contohnya, `"Loro sotto Rp25.000 🍲"` menjadi `"2 soto nominal"`. Tes mencakup input kosong, emoji, angka Indonesia dan Jawa, slang, tanggal, waktu, serta konteks uang masuk dan keluar. Model pada rilis `ai-models-v1` memakai `normalize_text_v5()` sesuai kosakata saat dilatih. [Tes preprocessing](tests/test_preprocessing.py)
+
+Jalankan tes dari `apps/ai-service` dengan virtual environment aktif.
+
+```shell
+python -m pip install -r requirements-dev.txt
+pytest -q
+```
+
 ## Pelatihan dan evaluasi model
+
+### Perbandingan intent dengan Logistic Regression dan LinearSVC
+
+LinearSVC dipilih sebagai pembanding yang dapat dilatih ulang di CPU. Kedua model memakai `clean()`, TF-IDF kata (1–2) dan karakter `char_wb` (2–5), `sublinear_tf=True`, dan `C=10`. Kosakata dan classifier dilatih hanya pada 608 pesan latih yang menjadi 1.444 baris setelah augmentasi dengan seed 42. Kedua pipeline tersebut kemudian memprediksi 88 pesan validasi dan 144 pesan uji dengan kelompok skenario yang terpisah. Konfigurasi ditetapkan sebelum evaluasi. [Skrip perbandingan](training/compare_intent_classifiers.py)
+
+| Model | Akurasi validasi | Macro F1 validasi | Akurasi uji | Macro F1 uji | Ukuran Joblib | Median CPU per pesan |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TF-IDF + Logistic Regression | 94,32% (83/88) | 0,942 | 95,83% (138/144) | 0,957 | 1.020.684 byte | 1,17 ms |
+| TF-IDF + LinearSVC | 93,18% (82/88) | 0,929 | 97,92% (141/144) | 0,979 | 1.020.553 byte | 1,80 ms |
+
+| F1 per kelas | LR validasi | LinearSVC validasi | LR uji | LinearSVC uji |
+| :--- | ---: | ---: | ---: | ---: |
+| `pemasukan` | 0,895 | 0,872 | 0,921 | 0,968 |
+| `pengeluaran` | 0,950 | 0,923 | 0,954 | 0,985 |
+| `rekap` | 0,976 | 0,976 | 0,985 | 0,985 |
+| `di_luar_konteks` | 0,947 | 0,947 | 0,968 | 0,979 |
+
+Logistic Regression unggul satu prediksi pada validasi. LinearSVC unggul tiga prediksi pada uji, dengan selisih F1 terbesar pada kelas `pemasukan`. Set uji sintetis ini juga dipakai dalam evaluasi versi sebelumnya. Untuk mengukur latensi, skrip memanggil `predict([teks])` satu pesan setiap kali pada Intel Core i7-13620H, setelah pemanasan, selama tiga putaran data uji dengan satu thread komputasi per pustaka numerik. [Metrik lengkap dan SHA-256 split dengan akhir baris LF](reports/intent_classifier_comparison.json)
+
+Ulangi perbandingan dari `apps/ai-service` dengan perintah berikut.
+
+```shell
+python training/compare_intent_classifiers.py
+```
+
+Skrip menyimpan kedua pipeline di `models/experiments/intent_lr_linearsvc/`, memuatnya kembali, dan menulis laporan ke `reports/intent_classifier_comparison.json`. FastAPI tetap menggunakan model rilis yang menyediakan `predict_proba` untuk menentukan apakah chat perlu meminta konfirmasi.
 
 ### Menjalankan ulang training
 
