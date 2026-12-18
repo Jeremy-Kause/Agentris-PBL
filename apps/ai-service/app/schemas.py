@@ -114,6 +114,12 @@ class ChatToolCall(BaseModel):
     arguments: dict
 
 
+# Menu yang disebut pengguna tetapi tidak cocok dengan daftar menu
+class UnmatchedItem(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    quantity: int = Field(gt=0, le=2147483647)
+
+
 # Skema respons pemanggilan tool
 class ChatToolResponse(BaseModel):
     type: Literal["tool_call"] = "tool_call"
@@ -121,3 +127,5 @@ class ChatToolResponse(BaseModel):
     tool: ChatToolCall
     intent: Intent | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    # Hanya untuk create_penjualan
+    unmatchedItems: list[UnmatchedItem] | None = None

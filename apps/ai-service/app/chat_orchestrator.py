@@ -85,13 +85,7 @@ def process_transaction(req: ChatRequest, classification: ClassifyResponse):
     if classification.intent == "pemasukan":
         matched = match_income_items(data["items"])
 
-        if matched["status"] == "needs_clarification":
-            return ChatReplyResponse(
-                reply=matched["reply"]
-                + " Mohon kirim kembali pesan transaksi secara lengkap."
-            ).model_dump()
-
-        return {
+        result = {
             "type": "tool_call",
             "reply": "Mohon konfirmasi catatan pemasukan berikut.",
             "tool": {
@@ -103,6 +97,18 @@ def process_transaction(req: ChatRequest, classification: ClassifyResponse):
                 },
             },
         }
+
+        # Menu yang belum dikenali disorot backend dan frontend
+        # sampai pengguna memilih menu yang sesuai atau menghapusnya.
+        if matched["unmatched"]:
+            result["reply"] = (
+                "Mohon konfirmasi catatan pemasukan berikut. "
+                "Ada menu yang belum dikenali, pilih menu yang sesuai "
+                "atau hapus dari daftar."
+            )
+            result["unmatchedItems"] = matched["unmatched"]
+
+        return result
 
     return {
         "type": "tool_call",

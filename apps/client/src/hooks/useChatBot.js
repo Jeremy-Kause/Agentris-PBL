@@ -5,6 +5,7 @@ import {
   getChatHistoryRequest,
   sendChatRequest,
 } from '@/apis/chatApi'
+import { useAlert } from '@/hooks/useAlert'
 import { notifyTransactionsChanged } from '@/utils/transactionEvents'
 
 const HISTORY_PAGE_SIZE = 20
@@ -53,6 +54,7 @@ export function useChatBot() {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState([])
+  const { alert, showSuccess, clearAlert } = useAlert()
   const [isSending, setIsSending] = useState(false)
   const [focusRequest, setFocusRequest] = useState(null)
   const [history, setHistory] = useState({ status: 'idle', page: 0, totalPages: 0 })
@@ -155,20 +157,24 @@ export function useChatBot() {
     }
   }
 
-  const setConfirmationStatus = (messageId, status) => {
+  const updateConfirmation = (messageId, changes) => {
     setMessages((prev) =>
       prev.map((msg) =>
         msg.id === messageId
-          ? { ...msg, confirmation: { ...msg.confirmation, status } }
+          ? { ...msg, confirmation: { ...msg.confirmation, ...changes } }
           : msg,
       ),
     )
   }
 
-  const handleConfirmDecision = async (messageId, approved) => {
+  const setConfirmationStatus = (messageId, status) =>
+    updateConfirmation(messageId, { status })
+
+  // payload diisi saat draft disimpan dari form edit.
+  const handleConfirmDecision = async (messageId, approved, payload) => {
     const target = messages.find((msg) => msg.id === messageId)
     if (!target?.confirmation || target.confirmation.status !== 'pending') {
-      return
+      return { ok: false }
     }
 
     // Kunci tombol agar konfirmasi tidak terkirim dua kali.
@@ -178,23 +184,40 @@ export function useChatBot() {
       const data = await confirmChatRequest(
         target.confirmation.actionId,
         approved ? 'approved' : 'rejected',
+        approved ? payload : undefined,
       )
       if (data.status === 'approved') {
         notifyTransactionsChanged()
+        showSuccess(
+          target.confirmation.tool === 'create_pengeluaran'
+            ? 'Pengeluaran berhasil dicatat.'
+            : 'Pemasukan berhasil dicatat.',
+        )
       }
-      setConfirmationStatus(messageId, data.status)
+      updateConfirmation(messageId, {
+        status: data.status,
+        ...(data.summary ? { summary: data.summary } : {}),
+      })
       appendAssistant(data.reply)
+      return { ok: true }
     } catch (error) {
+      const status = error?.response?.status
       // 404 di sini berarti draft tidak bisa dipakai lagi (kedaluwarsa atau menu dinonaktifkan).
-      if (error?.response?.status === 404) {
+      if (status === 404) {
         setConfirmationStatus(messageId, 'expired')
         appendAssistant(
           'Draft ini sudah tidak berlaku. Kirim ulang pesannya untuk membuat draft baru.',
         )
-        return
+        return { ok: false, status }
       }
       setConfirmationStatus(messageId, 'pending')
-      appendAssistant(getChatErrorMessage(error))
+      const message = getChatErrorMessage(error)
+      // Isian draft yang ditolak server ditampilkan di form, bukan sebagai balasan chat.
+      if (payload && (status === 400 || status === 409)) {
+        return { ok: false, status, message }
+      }
+      appendAssistant(message)
+      return { ok: false, status }
     }
   }
 
@@ -218,5 +241,7 @@ export function useChatBot() {
     loadOlderHistory,
     retryHistory,
     scrollRequest,
+    alert,
+    clearAlert,
   }
 }

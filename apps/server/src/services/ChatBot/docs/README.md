@@ -201,6 +201,19 @@ Mengirim pesan teks pengguna ke asisten Agentris (tanpa session/history pada mas
   }
   ```
 
+  *Menu yang belum dikenali:* jika AI Service mengirim `unmatchedItems`, draft `create_penjualan` tetap dibuat. Menu yang cocok ada di `payload.items`, sisanya di `payload.unknownItems` dan ikut ditulis di `description` dengan tanda "(belum dikenali)". `payload.items` boleh kosong bila semua menu belum dikenali. Draft seperti ini baru bisa disimpan setelah pengguna memilih menu atau menghapus item tersebut (lihat [§5.2](#52-konfirmasi-eksekusi-aksi)).
+  ```json
+  "payload": {
+    "tanggal": "2026-12-18",
+    "namaPembeli": "GoFood",
+    "items": [
+      { "menuId": "M001", "name": "Soto ayam", "quantity": 2, "price": 10000, "subtotal": 20000 }
+    ],
+    "unknownItems": [{ "name": "penyetan lele", "quantity": 1 }],
+    "total": 20000
+  }
+  ```
+
   *Contoh B — Perbarui Menu (`update_menu`, khusus `owner`):*
   ```json
   {
@@ -292,11 +305,35 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
     "decision": "approved"
   }
   ```
+  Draft `create_penjualan` dan `create_pengeluaran` boleh disimpan dengan isi hasil edit pengguna lewat `payload`:
+  ```json
+  {
+    "actionId": "ACT-7K3P9X2A",
+    "decision": "approved",
+    "payload": {
+      "tanggal": "2026-12-18",
+      "namaPembeli": "GoFood",
+      "items": [
+        { "menuId": "M001", "quantity": 2 },
+        { "menuId": "M009", "quantity": 1 }
+      ],
+      "total": 33000
+    }
+  }
+  ```
 - **Aturan Validasi (`chatConfirmSchema`):**
   | Field | Wajib | Tipe & Batasan | Keterangan |
   | :--- | :---: | :--- | :--- |
   | `actionId` | Ya | `string`, trimmed, 1–36 karakter | ID draft dari `data.confirmation.actionId` pada `POST /api/chat`. |
   | `decision` | Ya | `approved` \| `rejected` | Keputusan pengguna atas draft aksi. |
+  | `payload` | Tidak | `object` dengan `total` bilangan bulat ≥ 0 | Isi draft hasil edit. Untuk pemasukan: `tanggal`, `namaPembeli`, `items[{ menuId, quantity }]`. Untuk pengeluaran: `tanggal`, `kategori`, `items[{ item, harga, keterangan? }]`. Diabaikan bila `decision: "rejected"`. |
+
+- **Draft hasil edit:**
+  - `payload` divalidasi dengan skema yang sama seperti `POST /api/penjualan` / `POST /api/pengeluaran`. Harga dan total dihitung ulang dari menu aktif di database.
+  - `total` wajib sama dengan hitungan server. Jika berbeda (harga menu berubah setelah form dibuka), permintaan ditolak `409` dan draft tetap `pending`.
+  - Draft yang masih punya `unknownItems` hanya bisa disimpan dengan `payload`. Tanpa `payload` ditolak `400`.
+  - Penolakan validasi (`400`/`409`) terjadi sebelum draft dikunci, jadi pengguna bisa memperbaiki isian lalu menyimpan lagi.
+  - Isi akhir disimpan di `draft_payload`. Jika berbeda dari draft AI, ditambah `edited: true` dan `originalPayload` (draft asli dari AI) untuk evaluasi akurasi AI.
 
 - **Response `201 Created` (`decision: "approved"` untuk aksi `create_*`):**
   ```json
@@ -307,6 +344,7 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
       "actionId": "ACT-7K3P9X2A",
       "tool": "create_penjualan",
       "status": "approved",
+      "summary": "Catatan pemasukan (Rp 36.000)",
       "reply": "Pemasukan berhasil dicatat untuk 3 Des 2026:\n\n- 3x Soto Ayam (Rp30.000)\n- 2x Teh Es (Rp6.000)\n\nTotal pemasukan: Rp36.000.",
       "result": {
         "idTransaksi": "PJ-9M2K4P7W",
@@ -334,11 +372,11 @@ Menjalankan atau membatalkan draft aksi berdasarkan `actionId` yang tersimpan di
   }
   ```
 - **Error Umum:**
-  - `400 Bad Request`: `actionId` kosong atau `decision` bukan `approved`/`rejected`.
+  - `400 Bad Request`: `actionId` kosong, `decision` bukan `approved`/`rejected`, isi `payload` tidak valid (`"Isian draft belum lengkap. Periksa lagi item, jumlah, dan harganya."`), menu di `payload` sudah nonaktif (`"Ada menu yang sudah tidak tersedia. Pilih menu lain, lalu simpan lagi."`), atau draft masih punya menu yang belum dikenali (`"Masih ada menu yang belum dikenali. Pilih menu yang sesuai atau hapus item tersebut."`).
   - `401 Unauthorized`: belum login / token tidak valid.
   - `403 Forbidden`: draft milik user lain atau role bukan `owner` untuk aksi menu.
   - `404 Not Found`: `{ "status": "fail", "message": "Draft tidak ditemukan atau sudah kedaluwarsa" }` (lebih dari 15 menit sejak draft dibuat).
-  - `409 Conflict`: `{ "status": "fail", "message": "Draft sudah atau sedang diproses" }`, `"Draft sudah diproses"` jika permintaan lain mengunci draft lebih dulu, atau nama menu bentrok saat eksekusi.
+  - `409 Conflict`: `{ "status": "fail", "message": "Draft sudah atau sedang diproses" }`, `"Draft sudah diproses"` jika permintaan lain mengunci draft lebih dulu, `"Harga menu sudah berubah. Periksa lagi totalnya, lalu simpan ulang."` jika `payload.total` berbeda dari hitungan server, atau nama menu bentrok saat eksekusi.
 
 ---
 
@@ -654,6 +692,23 @@ AI Service selalu mengembalikan salah satu dari **2 bentuk** berdasarkan field `
   "reply": "Sentimen ulasan minggu ini dominan positif (67%) dengan 8 positif, 2 netral, dan 2 negatif.",
   "intent": "rekap",
   "confidence": 0.94
+}
+```
+
+Untuk `create_penjualan`, menu yang tidak cocok dengan daftar menu dikirim di `unmatchedItems` (maksimal 20, `name` 1–150 karakter, `quantity` bilangan bulat ≥ 1). `tool.arguments.items` hanya berisi menu yang cocok dan boleh kosong:
+```json
+{
+  "type": "tool_call",
+  "reply": "Mohon konfirmasi catatan pemasukan berikut. Ada menu yang belum dikenali, pilih menu yang sesuai atau hapus dari daftar.",
+  "tool": {
+    "name": "create_penjualan",
+    "arguments": {
+      "tanggal": "2026-12-18",
+      "namaPembeli": "GoFood",
+      "items": [{ "menuId": "M001", "quantity": 2 }]
+    }
+  },
+  "unmatchedItems": [{ "name": "penyetan lele", "quantity": 1 }]
 }
 ```
 

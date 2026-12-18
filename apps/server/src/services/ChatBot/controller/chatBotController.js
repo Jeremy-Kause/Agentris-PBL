@@ -29,7 +29,11 @@ import {
 
 import { getTodayWib } from "../../../utils/date.js";
 import { generatePrefixedId } from "../../../utils/idGenerator.js";
-import { ClientError } from "../../../exceptions/index.js";
+import {
+  ClientError,
+  InvariantError,
+  NotFoundError,
+} from "../../../exceptions/index.js";
 
 // Draft konfirmasi berlaku 15 menit sejak dibuat.
 export const DRAFT_TTL_MS = 15 * 60 * 1000;
@@ -104,6 +108,86 @@ function readClassification(aiResult) {
   return { intent, confidence };
 }
 
+// Judul, deskripsi, dan ringkasan kartu konfirmasi dari isi draft.
+function describeDraft(tool, payload) {
+  let title;
+  let parts;
+  let summary;
+  let channel;
+
+  if (tool === "create_pengeluaran") {
+    title = "Tambah catatan pengeluaran?";
+    parts = payload.items.map(
+      (item) => `${item.item} (${formatRupiah(item.harga)})`,
+    );
+    summary = `Catatan pengeluaran (${formatRupiah(payload.total)})`;
+    channel = payload.kategori;
+  } else {
+    title = "Tambah catatan pemasukan?";
+    parts = payload.items.map(
+      (item) =>
+        `${item.quantity}x ${item.name} (${formatRupiah(item.subtotal)})`,
+    );
+
+    for (const item of payload.unknownItems ?? []) {
+      parts.push(`${item.quantity}x ${item.name} (belum dikenali)`);
+    }
+
+    summary = `Catatan pemasukan (${formatRupiah(payload.total)})`;
+    channel = payload.namaPembeli;
+  }
+
+  return {
+    title,
+    description:
+      `${parts.join(", ")} | Tanggal: ${payload.tanggal}` +
+      ` | Kanal: ${channel ?? "Umum"}`,
+    summary,
+  };
+}
+
+// Bagian draft yang bisa diubah pengguna, untuk mengetahui apakah draft AI diedit.
+function editableFields(tool, payload) {
+  if (tool === "create_pengeluaran") {
+    return JSON.stringify([
+      payload.tanggal,
+      payload.kategori,
+      payload.items.map((item) => [item.item, item.harga, item.keterangan ?? null]),
+    ]);
+  }
+
+  return JSON.stringify([
+    payload.tanggal,
+    payload.namaPembeli,
+    payload.items.map((item) => [item.menuId, item.quantity]),
+    payload.unknownItems ?? [],
+  ]);
+}
+
+// Draft hasil edit divalidasi dan dihitung ulang dengan aturan yang sama seperti draft AI.
+async function prepareEditedPayload(tool, edit, userRole, deps) {
+  if (!edit || typeof edit !== "object" || Array.isArray(edit)) {
+    throw new InvariantError("Isi draft tidak valid");
+  }
+
+  const { total, ...args } = edit;
+
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new InvariantError("Total draft wajib diisi");
+  }
+
+  switch (tool) {
+    case "create_penjualan":
+      return await prepareIncomeDraft(args, userRole, deps);
+
+    case "create_pengeluaran":
+      return prepareExpenseDraft(args, userRole);
+
+    default:
+      throw new InvariantError("Draft ini tidak bisa diubah");
+  }
+}
+
 const getDraftExpiry = (log) =>
   new Date(log.createdAt).getTime() + DRAFT_TTL_MS;
 
@@ -163,7 +247,7 @@ export async function confirmAction(req, res, next) {
 
 export async function handleConfirmAction(req, res, next, dependencies = {}) {
   const deps = resolveDependencies(dependencies);
-  const { actionId, decision } = req.body;
+  const { actionId, decision, payload: edit } = req.body;
   const userId = req.user?.id;
   const userRole = req.user?.role;
 
@@ -239,6 +323,65 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
     });
   }
 
+  // DRAFT HASIL EDIT PENGGUNA
+
+  let finalDraft = draft;
+
+  if (edit !== undefined && edit !== null) {
+    let prepared;
+
+    try {
+      prepared = await prepareEditedPayload(draft.tool, edit, userRole, deps);
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        return response(
+          res,
+          400,
+          "Ada menu yang sudah tidak tersedia. Pilih menu lain, lalu simpan lagi.",
+        );
+      }
+
+      if (error instanceof ClientError) {
+        return response(
+          res,
+          400,
+          "Isian draft belum lengkap. Periksa lagi item, jumlah, dan harganya.",
+        );
+      }
+
+      return next(error);
+    }
+
+    // Total yang dilihat pengguna harus sama dengan hitungan server.
+    if (prepared.total !== edit.total) {
+      return response(
+        res,
+        409,
+        "Harga menu sudah berubah. Periksa lagi totalnya, lalu simpan ulang.",
+      );
+    }
+
+    const edited =
+      editableFields(draft.tool, prepared) !==
+      editableFields(draft.tool, draft.payload);
+
+    finalDraft = {
+      ...draft,
+      ...describeDraft(draft.tool, prepared),
+      payload: prepared,
+      ...(edited && {
+        edited: true,
+        originalPayload: draft.originalPayload ?? draft.payload,
+      }),
+    };
+  } else if (draft.payload?.unknownItems?.length) {
+    return response(
+      res,
+      400,
+      "Masih ada menu yang belum dikenali. Pilih menu yang sesuai atau hapus item tersebut.",
+    );
+  }
+
   // PENGUNCIAN DRAFT
 
   let locked;
@@ -248,6 +391,7 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
       actionId,
       "pending",
       "processing",
+      finalDraft === draft ? {} : { draftPayload: finalDraft },
     );
   } catch (error) {
     return next(error);
@@ -258,7 +402,7 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
   }
 
   const lockedDraft = {
-    ...draft,
+    ...finalDraft,
     actionId,
     userId: log.userId,
     status: "processing",
@@ -366,6 +510,7 @@ export async function handleConfirmAction(req, res, next, dependencies = {}) {
     actionId,
     tool: lockedDraft.tool,
     status: "approved",
+    summary: lockedDraft.summary,
     reply,
     result: resultSummary,
   });
@@ -480,39 +625,17 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
       }
 
       let payload;
-      let title;
-      let description;
-      let summary;
 
       try {
         switch (name) {
           case "create_pengeluaran":
             payload = prepareExpenseDraft(args, userRole);
-
-            title = "Tambah catatan pengeluaran?";
-
-            description = payload.items
-              .map((item) => `${item.item} (${formatRupiah(item.harga)})`)
-              .join(", ");
-
-            summary = `Catatan pengeluaran (${formatRupiah(payload.total)})`;
-
             break;
 
           case "create_penjualan":
-            payload = await prepareIncomeDraft(args, userRole, deps);
-
-            title = "Tambah catatan pemasukan?";
-
-            description = payload.items
-              .map(
-                (item) =>
-                  `${item.quantity}x ${item.name} (${formatRupiah(item.subtotal)})`,
-              )
-              .join(", ");
-
-            summary = `Catatan pemasukan (${formatRupiah(payload.total)})`;
-
+            payload = await prepareIncomeDraft(args, userRole, deps, {
+              unmatchedItems: aiResult.unmatchedItems,
+            });
             break;
 
           default:
@@ -528,9 +651,7 @@ export async function handleSendMessage(req, res, next, dependencies = {}) {
         throw error;
       }
 
-      const channel = payload.kategori ?? payload.namaPembeli ?? "Umum";
-
-      description += ` | Tanggal: ${payload.tanggal}` + ` | Kanal: ${channel}`;
+      const { title, description, summary } = describeDraft(name, payload);
 
       const log = await createDraftLog(
         deps,

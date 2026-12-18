@@ -20,16 +20,16 @@ export const GUIDE_SECTIONS = [
     summary: 'Cara paling cepat: tulis seperti mengirim pesan.',
     image: {
       src: chatImage,
-      alt: 'Jendela chat berisi pesan "Terjual 3 soto ayam dan 2 teh es" dan kartu catatan dengan tombol Batal dan Konfirmasi.',
+      alt: 'Jendela chat berisi pesan "Terjual 3 soto ayam dan 2 teh es" dan catatan yang bisa diubah: menu dan jumlahnya, tanggal, pembeli, total, serta tombol Batal dan Simpan.',
     },
     steps: [
       'Ketuk tombol **Catat lewat chat** di pojok kanan bawah.',
       'Tulis seperti chat biasa, misalnya "terjual 3 soto ayam dan 2 teh es" atau "belanja ayam 2 kg 74rb".',
-      'Cek catatan yang disiapkan: menu, jumlah, harga, dan tanggalnya.',
-      'Kalau sudah benar, tekan **Konfirmasi**. Kalau ada yang salah, tekan **Batal** lalu tulis ulang.',
+      'Cek catatan yang disiapkan: menu, jumlah, tanggal, pembeli, dan totalnya.',
+      'Kalau ada yang salah, ubah langsung di catatan itu. Kalau sudah benar, tekan **Simpan**. Tidak jadi? Tekan **Batal**.',
     ],
     tips: [
-      'Catatan baru tersimpan setelah kamu menekan **Konfirmasi**.',
+      'Catatan baru tersimpan setelah kamu menekan **Simpan**.',
       'Kalau bukan hari ini, sebut harinya, misalnya "kemarin terjual 5 soto ayam".',
       'Tulis nama menu seperti di daftar menu, misalnya "teh es".',
     ],
@@ -106,7 +106,7 @@ export const TROUBLESHOOTING = [
   {
     problem: 'Chat tidak mengenali menu',
     solution:
-      'Tulis nama menu seperti di daftar menu, misalnya "teh es". Kalau tetap tidak dikenali, catat lewat menu **Catat**.',
+      'Menu yang tidak dikenali ditandai kuning di catatan. Pilih menu yang benar dari daftar, atau hapus barisnya. Lain kali, tulis nama menu seperti di daftar menu, misalnya "teh es".',
   },
   {
     problem: 'Aplikasi lambat atau angka tidak muncul',
@@ -135,7 +135,7 @@ export const ONBOARDING_STEPS = [
   {
     icon: MessageCircle,
     title: 'Catat cukup lewat chat',
-    text: 'Ketuk **Catat lewat chat**, lalu tulis seperti biasa, misalnya "terjual 3 soto ayam". Cek catatannya, lalu tekan **Konfirmasi**.',
+    text: 'Ketuk **Catat lewat chat**, lalu tulis seperti biasa, misalnya "terjual 3 soto ayam". Cek catatannya, lalu tekan **Simpan**.',
   },
   {
     icon: NotebookPen,

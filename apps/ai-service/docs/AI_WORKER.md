@@ -195,11 +195,13 @@ melalui chatbot belum diimplementasikan pada scope ini.
 5. Gemini mengekstrak informasi transaksi.
 6. Gemini mengekstrak tanggal dan kanal transaksi.
 7. Untuk pemasukan, AI Service mencocokkan menu melalui backend.
+   Menu yang tidak cocok dikirim di `unmatchedItems`.
 8. AI Service mengembalikan tool call.
 9. Backend memvalidasi data dan menghitung total transaksi.
 10. Backend membuat draft dengan status pending.
 11. Frontend menampilkan draft kepada pengguna.
-12. Pengguna memilih Konfirmasi atau Batal.
+12. Pengguna memeriksa dan boleh mengubah draft, lalu memilih Simpan atau Batal.
+    Menu di `unmatchedItems` wajib dipilih ulang atau dihapus sebelum Simpan.
 13. Backend menyimpan transaksi hanya setelah persetujuan.
 
 ### Example: Income
@@ -348,7 +350,8 @@ Tool lainnya berada di luar scope implementasi ini.
 
 ## 11. Draft Management
 
-Draft disimpan sementara menggunakan in-memory Map.
+Draft disimpan di tabel `chat_logs` milik backend, sehingga tetap ada
+setelah backend direstart.
 
 - Action ID menggunakan prefix ACT.
 - Draft memiliki masa berlaku 15 menit.
@@ -357,6 +360,8 @@ Draft disimpan sementara menggunakan in-memory Map.
 - Draft dikunci menjadi processing sebelum eksekusi.
 - Konfirmasi berulang ditolak.
 - Pembatalan tidak menyimpan transaksi.
+- Pengguna dapat mengedit draft sebelum menyimpan; backend menghitung
+  ulang total dan menyimpan draft asli AI sebagai `originalPayload`.
 
 Status draft:
 
@@ -487,16 +492,13 @@ Hasil audit dependency bukan jaminan keamanan seluruh aplikasi.
 
 - Hanya mendukung pembuatan pemasukan dan pengeluaran.
 - Rekap chatbot dan tool lainnya belum tersedia.
-- Draft belum menggunakan persistent storage.
-- Draft hilang apabila backend direstart.
 - Draft processing yang macet belum memiliki recovery otomatis.
-- Chat history belum disimpan ke database.
 - Pengguna harus mengirim ulang pesan lengkap setelah klarifikasi.
-- Pencocokan menu membutuhkan nama menu yang sesuai.
+- Pencocokan menu membutuhkan nama menu yang sama persis; menu yang
+  tidak cocok dipilih manual oleh pengguna di form draft.
 - Confidence classifier masih memerlukan evaluasi lanjutan.
 - Ekstraksi transaksi dan metadata menggunakan dua panggilan LLM.
 - Latensi bergantung pada ketersediaan Gemini.
-- Dashboard belum otomatis refresh setelah transaksi chatbot.
 - Cakupan data dashboard antar akun perlu dikonfirmasi bersama tim.
 - Model sentiment belum tersedia pada environment pengujian lokal.
 - Pencegahan duplikasi belum bersifat persistent lintas proses.
