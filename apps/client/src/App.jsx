@@ -2,12 +2,12 @@ import { Route, Routes } from 'react-router-dom'
 import GuestRoute from '@/components/auth/GuestRoute'
 import OwnerRoute from '@/components/auth/OwnerRoute'
 import ProtectedRoute from '@/components/auth/ProtectedRoute'
+import AkunPage from '@/pages/Akun'
 import Catatan from '@/pages/Catatan'
 import Dashboard from '@/pages/Dashboard'
 import Login from '@/pages/Login'
 import MenuPage from '@/pages/Menu'
 import NotFound from '@/pages/NotFound'
-import Registration from '@/pages/Registration'
 import Riwayat from '@/pages/Riwayat'
 import Ulasan from '@/pages/Ulasan'
 
@@ -16,7 +16,6 @@ function App() {
     <Routes>
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Registration />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
@@ -27,6 +26,7 @@ function App() {
 
         <Route element={<OwnerRoute />}>
           <Route path="/menu" element={<MenuPage />} />
+          <Route path="/akun" element={<AkunPage />} />
         </Route>
       </Route>
 
