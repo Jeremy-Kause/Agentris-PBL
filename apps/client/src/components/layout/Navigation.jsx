@@ -3,7 +3,6 @@ import { Link, NavLink } from 'react-router-dom'
 import AccountActions from '@/components/auth/AccountActions'
 import PillBar from '@/components/common/PillBar'
 import { useAuth } from '@/hooks/useAuth'
-import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
 import { cn } from '@/lib/utils'
 
 const BASE_NAV_ITEMS = [
@@ -54,7 +53,7 @@ function HeaderActions() {
 
 function Navigation() {
   const { user } = useAuth()
-  const isOwner = AUTH_GUARD_DISABLED ? true : user?.role === 'owner'
+  const isOwner = user?.role === 'owner'
   const navItems = isOwner ? OWNER_NAV_ITEMS : BASE_NAV_ITEMS
 
   return (

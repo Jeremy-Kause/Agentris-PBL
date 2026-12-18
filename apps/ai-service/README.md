@@ -104,7 +104,7 @@ Nilai `perlu_konfirmasi` menjadi `true` ketika `confidence` lebih rendah dari am
 
 ### `POST /sentiment`
 
-Endpoint menerima 1–50 ulasan di dalam `reviews`. Setiap ulasan memerlukan `id` dan `text` sepanjang 1–2.000 karakter. Model memilih label `positif` jika probabilitas positif melebihi ambang yang tersimpan dalam Joblib. Respons mengikuti urutan input. Nilai `confidence` adalah probabilitas kelas yang dipilih, dan `netral` selalu 0 karena model memakai dua kelas. [Kontrak API sentimen](../../docs/API_CONTRACT.md#64-analisis-sentimen-ulasan-untuk-halaman-ulasan--kartu-sentimen-dashboard)
+Endpoint menerima 1–50 ulasan di dalam `reviews`. Setiap ulasan memerlukan `id` dan `text` sepanjang 1–2.000 karakter. Model memilih label `positif` jika probabilitas positif melebihi ambang yang tersimpan dalam Joblib. Respons mengikuti urutan input. Nilai `confidence` adalah probabilitas kelas yang dipilih, dan `netral` selalu 0 karena model memakai dua kelas. [Kontrak API sentimen](../server/src/services/Ulasan/docs/README.md#kontrak-server-ke-ai-service)
 
 Kirim JSON berikut ke `POST /sentiment` dengan header yang sama. Model memberi satu label per teks. Untuk mencoba ulasan “sotonya enak, tapi tidak ada tempat parkir”, contoh ini mengirim kedua opini sebagai dua entri terpisah.
 
@@ -156,7 +156,7 @@ Uji eksternal berisi **49 ulasan positif dan 1 negatif**. Model aktif mengenali 
 
 ### `GET /v1/forecast`
 
-Endpoint internal untuk menyajikan saran jumlah porsi harian (`prediksi_porsi` bilangan bulat `>= 0`) bagi 23 menu warung. Endpoint ini disiapkan untuk dipanggil Backend Express pada fitur kartu saran belanja besok (`#42`) dan terdokumentasi di [Kontrak API](../../docs/API_CONTRACT.md#65-forecast-penjualan-harian-per-menu-untuk-kartu-saran-belanja-besok-42).
+Endpoint internal untuk menyajikan saran jumlah porsi harian (`prediksi_porsi` bilangan bulat `>= 0`) bagi 23 menu warung. Endpoint ini disiapkan untuk dipanggil Backend Express pada fitur kartu saran belanja besok (`#42`) dan terdokumentasi di [Kontrak API](../../docs/API_CONTRACT.md#6-ai-service-internal).
 
 - **Autentikasi:** Wajib menyertakan header `X-API-Key` yang cocok dengan `AI_INTERNAL_API_KEY` di `.env` (tanpa atau salah kunci mengembalikan `401 UNAUTHORIZED`).
 - **Query opsional:** `tanggal` dengan format `YYYY-MM-DD`. Jika dikosongkan, endpoint otomatis memakai tanggal **besok menurut WIB (`Asia/Jakarta`)**. Format atau tanggal tidak sah mengembalikan `422 VALIDATION_ERROR`.
@@ -301,7 +301,7 @@ Untuk model v4, training memilih ambang dari prediksi *out-of-fold* pada data la
 
 Dengan model intent v5 dan ambang 0,66, `POST /classify` mengembalikan HTTP 200, intent `di_luar_konteks`, dan `perlu_konfirmasi: false` untuk **10 dari 10** pesan dengan ID `SYN-LK-175` sampai `SYN-LK-179` dan `SYN-LK-186` sampai `SYN-LK-190`. [Skenario uji](../../data-science/datasets/intent/SPLIT.md#uji-batas-konteks-aplikasi)
 
-**Uji chat aplikasi masih tertunda.** Route backend `POST /api/chat` belum tersedia. Uji integrasi perlu memeriksa apakah chat mengarahkan pengguna kembali ke urusan warung dan memastikan tidak ada tool yang membuat draf, menyimpan transaksi, atau menjalankan rekap untuk sepuluh pesan tersebut. [Kontrak alur chat](../../docs/API_CONTRACT.md#4-alur-kerja-ai-chatbot-ringkas)
+**Uji chat aplikasi masih tertunda.** Uji integrasi lewat `POST /api/chat` perlu memeriksa apakah chat mengarahkan pengguna kembali ke urusan warung dan memastikan tidak ada tool yang membuat draf, menyimpan transaksi, atau menjalankan rekap untuk sepuluh pesan tersebut. [Kontrak alur chat](../server/src/services/ChatBot/docs/README.md#alur)
 
 ### Eksperimen arah uang v5
 

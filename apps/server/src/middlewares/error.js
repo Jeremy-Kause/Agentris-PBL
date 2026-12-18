@@ -4,7 +4,7 @@ import { ClientError } from '../exceptions/index.js'
 // eslint-disable-next-line no-unused-vars
 const ErrorHandler = (err, req, res, next) => {
   if (err instanceof ClientError) {
-    return response(res, err.statusCode, err.message)
+    return response(res, err.statusCode, err.message, err.data)
   }
 
   if (err.isJoi) {

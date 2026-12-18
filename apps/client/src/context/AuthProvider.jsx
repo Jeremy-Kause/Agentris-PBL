@@ -6,14 +6,13 @@ import {
   logoutRequest,
   refreshRequest,
 } from '@/apis/authApi'
-import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
 // Impor lewat alias '@/' (bukan './') agar Vite tidak memuat dua salinan context di Windows.
 import { AuthContext } from '@/context/authContext'
 
 // status: 'checking' saat memvalidasi sesi cookie di backend, lalu 'authenticated' atau 'guest'.
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [status, setStatus] = useState(() => (AUTH_GUARD_DISABLED ? 'guest' : 'checking'))
+  const [status, setStatus] = useState('checking')
   const [sessionExpired, setSessionExpired] = useState(false)
 
   const clearSession = useCallback(() => {
@@ -31,8 +30,6 @@ function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    if (AUTH_GUARD_DISABLED) return undefined
-
     let active = true
 
     const loadSession = async () => {

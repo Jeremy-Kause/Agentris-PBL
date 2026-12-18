@@ -1250,6 +1250,70 @@ class FastApiEndpointTests(unittest.TestCase):
                 backend_request("GET", "/chat/tools")
             self.assertIn("AI_INTERNAL_API_KEY", str(ctx.exception))
 
+    def test_chat_endpoint_returns_classification_with_reply(self):
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        classification = ClassifyResponse(
+            intent="pengeluaran",
+            confidence=0.92,
+            perlu_konfirmasi=False,
+        )
+        with (
+            patch.dict(os.environ, {"AI_INTERNAL_API_KEY": "test-secret-key"}),
+            patch("app.main.classify", return_value=classification),
+            patch(
+                "app.main.process_chat",
+                return_value={"type": "reply", "reply": "Catatan siap diproses."},
+            ),
+            TestClient(app) as client,
+        ):
+            response = client.post(
+                "/chat",
+                headers={"X-API-Key": "test-secret-key"},
+                json={"text": "Beli beras 50000", "referenceDate": "2026-12-17", "userRole": "owner"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "type": "reply",
+                "reply": "Catatan siap diproses.",
+                "intent": "pengeluaran",
+                "confidence": 0.92,
+            },
+        )
+
+    def test_chat_endpoint_returns_503_service_unavailable_on_backend_error(self):
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        classification = ClassifyResponse(
+            intent="rekap",
+            confidence=0.95,
+            perlu_konfirmasi=False,
+        )
+        with (
+            patch.dict(os.environ, {"AI_INTERNAL_API_KEY": "test-secret-key"}),
+            patch("app.main.classify", return_value=classification),
+            patch(
+                "app.main.process_chat",
+                side_effect=BackendClientError("Tidak dapat terhubung ke backend"),
+            ),
+            TestClient(app) as client,
+        ):
+            response = client.post(
+                "/chat",
+                headers={"X-API-Key": "test-secret-key"},
+                json={"text": "Rekap hari ini", "referenceDate": "2026-12-17", "userRole": "owner"},
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()

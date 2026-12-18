@@ -5,6 +5,8 @@ import AuthorizationError from './AuthorizationError.js'
 import NotFoundError from './NotFoundError.js'
 import ConflictError from './ConflictError.js'
 import TooManyRequestsError from './TooManyRequestsError.js'
+import ServiceUnavailableError from './ServiceUnavailableError.js'
+import GatewayTimeoutError from './GatewayTimeoutError.js'
 
 export {
   ClientError,
@@ -14,4 +16,6 @@ export {
   NotFoundError,
   ConflictError,
   TooManyRequestsError,
+  ServiceUnavailableError,
+  GatewayTimeoutError,
 }

@@ -15,3 +15,9 @@ export const updateMenuSchema = Joi.object({
   image: Joi.string().trim().allow('', null).optional(),
   aktif: Joi.boolean().optional(),
 }).min(1)
+
+export const menuQuerySchema = Joi.object({
+  search: Joi.string().trim().allow('').max(150).optional(),
+  kategori: Joi.string().trim().allow('').max(100).optional(),
+  aktif: Joi.boolean().truthy('true').falsy('false').optional(),
+})

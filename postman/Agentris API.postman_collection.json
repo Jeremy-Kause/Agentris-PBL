@@ -4092,6 +4092,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
               }
             ],
             "body": {
@@ -4149,6 +4153,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
               }
             ],
             "body": {
@@ -4205,6 +4213,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
               }
             ],
             "body": {
@@ -4246,7 +4258,7 @@
                   "    pm.response.to.be.json;",
                   "    pm.expect(json.error).to.be.an('object');",
                   "    pm.expect(json.error.code).to.eql('UNAUTHORIZED');",
-                  "    pm.expect(json.error.message).to.eql('Internal API Key diperlukan');",
+                  "    pm.expect(json.error.message).to.eql('X-API-Key diperlukan atau tidak valid');",
                   "});"
                 ]
               }
@@ -4371,6 +4383,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{internalApiKey}}"
               }
             ],
             "body": {

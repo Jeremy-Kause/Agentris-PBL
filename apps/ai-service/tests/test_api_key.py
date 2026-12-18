@@ -40,4 +40,5 @@ class ApiKeyTests(unittest.TestCase):
         with patch("app.main.AI_INTERNAL_API_KEY", None):
             response = self.client.post("/chat", json={}, headers={"X-API-Key": self.key})
             self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.json()["error"]["code"], "SERVICE_UNAVAILABLE")
             self.assertEqual(self.client.get("/health").status_code, 200)

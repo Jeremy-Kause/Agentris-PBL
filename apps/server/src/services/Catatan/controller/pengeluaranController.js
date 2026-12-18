@@ -1,8 +1,8 @@
 import * as pengeluaranRepository from '../repositories/pengeluaranRepository.js'
 import { formatPengeluaran } from '../utils/catatanFormatter.js'
+import { buildPengeluaranRecords } from '../utils/pengeluaranBuilder.js'
 import { NotFoundError } from '../../../exceptions/index.js'
 import { formatTimeWib, parseDateOnly, validateDateRange } from '../../../utils/date.js'
-import { generateBatchId, generatePengeluaranId } from '../../../utils/idGenerator.js'
 import { buildPaginationMeta, resolvePagination } from '../utils/catatanQuery.js'
 import response from '../../../utils/response.js'
 
@@ -10,19 +10,7 @@ export const addPengeluaran = async (req, res) => {
   const { tanggal, kategori, items } = req.body
   const userId = req.user?.id ?? null
 
-  const batchId = items.length > 1 ? generateBatchId() : null
-
-  const records = items.map((item) => ({
-    idPengeluaran: generatePengeluaranId(),
-    batchId,
-    userId,
-    tanggal: parseDateOnly(tanggal),
-    namaItem: item.item,
-    kategori,
-    keterangan: item.keterangan || null,
-    total: item.harga,
-    sumberData: 'aplikasi',
-  }))
+  const { batchId, records } = buildPengeluaranRecords({ tanggal, kategori, items, userId, sumberData: 'aplikasi' })
 
   const created = await pengeluaranRepository.createPengeluaran(records)
   const totalBelanja = created.reduce((sum, r) => sum + r.total, 0)

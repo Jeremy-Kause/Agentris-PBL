@@ -9,10 +9,9 @@ from typing import get_args
 
 import joblib
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, Request, Security
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from fastapi.security import APIKeyHeader
 from google.genai.errors import APIError
 from pydantic import BaseModel
 
@@ -53,8 +52,6 @@ SENTIMENT_MODEL_PATH = MODELS_DIR / "sentiment_model.joblib"
 FORECAST_MODEL_PATH = MODELS_DIR / "forecast_model.joblib"
 INTENT_CONFIG_PATH = MODELS_DIR / "intent_config.json"
 DEFAULT_CONFIRM_THRESHOLD = 0.6
-
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +143,7 @@ async def require_api_key(request: Request, call_next):
 
     expected_key = _resolve_internal_api_key()
     if not expected_key:
-        return error_response(503, "INTERNAL_ERROR", "Kunci layanan AI belum dikonfigurasi")
+        return error_response(503, "SERVICE_UNAVAILABLE", "Kunci layanan AI belum dikonfigurasi")
 
     keys = request.headers.getlist("X-API-Key")
     if len(keys) != 1 or not hmac.compare_digest(
@@ -322,13 +319,6 @@ def chat(req: ChatRequest, request: Request):
         )
 
 
-def _is_valid_internal_api_key(provided_key: str | None) -> bool:
-    expected_key = _resolve_internal_api_key()
-    if not expected_key or not provided_key:
-        return False
-    return hmac.compare_digest(provided_key.strip(), expected_key)
-
-
 @app.get(
     "/v1/forecast",
     response_model=ForecastResponse,
@@ -353,11 +343,7 @@ def forecast(
         description="Tanggal target prediksi dalam format YYYY-MM-DD. Bawaan: besok (WIB / Asia/Jakarta).",
         examples=["2026-11-01"],
     ),
-    api_key: str | None = Security(api_key_header),
 ) -> ForecastResponse | JSONResponse:
-    if not _is_valid_internal_api_key(api_key):
-        return error_response(401, "UNAUTHORIZED", "Header X-API-Key tidak valid atau tidak disertakan")
-
     if tanggal is None:
         target_date = wib_tomorrow()
     else:

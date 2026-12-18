@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, LogOut } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
 import { cn } from '@/lib/utils'
 import { getInitials } from '@/utils/user'
 
@@ -15,7 +14,7 @@ function AccountActions() {
 
   const nama = user?.nama ?? 'Pengguna'
   const initials = user?.initials || getInitials(nama)
-  const isOwner = AUTH_GUARD_DISABLED ? true : user?.role === 'owner'
+  const isOwner = user?.role === 'owner'
 
   const handleLogout = async () => {
     setLoggingOut(true)

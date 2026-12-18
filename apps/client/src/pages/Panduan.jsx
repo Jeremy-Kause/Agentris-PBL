@@ -5,7 +5,6 @@ import Emphasis from '@/components/panduan/Emphasis'
 import GuideExamples from '@/components/panduan/GuideExamples'
 import GuideSection from '@/components/panduan/GuideSection'
 import { useAuth } from '@/hooks/useAuth'
-import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
 import { GUIDE_SECTIONS, TROUBLESHOOTING } from '@/utils/panduan'
 
 const TROUBLESHOOTING_SECTION = {
@@ -17,7 +16,7 @@ const TROUBLESHOOTING_SECTION = {
 
 function PanduanPage() {
   const { user } = useAuth()
-  const isOwner = AUTH_GUARD_DISABLED ? true : user?.role === 'owner'
+  const isOwner = user?.role === 'owner'
   const sections = GUIDE_SECTIONS.filter((section) => !section.ownerOnly || isOwner)
 
   return (

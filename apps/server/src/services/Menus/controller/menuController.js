@@ -27,7 +27,7 @@ export const addMenu = async (req, res) => {
 }
 
 export const getAllMenu = async (req, res) => {
-  const menus = await menuRepository.findAllMenus(req.query)
+  const menus = await menuRepository.findAllMenus(req.validate ?? req.query)
 
   return response(
     res,

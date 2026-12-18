@@ -60,7 +60,6 @@ Salin file template `.env.example` menjadi `.env`:
 Buka `apps/client/.env` dan pastikan isinya sesuai:
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
-VITE_DISABLE_AUTH_GUARD=false
 ```
 
 #### Penjelasan Variabel `.env`
@@ -68,7 +67,6 @@ VITE_DISABLE_AUTH_GUARD=false
 | Variabel | Default | Wajib | Keterangan |
 | :--- | :--- | :---: | :--- |
 | `VITE_API_BASE_URL` | `http://localhost:3000/api` | Ya | Base URL Backend REST API (`apps/server`). |
-| `VITE_DISABLE_AUTH_GUARD` | `false` | Tidak | Biarkan `false` agar guard autentikasi aktif. Jika `true`, halaman bisa dibuka tanpa login, tetapi data tidak akan termuat karena API membalas `401 Unauthorized`. |
 
 > **Penting:**
 > - Jangan pernah menaruh API key atau secret di `.env` frontend karena semua variabel berawalan `VITE_` ikut ter-bundle ke browser.
@@ -182,7 +180,7 @@ apps/client/
 │   ├── components/   # akun, auth, catatan, chatbot, common, dashboard, layout, menu, panduan, riwayat, ulasan, ui (shadcn)
 │   ├── context/      # AuthProvider
 │   ├── hooks/        # useRemoteData + hook data & halaman
-│   ├── lib/          # Utilitas teknis ringan (utils / cn, authConfig)
+│   ├── lib/          # Utilitas teknis ringan (utils / cn)
 │   ├── pages/        # Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Panduan, Login, NotFound
 │   ├── utils/        # channels, reviews, constants, panduan, date, periodFilter, transactionStats, formatRupiah, dll.
 │   ├── App.jsx       # Definisi route & route guard

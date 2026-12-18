@@ -1,4 +1,5 @@
 import * as penjualanRepository from '../repositories/penjualanRepository.js'
+import { findMenusByIds } from '../../Menus/repositories/menuRepository.js'
 import { formatPenjualan } from '../utils/catatanFormatter.js'
 import {
   buildNewPenjualanDetails,
@@ -17,7 +18,7 @@ export const addPemasukan = async (req, res) => {
   const userId = req.user?.id ?? null
   const idTransaksi = generatePenjualanId()
 
-  const menus = await penjualanRepository.findMenusByIds(extractMenuIds(items))
+  const menus = await findMenusByIds(extractMenuIds(items))
   const { details, totalTransaksi } = buildNewPenjualanDetails(idTransaksi, items, menus)
 
   const created = await penjualanRepository.createPenjualan({
@@ -83,7 +84,7 @@ export const updatePemasukan = async (req, res) => {
 
   const newMenuIds = extractNewMenuIds(items)
   const menus = newMenuIds.length
-    ? await penjualanRepository.findMenusByIds(newMenuIds)
+    ? await findMenusByIds(newMenuIds)
     : []
 
   const { details, totalTransaksi } = buildUpdatedPenjualanDetails(

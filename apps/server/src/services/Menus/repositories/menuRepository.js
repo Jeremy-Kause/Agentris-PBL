@@ -59,6 +59,17 @@ export const findMenuById = (idMenu) => {
   })
 }
 
+export const findMenusByIds = (menuIds, { onlyActive = false } = {}) => {
+  if (!menuIds?.length) return Promise.resolve([])
+
+  return prisma.menu.findMany({
+    where: {
+      idMenu: { in: menuIds },
+      ...(onlyActive ? { aktif: true } : {}),
+    },
+  })
+}
+
 export const updateMenuById = (idMenu, data) => {
   return prisma.menu.update({
     where: { idMenu },

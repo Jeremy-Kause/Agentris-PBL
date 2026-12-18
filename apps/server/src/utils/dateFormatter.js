@@ -28,6 +28,13 @@ const monthLongFormatter = new Intl.DateTimeFormat('id-ID', {
   year: 'numeric',
 })
 
+const longDateWibFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Asia/Jakarta',
+})
+
 export const formatShortDateId = (date) => shortDateFormatter.format(date)
 
 export const formatFullDateId = (date) => fullDateFormatter.format(date)
@@ -37,3 +44,5 @@ export const formatWeekdayShortId = (date) => weekdayShortFormatter.format(date)
 export const formatMonthShortId = (date) => monthShortFormatter.format(date)
 
 export const formatMonthLongId = (date) => monthLongFormatter.format(date)
+
+export const formatLongDateId = (date) => longDateWibFormatter.format(new Date(date))

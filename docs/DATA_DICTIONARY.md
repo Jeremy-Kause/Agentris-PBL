@@ -4,7 +4,7 @@
 
 Gunakan CSV di `processed` untuk menghitung rekap simulasi. Jangan gabungkan kembali data mentah, kandidat, atau karantina. Ketiganya memuat transaksi yang juga diperiksa selama pembersihan. Catatan primer Pak Tommy tetap terpisah karena tanggalnya belum lengkap.
 
-**Kanal penjualan.** CSV menyimpan kanal atau penanda pembeli di `nama_pembeli`. API menerima `Umum`, `GoFood`, dan `ShopeeFood` pada `namaPembeli` untuk penjualan dan `kategori` untuk pengeluaran. Di CSV penjualan bersih, hanya GoFood dan ShopeeFood yang tertulis sebagai kanal. Untuk simulasi API, kelompokkan kode pelanggan dan pembeli tanpa nama ke Umum. Simpan nilai asli untuk audit. CSV pengeluaran tidak memuat kanal. Jangan menebaknya dari barang yang dibeli. Tidak ada kolom `metode_bayar`.
+**Kanal penjualan.** CSV menyimpan kanal atau penanda pembeli di `nama_pembeli`. API menerima `Umum`, `GoFood`, dan `ShopeeFood` pada `sumberPesanan` untuk penjualan dan `kategori` untuk pengeluaran. Di CSV penjualan bersih, hanya GoFood dan ShopeeFood yang tertulis sebagai kanal. Untuk simulasi API, kelompokkan kode pelanggan dan pembeli tanpa nama ke Umum. Simpan nilai asli untuk audit. CSV pengeluaran tidak memuat kanal. Jangan menebaknya dari barang yang dibeli. Tidak ada kolom `metode_bayar`.
 
 **Cara membaca tabel.** Tanggal pembuatan berkas mengacu pada tanggal pertama kali berkas ditambahkan ke Git. Tanggal pembuatan di luar Git tidak tercatat. Jumlah baris tidak termasuk judul kolom. Tipe menunjukkan cara membaca nilai setelah dimuat. Nilai kosong berarti informasi tidak tersedia. Semua nominal bersih dalam rupiah bulat. Untuk kolom bebas, contoh panjang dipotong. Daftar nilai mentah menggambarkan isi sumber, termasuk kesalahan yang perlu diperiksa.
 

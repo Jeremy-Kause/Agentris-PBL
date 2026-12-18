@@ -6,8 +6,6 @@ from app.llm_worker import run_agent_chat
 from app.schemas import ChatReplyResponse, ChatRequest, ClassifyResponse
 from app.tool_manifest import ToolCatalog, get_tool_catalog
 
-# Ambang tinggi untuk pesan yang jelas di luar konteks; ambang 0.70 memblokir OOC seperti
-# pengeluaran pribadi/rumah tangga tanpa memblokir pertanyaan menu/harga/ulasan ke READ tool.
 OUT_OF_CONTEXT_BLOCK_THRESHOLD = 0.85
 OUT_OF_CONTEXT_SOFT_BLOCK_THRESHOLD = 0.70
 REKAP_BLOCK_THRESHOLD = 0.80
@@ -17,7 +15,7 @@ _READ_DOMAIN_HINT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-_REKAP_READ_TOOLS = {"get_recap", "get_transactions", "get_sentiment_summary"}
+_REKAP_READ_TOOLS = {"get_transactions", "get_sentiment_summary"}
 
 
 def route_before_manifest(

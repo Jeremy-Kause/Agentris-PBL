@@ -7,6 +7,8 @@ import {
   buildPaginationMeta,
   resolvePagination,
 } from "../src/services/Catatan/utils/catatanQuery.js";
+import { menuQuerySchema } from "../src/services/Menus/validation/schema.js";
+import { buildPengeluaranRecords } from "../src/services/Catatan/utils/pengeluaranBuilder.js";
 import { catatanListQuerySchema } from "../src/services/Catatan/validation/schema.js";
 
 const menu = (idMenu, kategori) => ({ idMenu, kategori });
@@ -66,5 +68,70 @@ describe("Filter dan pagination catatan", () => {
     assert.ok(check({ page: 0 }));
     assert.ok(check({ limit: 101 }));
     assert.ok(check({ limit: 0 }));
+  });
+});
+
+describe("Validasi query menu", () => {
+  test("menerima search, kategori, dan aktif valid serta menolak aktif tidak valid", () => {
+    const validate = (query) =>
+      menuQuerySchema.validate(query, {
+        abortEarly: false,
+        allowUnknown: false,
+        stripUnknown: true,
+      });
+
+    const valid = validate({ search: "  Soto  ", kategori: "Makanan", aktif: "true" });
+    assert.equal(valid.error, undefined);
+    assert.deepEqual(valid.value, { search: "Soto", kategori: "Makanan", aktif: true });
+
+    const validFalse = validate({ aktif: "false" });
+    assert.equal(validFalse.error, undefined);
+    assert.deepEqual(validFalse.value, { aktif: false });
+
+    const invalid = validate({ aktif: "bukan-boolean" });
+    assert.ok(invalid.error);
+  });
+});
+
+describe("Builder pengeluaran", () => {
+  test("satu item menghasilkan batchId null", () => {
+    const { batchId, records } = buildPengeluaranRecords({
+      tanggal: "2026-04-01",
+      kategori: "Bahan Baku",
+      items: [{ item: "Beras", harga: 50000, keterangan: "" }],
+      userId: "USR-001",
+    });
+
+    assert.equal(batchId, null);
+    assert.equal(records.length, 1);
+    assert.equal(records[0].batchId, null);
+    assert.equal(records[0].userId, "USR-001");
+    assert.equal(records[0].namaItem, "Beras");
+    assert.equal(records[0].keterangan, null);
+    assert.equal(records[0].total, 50000);
+    assert.equal(records[0].sumberData, "aplikasi");
+    assert.match(records[0].idPengeluaran, /^PG-/);
+  });
+
+  test("banyak item berbagi batchId dan mendukung sumberData khusus", () => {
+    const { batchId, records } = buildPengeluaranRecords({
+      tanggal: "2026-04-02",
+      kategori: "Operasional",
+      items: [
+        { item: "Gas", harga: 22000, keterangan: "LPG 3kg" },
+        { item: "Listrik", harga: 100000 },
+      ],
+      sumberData: "chatbot",
+    });
+
+    assert.match(batchId, /^BATCH-/);
+    assert.equal(records.length, 2);
+    assert.equal(records[0].batchId, batchId);
+    assert.equal(records[1].batchId, batchId);
+    assert.notEqual(records[0].idPengeluaran, records[1].idPengeluaran);
+    assert.equal(records[0].keterangan, "LPG 3kg");
+    assert.equal(records[1].keterangan, null);
+    assert.equal(records[0].sumberData, "chatbot");
+    assert.equal(records[1].sumberData, "chatbot");
   });
 });

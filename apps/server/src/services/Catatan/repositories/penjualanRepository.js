@@ -1,14 +1,6 @@
 import prisma from '../../../utils/prisma.js'
 import { buildCatatanWhere } from '../utils/catatanQuery.js'
 
-export const findMenusByIds = (menuIds) => {
-  return prisma.menu.findMany({
-    where: {
-      idMenu: { in: menuIds },
-    },
-  })
-}
-
 export const createPenjualan = (data) => {
   return prisma.penjualan.create({
     data,
