@@ -51,6 +51,68 @@ Pada data uji, jumlah tertinggi adalah 20 nota sehari pada 7, 10, 11, dan 16 Okt
 
 Saran untuk Pak Tommy adalah mencatat tanggal dan nominal pemasukan serta belanja secara rutin, menyimpan nama menu dan jumlahnya pada setiap nota, dan mencatat hari tutup. Setelah catatan nyata cukup lengkap, rekap menu dapat membantu menyiapkan stok bahan, sedangkan jumlah nota per hari bisa membantu menyusun jadwal persiapan. [Notebook analisis dan rekomendasi](notebooks/05_analisis_dan_rekomendasi.ipynb).
 
+## Model forecast penjualan harian per menu (#36)
+
+Untuk membantu Pak Tommy memperkirakan porsi yang perlu disiapkan besok, tim menyusun model prediksi jumlah porsi harian untuk seluruh 23 menu warung berdasarkan data bersih Agustus–Oktober 2026 (`2.116` baris panel tanggal × menu). Seluruh prediksi dibulatkan ke bilangan bulat minimal `0`.
+
+### Pembagian data dan pencegahan kebocoran waktu
+
+Data tidak pernah dibagi secara acak. Setelah 7 hari pemanasan untuk fitur lag (`1–7 Agustus 2026`), data dibagi secara kronologis ketat (`max(train_date) < min(test_date)`):
+
+- **Data latih:** `2026-08-08` sampai `2026-10-03` (`57` hari / `1.311` baris menu-hari). Pemilihan kandidat ML dilakukan memakai **5-fold expanding-window `TimeSeriesSplit`** berdasarkan tanggal unik di dalam periode latih saja.
+- **Data uji holdout:** `2026-10-04` sampai `2026-10-31` (`28` hari / 4 minggu penuh terakhir / `644` baris menu-hari), dikunci selama pelatihan.
+- Seluruh fitur lag (`lag_1`, `lag_7`) dan statistik berjalan (`rolling_mean_7/14/28`, `rolling_median_14/28`, `rolling_std_14`, `expanding_mean`, `expanding_median`, `dow_exp_mean`) dihitung dengan `.shift(1)` agar penjualan hari target tidak bocor ke fitur.
+
+### Perbandingan model (Baseline MA-7 vs Model ML)
+
+| Model | CV MAE (5-fold) | Test MAE (porsi bulat) | Test MAE (mentah) | RMSE | WAPE | Akurasi ±1 porsi | Akurasi ±2 porsi |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline Moving Average 7 Hari (MA-7) | 0,9459 | 0,9876 | 0,9894 | 1,3357 | 78,9% | 77,8% | 94,1% |
+| Baseline Moving Average 14 Hari (MA-14) | 0,9700 | 0,9457 | 0,9650 | 1,2897 | 75,6% | 80,4% | 94,3% |
+| Baseline Moving Average 28 Hari (MA-28) | 0,9449 | 0,9519 | 0,9628 | 1,2948 | 76,0% | 81,2% | 94,3% |
+| Baseline Expanding Mean | 0,9449 | 0,9534 | 0,9516 | 1,2717 | 76,2% | 82,9% | 95,3% |
+| Ridge Regression (`alpha=10`) | 0,9700 | 0,9457 | 0,9592 | 1,2880 | 75,6% | 82,0% | 94,9% |
+| Poisson Regressor (`alpha=0.1`) | 0,9913 | 0,9891 | 0,9659 | 1,2915 | 79,0% | 83,2% | 94,9% |
+| HistGradientBoosting (MAE) | 0,9478 | 0,8991 | 0,9245 | 1,3255 | 71,8% | 82,9% | 93,8% |
+| **Random Forest Regressor (MAE)** | **0,9420** | **0,8758** | **0,9143** | **1,2846** | **70,0%** | **83,4%** | **94,1%** |
+
+**Alasan pemilihan model:** `Random Forest Regressor (MAE)` (`n_estimators=120`, `max_depth=4`, `min_samples_leaf=15`, `criterion="absolute_error"`) meraih CV MAE terendah di antara seluruh kandidat (`0,9420` porsi) sekaligus mengalahkan Baseline MA-7 pada uji holdout 28 hari (`0,8758` vs `0,9876`, turun **11,3%**; RMSE turun dari `1,3357` ke `1,2846`; WAPE turun dari `78,9%` ke `70,0%`). Pada evaluasi per menu, model ini menurunkan MAE di **18 dari 23 menu** dibanding Baseline MA-7.
+
+> **Catatan metrik:** MAPE penuh tidak dipakai sebagai metrik utama karena banyak menu volume rendah (seperti varian donat) memiliki hari dengan `0` terjual sehingga pembagi menjadi nol. Evaluasi memakai **MAE** (satuan porsi, makin kecil makin baik), **RMSE**, **WAPE**, serta proporsi prediksi yang berada dalam selisih `±1` dan `±2` porsi (`94,1%` prediksi berada dalam rentang `±2` porsi dari aktual).
+
+### Pengaruh feature engineering (uji ablasi)
+
+Uji ablasi pada arsitektur `Random Forest Regressor (MAE)` mengukur dampak penambahan kelompok fitur secara bertahap:
+
+| Tahap fitur | Jumlah fitur | CV MAE | Test MAE (porsi) | RMSE | Akurasi ±2 porsi |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| 1. Menu & harga saja (tanpa fitur waktu) | 3 | 0,9507 | 0,8727 | 1,3224 | 93,2% |
+| 2. + Kalender & akhir pekan (`dow`, sin/cos, akhir pekan, Jumat, awal bulan) | 10 | 0,9807 | 0,8665 | 1,3141 | 93,3% |
+| 3. + Flag libur nasional & libur kampus | 12 | 0,9778 | 0,8649 | 1,3132 | 93,3% |
+| 4. + Lag 1 & 7 hari | 14 | 0,9778 | 0,8727 | 1,3169 | 93,2% |
+| 5. + Rolling & expanding (fitur lengkap) | 23 | **0,9420** | 0,8758 | **1,2846** | **94,1%** |
+
+Temuan ablasi: fitur kalender dan penanda libur kampus menurunkan Test MAE dan RMSE dibanding fitur menu saja. Sebaliknya, penambahan lag harian mentah (`lag_1`, `lag_7`) sedikit menaikkan noise karena fluktuasi acak harian pada menu bervolume kecil (rata-rata < 1 porsi/hari). Penambahan fitur rolling dan expanding meredam noise tersebut sehingga menghasilkan **CV MAE terbaik (`0,9420`)**, **RMSE terbaik (`1,2846`)**, dan **akurasi `±2` porsi tertinggi (`94,1%`)**.
+
+### Keterbatasan dan jadwal latih ulang
+
+- **Berbasis data simulasi:** Skor evaluasi mencerminkan pola data penjualan sintetis Agustus–Oktober 2026 (`92` hari), bukan penjualan aktual warung, karena catatan primer UMKM dengan rincian menu belum mencakup rentang harian penuh.
+- **Riwayat pendek:** Data `92` hari belum mencakup musiman tahunan penuh seperti bulan Ramadan, libur Lebaran, atau transisi semester panjang.
+- **Kejadian khusus di luar data:** Model belum menangkap faktor eksternal mendadak seperti hujan deras, pesanan katering rombongan, atau hari tutup mendadak.
+- **Kapan model perlu dilatih ulang:** Latih ulang model ketika catatan transaksi nyata di database Agentris sudah terkumpul rutin minimal **4–8 minggu penuh**, ketika ada penambahan atau perubahan harga menu baru, atau ketika pemantauan MAE aktual mingguan naik melewati `1,5` porsi.
+
+### Menjalankan pelatihan dan pengujian forecast
+
+```powershell
+# Latih ulang model, ekspor apps/ai-service/models/forecast_model.joblib dan laporan JSON
+apps\ai-service\.venv\Scripts\python.exe apps\ai-service\training\train_forecast.py --verbose
+
+# Uji validasi split waktu, hitungan manual MA-7, dan kewajaran prediksi
+apps\ai-service\.venv\Scripts\python.exe -m unittest data-science/tests/test_forecast.py -v
+```
+
+Artefak laporan evaluasi tersimpan di [reports/forecast_evaluation.json](reports/forecast_evaluation.json) dan antarmuka untuk pemilik warung tersedia di tab **Saran persiapan porsi** pada [Dashboard Streamlit](dashboard/README.md), sedangkan penyajian API untuk integrasi Full-Stack tersedia di `GET /v1/forecast` pada [Agentris AI Service](../apps/ai-service/README.md#get-v1forecast).
+
 ## Cara menjalankan
 
 Dari folder akar repo, aktifkan lingkungan Python dan pasang dependensi.

@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+from forecast import _fit_from_datasets, load_evaluation_report, load_forecast_model, wib_tomorrow
 from sales import DEMO, filter_sales, read_sales, summarize
 
 APP = Path(__file__).with_name("app.py")
@@ -66,8 +67,8 @@ class SalesTest(unittest.TestCase):
         self.assertEqual(len(app.multiselect), 2)
         app.sidebar.selectbox[0].select("2026-10").run()
         self.assertEqual(app.metric[0].value, "Rp8.501.500")
-        app.selectbox[0].select("custom").run()
-        app.date_input[0].set_value((date(2026, 10, 1), date(2026, 10, 31))).run()
+        app.sidebar.selectbox[0].select("custom").run()
+        app.sidebar.date_input[0].set_value((date(2026, 10, 1), date(2026, 10, 31))).run()
         self.assertEqual(app.metric[3].value, "Soto ayam")
         app.file_uploader[0].upload("sales.csv", SAMPLE, "text/csv").run()
         self.assertFalse(app.exception)
@@ -82,6 +83,37 @@ class SalesTest(unittest.TestCase):
         app.file_uploader[0].upload("bad.csv", b"id\n1", "text/csv").run()
         self.assertIn("id_transaksi", app.error[0].value)
         self.assertFalse(app.metric)
+        self.assertFalse(app.exception)
+
+    def test_forecast_model_and_tab(self):
+        model = load_forecast_model()
+        fallback_model = _fit_from_datasets()
+        tomorrow = wib_tomorrow()
+        preds = model.predict(tomorrow)
+        self.assertEqual(len(preds), 23)
+        self.assertEqual(preds, fallback_model.predict(tomorrow))
+        self.assertTrue(all(isinstance(p["prediksi_porsi"], int) and p["prediksi_porsi"] >= 0 for p in preds))
+        report = load_evaluation_report()
+        self.assertIsNotNone(report)
+        self.assertTrue(report["dataset"]["temporal_leakage_free"])
+
+        app = AppTest.from_file(str(APP), default_timeout=20).run()
+        self.assertFalse(app.exception)
+        # 4 KPI penjualan + 3 metrik ringkasan saran persiapan porsi
+        self.assertGreaterEqual(len(app.metric), 7)
+        self.assertIn("porsi", app.metric[4].value)
+        # Pastikan tidak ada istilah teknis evaluasi model di tampilan pemilik warung
+        all_markdown = " ".join(m.value for m in app.markdown)
+        self.assertNotIn("MAE", all_markdown)
+        self.assertNotIn("Ablasi", all_markdown)
+        # Uji perpindahan tanggal, rentang 7 hari, filter kategori, dan opsi tampilkan menu 0 porsi
+        app.date_input(key="forecast_target_date").set_value(date(2026, 11, 1)).run()
+        self.assertFalse(app.exception)
+        app.radio(key="forecast_horizon").set_value("7 hari").run()
+        self.assertFalse(app.exception)
+        app.checkbox(key="forecast_show_zero").set_value(True).run()
+        self.assertFalse(app.exception)
+        app.radio(key="forecast_category").set_value("Soto").run()
         self.assertFalse(app.exception)
 
 

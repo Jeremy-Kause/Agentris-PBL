@@ -1,6 +1,6 @@
-# Dashboard Analisis Penjualan Agentris (Streamlit)
+# Dashboard Analisis & Forecast Penjualan Agentris (Streamlit)
 
-Dasbor analitik berbasis **Streamlit** milik tim Data Science untuk memantau performa penjualan Soto Batok & Penyetan Pak Tris. Aplikasi ini berjalan terpisah dari aplikasi web utama Agentris (`apps/client` dan `apps/server`) sehingga bisa dijalankan lokal secara langsung maupun di-deploy ke Streamlit Community Cloud tanpa mengubah kode Full-Stack.
+Dasbor analitik berbasis **Streamlit** milik tim Data Science untuk memantau performa penjualan sekaligus melihat prediksi kebutuhan porsi harian per menu Soto Batok & Penyetan Pak Tris. Aplikasi ini berjalan terpisah dari aplikasi web utama Agentris (`apps/client` dan `apps/server`) sehingga bisa dijalankan lokal secara langsung maupun di-deploy ke Streamlit Community Cloud tanpa mengubah kode Full-Stack.
 
 ## Menjalankan secara lokal
 
@@ -24,6 +24,13 @@ Secara default, dasbor ini membaca [penjualan simulasi](../datasets/processed/pe
 - Khusus Oktober 2026: total omzet Rp8.501.500 dengan menu terlaris Soto ayam (115 unit)
 
 Kedua tanggal batas ikut dihitung. Jika filter menu dipilih, hanya subtotal menu tersebut yang masuk ke omzet, dengan pembagi jumlah nota berbeda yang memuat menu terpilih. Pembulatan rata-rata memakai rupiah terdekat (setengah dibulatkan ke atas), dan urutan peringkat mengikuti [kontrak dasbor](../../docs/DASHBOARD_CONTRACT.md).
+
+## Saran persiapan porsi harian per menu
+
+Tab **Saran persiapan porsi** menampilkan perkiraan jumlah porsi bulat (`>= 0`) untuk membantu pemilik warung memperkirakan persiapan harian maupun rencana 7 hari ke depan dengan bahasa sederhana (tanpa istilah teknis evaluasi model). Tersedia filter kategori menu, opsi menyembunyikan/menampilkan menu dengan saran `0` porsi, grafik berlabel angka, serta tombol unduh CSV. Dokumentasi teknis evaluasi model (`Baseline MA-7` vs model ML dan uji ablasi) disimpan terpisah di [README Data Science](../README.md#model-forecast-penjualan-harian-per-menu-36) dan [laporan evaluasi](../reports/forecast_evaluation.json).
+
+- Secara lokal, dasbor memuat artefak `apps/ai-service/models/forecast_model.joblib` jika sudah tersedia.
+- Saat dijalankan di lingkungan tanpa file `.joblib` (seperti Streamlit Community Cloud karena `*.joblib` tidak di-commit ke Git), dasbor melatih model terpilih (`Random Forest Regressor (MAE)`) secara cepat dan ter-cache dari CSV penjualan bersih.
 
 ## Memperbarui data lewat unggahan berkas
 

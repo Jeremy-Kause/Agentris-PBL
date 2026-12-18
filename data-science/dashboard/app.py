@@ -1,10 +1,13 @@
 """Agentris standalone sales analytics dashboard for Streamlit."""
 from hashlib import sha256
 
+from datetime import date
+
 import altair as alt
 import pandas as pd
 import streamlit as st
 
+from forecast import day_name_id, load_forecast_model, wib_tomorrow
 from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 
 st.set_page_config(page_title="Dashboard Streamlit | Agentris Data Science", page_icon="📊", layout="wide")
@@ -35,6 +38,270 @@ def rupiah(value):
 @st.cache_data(show_spinner=False)
 def demo(data):
     return read_sales(data, DEMO.name)
+
+
+@st.cache_resource(show_spinner=False)
+def forecast_model():
+    return load_forecast_model()
+
+
+CATEGORY_ORDER = ["Soto", "Penyetan", "Nasi Goreng", "Minuman", "Donat"]
+
+
+def render_forecast_tab():
+    model = forecast_model()
+    tomorrow = wib_tomorrow()
+
+    st.markdown("#### Saran persiapan porsi per menu")
+    st.caption(
+        "Perkiraan jumlah porsi yang perlu disiapkan berdasarkan kebiasaan penjualan sebelumnya. "
+        "Gunakan sebagai acuan awal dan sesuaikan lagi dengan cuaca, hari ramai, atau pesanan khusus di warung."
+    )
+
+    col_date, col_horizon, col_cat = st.columns([2, 2, 4])
+    with col_date:
+        target_date = st.date_input(
+            "Pilih tanggal",
+            value=tomorrow,
+            min_value=date(2026, 8, 8),
+            max_value=date(2027, 12, 31),
+            format="DD/MM/YYYY",
+            key="forecast_target_date",
+        )
+    with col_horizon:
+        horizon_label = st.radio(
+            "Lihat untuk",
+            options=["1 hari", "7 hari"],
+            horizontal=True,
+            key="forecast_horizon",
+        )
+    raw_categories = {str(item["kategori"]) for item in model.menus}
+    ordered_categories = [cat for cat in CATEGORY_ORDER if cat in raw_categories] + sorted(
+        raw_categories - set(CATEGORY_ORDER)
+    )
+    with col_cat:
+        selected_cat = st.radio(
+            "Kategori menu",
+            options=["Semua", *ordered_categories],
+            horizontal=True,
+            key="forecast_category",
+        )
+
+    show_zero = st.checkbox(
+        "Tampilkan juga menu dengan saran 0 porsi",
+        value=False,
+        key="forecast_show_zero",
+    )
+
+    if horizon_label == "1 hari":
+        preds = pd.DataFrame(model.predict(target_date))
+        if selected_cat != "Semua":
+            preds = preds[preds["kategori"] == selected_cat].copy()
+
+        active_preds = preds[preds["prediksi_porsi"] > 0].copy()
+        zero_count = len(preds) - len(active_preds)
+        total_portions = int(preds["prediksi_porsi"].sum()) if not preds.empty else 0
+        top_row = active_preds.iloc[0] if not active_preds.empty else None
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric(
+            f"Total saran ({day_name_id(target_date)}, {target_date.strftime('%d/%m')})",
+            f"{number(total_portions)} porsi",
+            border=True,
+        )
+        if top_row is not None:
+            c2.metric(
+                f"Paling banyak dibutuhkan ({int(top_row['prediksi_porsi'])} porsi)",
+                str(top_row["nama_menu"]),
+                border=True,
+            )
+        else:
+            c2.metric("Paling banyak dibutuhkan", "-", border=True)
+        c3.metric(
+            "Menu perlu disiapkan",
+            f"{len(active_preds)} dari {len(preds)} menu",
+            border=True,
+        )
+
+        visible = preds if show_zero else active_preds
+        if visible.empty:
+            st.info(
+                "Pada kategori ini tidak ada menu dengan saran di atas 0 porsi untuk hari pilihan. "
+                "Centang opsi di atas untuk melihat seluruh daftar menu."
+            )
+        else:
+            left_f, right_f = st.columns([3, 2])
+            with left_f, st.container(border=True):
+                st.markdown("#### Menu yang perlu disiapkan")
+                chart_df = active_preds if not active_preds.empty else visible.head(10)
+                base = alt.Chart(chart_df).encode(
+                    y=alt.Y(
+                        "nama_menu:N",
+                        title=None,
+                        sort=chart_df["nama_menu"].tolist(),
+                        axis=alt.Axis(labelLimit=180),
+                    ),
+                    x=alt.X("prediksi_porsi:Q", title="Jumlah porsi", axis=alt.Axis(tickMinStep=1)),
+                    tooltip=[
+                        alt.Tooltip("nama_menu:N", title="Menu"),
+                        alt.Tooltip("kategori:N", title="Kategori"),
+                        alt.Tooltip("prediksi_porsi:Q", title="Saran porsi"),
+                    ],
+                )
+                bars = base.mark_bar(color=TEAL, cornerRadiusEnd=4)
+                labels = base.mark_text(align="left", dx=5, color="#1F2937").encode(
+                    text=alt.Text("prediksi_porsi:Q", format="d")
+                )
+                st.altair_chart(
+                    (bars + labels).properties(height=max(240, 28 * len(chart_df))),
+                    width="stretch",
+                )
+            with right_f, st.container(border=True):
+                st.markdown("#### Daftar saran porsi")
+                table_df = visible[["nama_menu", "kategori", "prediksi_porsi"]].rename(
+                    columns={
+                        "nama_menu": "Menu",
+                        "kategori": "Kategori",
+                        "prediksi_porsi": "Saran porsi",
+                    }
+                )
+                st.dataframe(
+                    table_df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "Menu": st.column_config.TextColumn("Menu", width="large"),
+                        "Kategori": st.column_config.TextColumn("Kategori", width="medium"),
+                        "Saran porsi": st.column_config.NumberColumn("Saran porsi", format="%d porsi"),
+                    },
+                )
+                csv_bytes = table_df.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    "Unduh daftar belanja (CSV)",
+                    data=csv_bytes,
+                    file_name=f"saran_porsi_{target_date.isoformat()}.csv",
+                    mime="text/csv",
+                    key="download_forecast_csv",
+                )
+        if zero_count > 0 and not show_zero:
+            st.caption(
+                f"{zero_count} menu lainnya jarang terjual pada hari ini (saran 0 porsi) dan disembunyikan agar daftar lebih ringkas. "
+                "Menu tersebut tetap bisa disiapkan secukupnya jika ada pelanggan tetap."
+            )
+    else:
+        horizon = model.predict_range(target_date, days=7)
+        daily_rows = []
+        detail_rows = []
+        for day_item in horizon:
+            items = day_item["predictions"]
+            if selected_cat != "Semua":
+                items = [row for row in items if row["kategori"] == selected_cat]
+            short_label = f"{day_item['hari'][:3]} {day_item['tanggal'][8:10]}/{day_item['tanggal'][5:7]}"
+            daily_rows.append(
+                {
+                    "tanggal": day_item["tanggal"],
+                    "hari_lengkap": f"{day_item['hari']}, {day_item['tanggal'][8:10]}/{day_item['tanggal'][5:7]}",
+                    "label": short_label,
+                    "total_porsi": sum(int(row["prediksi_porsi"]) for row in items),
+                }
+            )
+            for row in items:
+                detail_rows.append(
+                    {
+                        "Menu": row["nama_menu"],
+                        "Kategori": row["kategori"],
+                        "Tanggal": short_label,
+                        "Porsi": int(row["prediksi_porsi"]),
+                    }
+                )
+
+        daily_df = pd.DataFrame(daily_rows)
+        total_week = int(daily_df["total_porsi"].sum()) if not daily_df.empty else 0
+        busiest = daily_df.sort_values("total_porsi", ascending=False).iloc[0] if not daily_df.empty else None
+
+        pivot = (
+            pd.DataFrame(detail_rows)
+            .pivot(index=["Menu", "Kategori"], columns="Tanggal", values="Porsi")
+            .fillna(0)
+            .astype(int)
+            if detail_rows
+            else pd.DataFrame()
+        )
+        if not pivot.empty:
+            ordered_cols = [row["label"] for row in daily_rows if row["label"] in pivot.columns]
+            pivot = pivot[ordered_cols]
+            pivot["Total 7 hari"] = pivot.sum(axis=1)
+            pivot = pivot.sort_values(["Total 7 hari", "Menu"], ascending=[False, True]).reset_index()
+
+        top_week = pivot.iloc[0] if not pivot.empty and int(pivot.iloc[0]["Total 7 hari"]) > 0 else None
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Total saran 7 hari", f"{number(total_week)} porsi", border=True)
+        if busiest is not None:
+            c2.metric(
+                f"Hari paling ramai ({int(busiest['total_porsi'])} porsi)",
+                str(busiest["hari_lengkap"]),
+                border=True,
+            )
+        if top_week is not None:
+            c3.metric(
+                f"Terbanyak 7 hari ({int(top_week['Total 7 hari'])} porsi)",
+                str(top_week["Menu"]),
+                border=True,
+            )
+        else:
+            c3.metric("Terbanyak 7 hari", "-", border=True)
+
+        with st.container(border=True):
+            st.markdown("#### Perkiraan total porsi 7 hari ke depan")
+            base_7d = alt.Chart(daily_df).encode(
+                x=alt.X("label:N", title=None, sort=daily_df["label"].tolist(), axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("total_porsi:Q", title="Total porsi", axis=alt.Axis(tickMinStep=1)),
+                tooltip=[
+                    alt.Tooltip("hari_lengkap:N", title="Hari"),
+                    alt.Tooltip("total_porsi:Q", title="Total saran porsi"),
+                ],
+            )
+            bars_7d = base_7d.mark_bar(color=BLUE, cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            labels_7d = base_7d.mark_text(dy=-8, color="#1F2937").encode(
+                text=alt.Text("total_porsi:Q", format="d")
+            )
+            st.altair_chart((bars_7d + labels_7d).properties(height=240), width="stretch")
+
+        if not pivot.empty:
+            active_pivot = pivot[pivot["Total 7 hari"] > 0].copy()
+            zero_week_count = len(pivot) - len(active_pivot)
+            visible_pivot = pivot if show_zero else active_pivot
+
+            st.markdown("#### Rincian saran porsi per hari")
+            if visible_pivot.empty:
+                st.info(
+                    "Pada kategori ini tidak ada menu dengan saran di atas 0 porsi selama 7 hari pilihan. "
+                    "Centang opsi di atas untuk melihat seluruh daftar menu."
+                )
+            else:
+                st.dataframe(
+                    visible_pivot,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "Menu": st.column_config.TextColumn("Menu", width="large"),
+                        "Kategori": st.column_config.TextColumn("Kategori", width="medium"),
+                        "Total 7 hari": st.column_config.NumberColumn("Total 7 hari", format="%d porsi"),
+                    },
+                )
+                csv_7d = visible_pivot.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    "Unduh rencana 7 hari (CSV)",
+                    data=csv_7d,
+                    file_name=f"saran_porsi_7hari_{target_date.isoformat()}.csv",
+                    mime="text/csv",
+                    key="download_forecast_7d_csv",
+                )
+            if zero_week_count > 0 and not show_zero:
+                st.caption(
+                    f"{zero_week_count} menu dengan total 0 porsi selama 7 hari disembunyikan agar tabel mudah dibaca. "
+                    "Centang opsi di atas bila ingin melihat seluruh menu."
+                )
 
 
 def portions(df, field, title):
@@ -83,14 +350,16 @@ def charts(df, ranking):
         )
         st.altair_chart(bars.properties(height=225), width="stretch")
         st.caption("Jika jumlah unit sama, omzet yang lebih tinggi didahulukan.")
-    channel, details = st.tabs(["Asal pesanan", "Rincian penjualan"])
+    forecast_tab, channel, details = st.tabs(["Saran persiapan porsi", "Asal pesanan", "Rincian penjualan"])
+    with forecast_tab:
+        render_forecast_tab()
     with channel:
         portions(df, "kanal", "Omzet menurut asal pesanan")
         st.caption("Umum mencakup semua penanda pembeli selain GoFood dan ShopeeFood.")
         if "metode_bayar" in df:
             portions(df, "metode_bayar", "Porsi omzet per metode bayar")
         if "jam" in df:
-            grid = df.groupby([df.tanggal.dt.dayofweek.rename("hari"), "jam"]).id_transaksi.nunique()
+            grid = df.groupby([df.tanggal.dt.day_of_week.rename("hari"), "jam"]).id_transaksi.nunique()
             grid = grid.rename("nota").reset_index()
             grid["hari"] = grid.hari.map(dict(enumerate(DAYS)))
             st.markdown("#### Jumlah nota menurut hari dan jam")

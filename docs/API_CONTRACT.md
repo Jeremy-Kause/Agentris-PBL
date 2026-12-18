@@ -95,6 +95,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | AI Service | `POST` | `/classify` | Internal | Aktif | Klasifikasi 4 intent (`pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`) |
 | AI Service | `POST` | `/extract` | Internal | Rencana | Ekstraksi item transaksi / parameter query rekap |
 | AI Service | `POST` | `/sentiment` | Internal | Aktif | Klasifikasi sentimen ulasan (`positif`, `negatif`) |
+| AI Service | `GET` | `/v1/forecast` | Header `X-API-Key` | Aktif | Prediksi porsi harian per menu (`?tanggal=YYYY-MM-DD`, bawaan besok WIB) |
 
 > Seluruh endpoint data memakai middleware `authenticateToken`. Baris bertanda Cookie (`owner`) juga memakai `authorizeRole('owner')`; role lain mendapat `403`.
 > **Aturan sumber kebenaran:** README modul di `apps/server/src/services/<NamaModul>/docs/README.md` adalah **patokan resmi** setiap service. Implementasi kode wajib mengikuti README. Menambah atau mengubah endpoint dimulai dari README modul, lalu kode dan peta endpoint di dokumen ini menyusul. Bila ada perbedaan antara README modul dan kode atau dokumen ini, **README modul yang berlaku**.
@@ -113,7 +114,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | Ulasan & Sentimen (`Ulasan`) | Backend | `/api/ulasan` | `Aktif` | [services/Ulasan/docs/README.md](../apps/server/src/services/Ulasan/docs/README.md) |
 | AI ChatBot (`ChatBot`) | Backend | `/api/chat`, `/api/chat/tools` | `Rencana` | [services/ChatBot/docs/README.md](../apps/server/src/services/ChatBot/docs/README.md) |
 | Health Check & Setup Server | Backend | `/`, `/api/health` | `Aktif` / `Rencana` | [apps/server/README.md](../apps/server/README.md#health-check) |
-| AI Service Internal | AI Service | `/health`, `/classify` | `Aktif` | [apps/ai-service/README.md](../apps/ai-service/README.md#dokumentasi-api) |
+| AI Service Internal | AI Service | `/health`, `/classify`, `/v1/forecast` | `Aktif` | [apps/ai-service/README.md](../apps/ai-service/README.md#dokumentasi-api) |
 | AI Service Internal | AI Service | `/chat`, `/sentiment` | `Rencana` | `/chat`: [ChatBot README §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) · `/sentiment`: [Ulasan README §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
 
 Skema tabel database ada di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), dan struktur folder serta setup lokal ada di [START.md](START.md).
@@ -406,6 +407,50 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 
 ---
 
+### 6.5 Forecast Penjualan Harian per Menu *(Untuk Kartu Saran Belanja Besok — `#42`)*
+
+#### `GET /v1/forecast` *(Aktif)*
+
+Menyediakan saran jumlah porsi harian (`prediksi_porsi` berupa integer `>= 0`) untuk seluruh 23 menu warung agar Backend Express dapat mem-proxy dan menampilkannya di kartu saran persiapan belanja besok tanpa frontend mengakses AI Service secara langsung.
+
+- **Header wajib:** `X-API-Key: <AI_INTERNAL_API_KEY>` (wajib sama dengan `AI_INTERNAL_API_KEY` di environment Backend & AI Service).
+- **Query parameter opsional:** `tanggal` dalam format `YYYY-MM-DD`. Jika tidak disertakan, AI Service otomatis memilih tanggal **besok menurut WIB (`Asia/Jakarta`)**.
+- **Caching:** AI Service men-cache hasil prediksi per tanggal di memori sehingga panggilan berulang di hari yang sama dijawab cepat dan konsisten.
+
+**Contoh Request:**
+```http
+GET /v1/forecast?tanggal=2026-11-01
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+**Response `200 OK`:**
+```json
+{
+  "tanggal": "2026-11-01",
+  "hari": "Minggu",
+  "model": "random_forest_mae",
+  "sumber_data": "sintetis",
+  "last_observed_date": "2026-10-31",
+  "catatan_data": "Prediksi berbasis data penjualan sintetis hingga 2026-10-31; gunakan sebagai acuan awal sebelum transaksi nyata terkumpul minimal 4-8 minggu.",
+  "total_porsi": 22,
+  "predictions": [
+    { "menu_id": "M001", "nama_menu": "Soto ayam", "kategori": "Soto", "prediksi_porsi": 4 },
+    { "menu_id": "M012", "nama_menu": "Teh es", "kategori": "Minuman", "prediksi_porsi": 4 },
+    { "menu_id": "M014", "nama_menu": "Jeruk es", "kategori": "Minuman", "prediksi_porsi": 3 }
+  ]
+}
+```
+
+**Error aktual FastAPI (`ErrorResponse`):**
+- `401` (`UNAUTHORIZED`): Header `X-API-Key` tidak dikirim atau tidak valid.
+- `422` (`VALIDATION_ERROR`): Parameter `tanggal` bukan tanggal kalender valid dengan format `YYYY-MM-DD`.
+- `503` (`MODEL_NOT_READY`): File `apps/ai-service/models/forecast_model.joblib` belum tersedia atau gagal dimuat — Backend FS dapat meneruskan status fallback agar kartu di Frontend menampilkan pesan informatif tanpa memutus halaman Dashboard.
+- `500` (`INTERNAL_ERROR`): Kegagalan internal saat menjalankan prediksi.
+
+**Catatan integrasi Backend FS (`#42`):** Backend cukup meneruskan request terautentikasi (cookie `accessToken`) ke `GET ${AI_SERVICE_URL}/v1/forecast` dengan header `X-API-Key: process.env.AI_INTERNAL_API_KEY` lalu membungkus payload JSON ke amplop standar `{ "status": "success", "message": "...", "data": { ... } }`.
+
+---
+
 ## 7. Catatan Environment
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
@@ -484,6 +529,7 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | AI Service | AI Internal | `GET` | `/health` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
 | AI Service | AI Internal | `POST` | `/classify` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
 | AI Service | AI Internal | `POST` | `/chat` | Internal | `Rencana` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |
-| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Rencana` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Aktif` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+| AI Service | Forecast | `GET` | `/v1/forecast` | Header `X-API-Key` | `Aktif` | [API Contract §6.5](#65-forecast-penjualan-harian-per-menu-untuk-kartu-saran-belanja-besok-42) · [AI Service README](../apps/ai-service/README.md#get-v1forecast) |
 
 > Seluruh endpoint data Backend memakai middleware `authenticateToken`. Endpoint bertanda **+ role `owner`** juga memakai `authorizeRole('owner')`.

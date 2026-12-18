@@ -7,7 +7,13 @@ from pydantic import BaseModel, Field, field_validator
 
 Intent = Literal["pemasukan", "pengeluaran", "rekap", "di_luar_konteks"]
 Sentiment = Literal["positif", "netral", "negatif"]
-ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR", "QUOTA_EXCEEDED"]
+ErrorCode = Literal[
+    "UNAUTHORIZED",
+    "VALIDATION_ERROR",
+    "MODEL_NOT_READY",
+    "INTERNAL_ERROR",
+    "QUOTA_EXCEEDED",
+]
 
 
 class ClassifyRequest(BaseModel):
@@ -129,3 +135,23 @@ class ChatToolResponse(BaseModel):
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     # Hanya untuk create_penjualan
     unmatchedItems: list[UnmatchedItem] | None = None
+
+
+# Skema item prediksi kebutuhan porsi harian per menu
+class ForecastItem(BaseModel):
+    menu_id: str
+    nama_menu: str
+    kategori: str
+    prediksi_porsi: int = Field(ge=0)
+
+
+# Skema respons endpoint GET /v1/forecast
+class ForecastResponse(BaseModel):
+    tanggal: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    hari: str
+    model: str
+    sumber_data: str
+    last_observed_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    catatan_data: str
+    total_porsi: int = Field(ge=0)
+    predictions: list[ForecastItem]
