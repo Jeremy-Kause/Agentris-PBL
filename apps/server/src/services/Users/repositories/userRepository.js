@@ -7,6 +7,13 @@ export const findLatestUser = () => {
   })
 }
 
+export const findAllUsers = () => {
+  return prisma.user.findMany({
+    orderBy: { id: 'asc' },
+    select: { id: true, nama: true, email: true, role: true, createdAt: true },
+  })
+}
+
 export const findUserByEmail = (email) => {
   return prisma.user.findUnique({
     where: { email },
