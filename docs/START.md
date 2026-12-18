@@ -53,7 +53,7 @@ agentris/
 │   │   ├── .gitignore
 │   │   ├── README.md                   # Panduan teknis khusus Backend
 │   │   ├── package.json
-│   │   ├── prisma.config.js            # Konfigurasi Prisma CLI & DATABASE_URL_PRISMA
+│   │   ├── prisma.config.js            # Konfigurasi Prisma CLI & DATABASE_URL
 │   │   ├── prisma/
 │   │   │   ├── schema.prisma           # Sumber kebenaran model & relasi database (8 tabel)
 │   │   │   └── migrations/             # Riwayat migrasi SQL PostgreSQL
@@ -178,7 +178,7 @@ Contoh nyata jika mengerjakan fitur **Login & Register (`Authentication`)**:
 | **`apps/server/.env`** | `CLIENT_URL` | Origin Frontend untuk CORS, mis. `http://localhost:5173` |
 | **`apps/server/.env`** | `AI_SERVICE_URL` | URL internal FastAPI AI Service, mis. `http://localhost:8000` |
 | **`apps/server/.env`** | `TRUST_PROXY_HOPS` | Jumlah proxy di depan server saat deploy agar batas percobaan login memakai IP asli pengguna; `0` saat lokal |
-| **`apps/server/.env`** | `DATABASE_URL_PRISMA` | Connection string PostgreSQL untuk Prisma ORM 7 |
+| **`apps/server/.env`** | `DATABASE_URL` | Connection string PostgreSQL untuk Prisma ORM 7 |
 | **`apps/server/.env`** | `ACCESS_TOKEN_KEY` | Secret key untuk access token JWT |
 | **`apps/server/.env`** | `REFRESH_TOKEN_KEY` | Secret key untuk refresh token JWT |
 | **`apps/server/.env`** | `ACCESS_TOKEN_AGE` | Masa berlaku access token, mis. `1h` |
@@ -223,7 +223,7 @@ cd apps/server
 npm install
 ```
 
-Salin `.env.example` menjadi `.env`, lalu isi kredensial PostgreSQL (`DATABASE_URL_PRISMA`) dan secret JWT (`ACCESS_TOKEN_KEY`, `REFRESH_TOKEN_KEY`):
+Salin `.env.example` menjadi `.env`, lalu isi kredensial PostgreSQL (`DATABASE_URL`) dan secret JWT (`ACCESS_TOKEN_KEY`, `REFRESH_TOKEN_KEY`):
 ```bash
 # PowerShell:
 Copy-Item .env.example .env
@@ -321,7 +321,7 @@ Pastikan seluruh poin berikut terpenuhi sebelum push/PR:
 - [ ] **Tidak ada folder `apps/client/src/services/`** — seluruh request API di client masuk `apps/client/src/apis/`.
 - [ ] **Tidak ada logika backend/DB/AI langsung di `apps/client`** — semua akses DB & AI Service melewati `apps/server`.
 - [ ] **Setiap fitur baru di `apps/server` masuk `src/services/<NamaDomain>/`** dengan 4 lapisan (`routes/`, `validation/`, `controller/`, `repositories/`) beserta `docs/README.md`, dan terdaftar di `src/routes/index.js`.
-- [ ] **Nama variabel `.env` sesuai standar** di Bagian 4 (`VITE_API_BASE_URL`, `DATABASE_URL_PRISMA`, `ACCESS_TOKEN_KEY`, `REFRESH_TOKEN_KEY`, dll.) dan diperbarui di `.env.example` jika ada penambahan variabel baru.
+- [ ] **Nama variabel `.env` sesuai standar** di Bagian 4 (`VITE_API_BASE_URL`, `DATABASE_URL`, `ACCESS_TOKEN_KEY`, `REFRESH_TOKEN_KEY`, dll.) dan diperbarui di `.env.example` jika ada penambahan variabel baru.
 - [ ] **Jika mengubah `prisma/schema.prisma`:** hasil migrasi (`prisma/migrations/`) ikut di-commit dan `DATABASE_SCHEMA.md` diperbarui.
 - [ ] **Jika menambah/mengubah endpoint:** mulai dari README modul (`src/services/<NamaDomain>/docs/README.md`) sebagai patokan; kode mengikuti README, dan peta endpoint di `docs/API_CONTRACT.md` ikut diperbarui.
 - [ ] **Jika menambah library baru:** `package.json` & `package-lock.json` (FS) atau `requirements.txt` (AE/DS) ikut di-commit.

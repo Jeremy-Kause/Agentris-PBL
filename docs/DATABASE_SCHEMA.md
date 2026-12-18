@@ -11,7 +11,7 @@ Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`
 
 ## 1. Standar & Konvensi Database
 
-- **DBMS & ORM:** PostgreSQL 15+ diakses melalui **Prisma ORM 7** (`@prisma/adapter-pg` + `pg`) pada `apps/server` dengan variabel koneksi `DATABASE_URL_PRISMA`.
+- **DBMS & ORM:** PostgreSQL 15+ diakses melalui **Prisma ORM 7** (`@prisma/adapter-pg` + `pg`) pada `apps/server` dengan variabel koneksi `DATABASE_URL`.
 - **Penamaan Tabel & Kolom:** `snake_case` huruf kecil di PostgreSQL (mis. `nama_menu`, `total_transaksi`, `created_at`), lalu dipetakan ke `camelCase` pada response JSON di layer service/controller sesuai [docs/API_CONTRACT.md](API_CONTRACT.md).
 - **Nominal Uang (Rupiah):** `INTEGER` (bukan `FLOAT`/`DOUBLE`) dengan constraint `CHECK (>= 0)` karena seluruh transaksi Rupiah tidak memakai desimal dan harus presisi.
 - **Tanggal vs Timestamp:**

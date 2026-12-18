@@ -92,9 +92,9 @@ CLIENT_URL=http://localhost:5173
 AI_SERVICE_URL=http://localhost:8000
 
 # Contoh PostgreSQL lokal (tanpa SSL):
-DATABASE_URL_PRISMA="postgresql://postgres:password_anda@localhost:5432/agentris"
+DATABASE_URL="postgresql://postgres:password_anda@localhost:5432/agentris"
 # Contoh PostgreSQL cloud (dengan SSL):
-# DATABASE_URL_PRISMA="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
+# DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
 
 ACCESS_TOKEN_KEY=ganti_dengan_secret_access_token_acak_yang_panjang
 REFRESH_TOKEN_KEY=ganti_dengan_secret_refresh_token_acak_yang_panjang
@@ -117,7 +117,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | `3000` | Tidak | Port Express server (default `3000`). |
 | `CLIENT_URL` | `http://localhost:5173` | Ya | Origin Frontend untuk konfigurasi CORS (`credentials: true`). Jangan tambahkan `/` di akhir. |
 | `AI_SERVICE_URL` | `http://localhost:8000` | Opsional | Alamat FastAPI AI Service (`apps/ai-service`). |
-| `DATABASE_URL_PRISMA` | `postgresql://...` | Ya | Connection string PostgreSQL yang dibaca oleh `prisma.config.js` dan `src/utils/prisma.js`. |
+| `DATABASE_URL` | `postgresql://...` | Ya | Connection string PostgreSQL yang dibaca oleh `prisma.config.js` dan `src/utils/prisma.js`. |
 | `ACCESS_TOKEN_KEY` | *(string acak panjang)* | Ya | Secret key untuk menandatangani & memverifikasi Access Token JWT. |
 | `REFRESH_TOKEN_KEY` | *(string acak panjang)* | Ya | Secret key untuk menandatangani & memverifikasi Refresh Token JWT. |
 | `ACCESS_TOKEN_AGE` | `1h` | Tidak | Masa berlaku Access Token & cookie-nya (default `1h`). |
@@ -212,8 +212,8 @@ Untuk menguji endpoint lainnya (seperti register, login, menu, catatan, ulasan),
 | Masalah | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
 | Error versi Node.js saat menjalankan `npm run prisma:*` | Prisma ORM 7 membutuhkan Node.js `^20.19 \|\| ^22.12 \|\| >=24.0`. | Upgrade Node.js ke versi minimum tersebut, lalu jalankan ulang `npm install`. |
-| `Can't reach database server` (`P1001`) atau `ECONNREFUSED` | Service PostgreSQL lokal belum menyala, atau host/port di `DATABASE_URL_PRISMA` salah. | Nyalakan service PostgreSQL dan periksa kembali `HOST`, `PORT` (`5432`), dan koneksi internet (jika memakai DB cloud). |
-| Error SSL (`The server does not support SSL connections`) | PostgreSQL lokal dipanggil dengan `?sslmode=require`. | Hapus `?sslmode=require` dari `DATABASE_URL_PRISMA` jika memakai PostgreSQL lokal tanpa SSL. |
+| `Can't reach database server` (`P1001`) atau `ECONNREFUSED` | Service PostgreSQL lokal belum menyala, atau host/port di `DATABASE_URL` salah. | Nyalakan service PostgreSQL dan periksa kembali `HOST`, `PORT` (`5432`), dan koneksi internet (jika memakai DB cloud). |
+| Error SSL (`The server does not support SSL connections`) | PostgreSQL lokal dipanggil dengan `?sslmode=require`. | Hapus `?sslmode=require` dari `DATABASE_URL` jika memakai PostgreSQL lokal tanpa SSL. |
 | `password authentication failed` atau `database "..." does not exist` | Username/password salah atau database belum dibuat. | Pastikan kredensial PostgreSQL benar dan jalankan `CREATE DATABASE agentris;` terlebih dahulu. |
 | Error `PrismaClient` tidak ditemukan / kolom tidak ada di database | Migrasi belum dijalankan atau Prisma Client belum di-generate. | Jalankan `npm run prisma:deploy` diikuti `npm run prisma:generate`. |
 | Error JWT (`secretOrPrivateKey must have a value`) saat login/register | `ACCESS_TOKEN_KEY` atau `REFRESH_TOKEN_KEY` di `.env` masih kosong. | Isi kedua variabel tersebut dengan string acak panjang lalu restart server. |
@@ -347,7 +347,7 @@ CLIENT_URL=http://localhost:5173
 AI_SERVICE_URL=http://localhost:8000
 TRUST_PROXY_HOPS=0
 
-DATABASE_URL_PRISMA="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/NAMA_DB?sslmode=require"
 
 ACCESS_TOKEN_KEY=ganti_dengan_secret_access_token_acak
 REFRESH_TOKEN_KEY=ganti_dengan_secret_refresh_token_acak

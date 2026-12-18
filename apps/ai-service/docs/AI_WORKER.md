@@ -109,7 +109,7 @@ Model yang digunakan saat pengujian adalah gemini-3.5-flash-lite.
 |---|---|
 | AI_SERVICE_URL | Base URL FastAPI |
 | AI_INTERNAL_API_KEY | Secret autentikasi internal |
-| DATABASE_URL_PRISMA | Koneksi PostgreSQL |
+| DATABASE_URL | Koneksi PostgreSQL |
 | ACCESS_TOKEN_KEY | Secret access token |
 | REFRESH_TOKEN_KEY | Secret refresh token |
 

@@ -8,6 +8,6 @@ export default defineConfig({
     seed: 'node prisma/seed.js',
   },
   datasource: {
-    url: env('DATABASE_URL_PRISMA'),
+    url: env('DATABASE_URL'),
   },
 })
