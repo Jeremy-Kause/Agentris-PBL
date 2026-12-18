@@ -173,6 +173,8 @@ def month_name(value):
         return "Semua bulan"
     if value == "custom":
         return "Pilih tanggal"
+    if isinstance(value, str):
+        value = pd.Period(value, freq="M")
     return f"{MONTHS[value.month - 1]} {value.year}"
 
 
@@ -199,13 +201,14 @@ def show_report(upload):
     interval = (first, last)
     with st.sidebar:
         st.header("Pilih penjualan")
-        months = sorted(df.tanggal.dt.to_period("M").unique(), reverse=True)
+        months = sorted(df.tanggal.dt.strftime("%Y-%m").unique(), reverse=True)
         period = st.selectbox("Periode penjualan", ["all", *months, "custom"],
                               format_func=month_name, key=key + "period")
         if period == "custom":
             interval = st.date_input("Rentang tanggal", interval, min_value=first,
                                      max_value=last, format="DD/MM/YYYY", key=key + "date")
         elif period != "all":
+            period = pd.Period(period, freq="M")
             interval = (max(first, period.start_time.date()), min(last, period.end_time.date()))
         channels = st.multiselect("Asal pesanan", sorted(df.kanal.unique()),
                                           key=key + "channel", placeholder="Semua sumber")
