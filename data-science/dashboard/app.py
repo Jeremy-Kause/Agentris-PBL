@@ -9,7 +9,6 @@ import streamlit as st
 from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 
 st.set_page_config(page_title="Analisis penjualan | Agentris", page_icon="📊", layout="wide")
-st.html(Path(__file__).with_name("dashboard.css"))
 BLUE, TEAL = "#155DFC", "#007D61"
 MONTHS = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
 DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
@@ -47,14 +46,14 @@ def charts(df, ranking):
     )
     daily["nilai"] = daily.omzet.map(rupiah)
     daily["hari"] = daily.tanggal.dt.strftime("%d/%m/%Y")
-    daily["juta"] = daily.omzet / 1_000_000
+    daily["ribu"] = daily.omzet / 1_000
     left, right = st.columns([3, 2])
     with left, st.container(border=True):
         st.markdown("#### Omzet harian")
         points = daily.assign(tanggal=daily.tanggal.dt.strftime("%Y-%m-%dT00:00:00"))
         trend = alt.Chart(alt.Data(values=points.to_dict("records"))).mark_bar(color=BLUE, cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
             x=alt.X("tanggal:T", title=None, axis=alt.Axis(format="%d/%m", tickCount=5)),
-            y=alt.Y("juta:Q", title="Juta rupiah"),
+            y=alt.Y("ribu:Q", title="Ribu rupiah"),
             tooltip=[alt.Tooltip("hari:N", title="Tanggal"), alt.Tooltip("nilai:N", title="Omzet"),
                      alt.Tooltip("nota:Q", title="Nota")],
         )
@@ -74,23 +73,24 @@ def charts(df, ranking):
         )
         st.altair_chart(bars.properties(height=225), width="stretch")
         st.caption("Jika jumlah unit sama, omzet yang lebih tinggi didahulukan.")
-    with st.container(border=True):
-        portions(df, "kanal", "Porsi omzet per kanal")
+    channel, details = st.tabs(["Asal pesanan", "Rincian penjualan"])
+    with channel:
+        portions(df, "kanal", "Omzet menurut asal pesanan")
         st.caption("Umum mencakup semua penanda pembeli selain GoFood dan ShopeeFood.")
         if "metode_bayar" in df:
             portions(df, "metode_bayar", "Porsi omzet per metode bayar")
-    if "jam" in df:
-        grid = df.groupby([df.tanggal.dt.dayofweek.rename("hari"), "jam"]).id_transaksi.nunique()
-        grid = grid.rename("nota").reset_index()
-        grid["hari"] = grid.hari.map(dict(enumerate(DAYS)))
-        st.markdown("#### Jumlah nota menurut hari dan jam")
-        heat = alt.Chart(grid).mark_rect().encode(
-            x=alt.X("jam:O", title="Jam"), y=alt.Y("hari:N", title=None, sort=DAYS),
-            color=alt.Color("nota:Q", title="Nota", scale=alt.Scale(scheme="blues")),
-            tooltip=["hari", "jam", "nota"],
-        )
-        st.altair_chart(heat, width="stretch")
-    with st.expander("Lihat rincian harian dan semua menu"):
+        if "jam" in df:
+            grid = df.groupby([df.tanggal.dt.dayofweek.rename("hari"), "jam"]).id_transaksi.nunique()
+            grid = grid.rename("nota").reset_index()
+            grid["hari"] = grid.hari.map(dict(enumerate(DAYS)))
+            st.markdown("#### Jumlah nota menurut hari dan jam")
+            heat = alt.Chart(grid).mark_rect().encode(
+                x=alt.X("jam:O", title="Jam"), y=alt.Y("hari:N", title=None, sort=DAYS),
+                color=alt.Color("nota:Q", title="Nota", scale=alt.Scale(scheme="blues")),
+                tooltip=["hari", "jam", "nota"],
+            )
+            st.altair_chart(heat, width="stretch")
+    with details:
         st.dataframe(daily[["hari", "nota", "nilai"]].rename(columns={
             "hari": "Tanggal", "nota": "Nota", "nilai": "Omzet"
         }), hide_index=True)
@@ -141,37 +141,36 @@ def show_report(upload):
         st.info("Perbaiki berkas atau hapus unggahan untuk kembali ke simulasi.")
         return
 
-    heading, controls = st.columns([2, 1], vertical_alignment="center")
-    with heading:
-        st.html(f'<div class="brand">AGENTRIS <span>{source}</span></div>')
-        st.title("Analisis penjualan", anchor=False)
-    with controls:
+    st.badge(source, icon=":material/analytics:")
+    st.title("Analisis penjualan", anchor=False)
+    first, last = df.tanggal.min().date(), df.tanggal.max().date()
+    interval = (first, last)
+    with st.sidebar:
+        st.header("Pilih penjualan")
         months = sorted(df.tanggal.dt.to_period("M").unique(), reverse=True)
         period = st.selectbox("Periode penjualan", ["all", *months, "custom"],
                               format_func=month_name, key=key + "period")
-    first, last = df.tanggal.min().date(), df.tanggal.max().date()
-    interval = (first, last)
-    if period == "custom":
-        interval = st.date_input("Dari tanggal berapa sampai tanggal berapa?", interval,
-                                 min_value=first, max_value=last, format="DD/MM/YYYY", key=key + "date")
-    elif period != "all":
-        interval = (max(first, period.start_time.date()), min(last, period.end_time.date()))
-
-    with st.expander("Pilih kanal atau menu" if "metode_bayar" not in df else "Pilih kanal, menu, atau cara bayar"):
-        columns = st.columns(3 if "metode_bayar" in df else 2)
-        channels = columns[0].multiselect("Kanal penjualan", sorted(df.kanal.unique()),
-                                          key=key + "channel", placeholder="Semua kanal")
-        menus = columns[1].multiselect("Menu", sorted(df.jenis_makanan.unique()),
+        if period == "custom":
+            interval = st.date_input("Rentang tanggal", interval, min_value=first,
+                                     max_value=last, format="DD/MM/YYYY", key=key + "date")
+        elif period != "all":
+            interval = (max(first, period.start_time.date()), min(last, period.end_time.date()))
+        channels = st.multiselect("Asal pesanan", sorted(df.kanal.unique()),
+                                          key=key + "channel", placeholder="Semua sumber")
+        menus = st.multiselect("Menu", sorted(df.jenis_makanan.unique()),
                                        key=key + "menu", placeholder="Semua menu")
         payments = []
         if "metode_bayar" in df:
-            payments = columns[2].multiselect("Cara bayar", sorted(df.metode_bayar.unique()),
+            payments = st.multiselect("Cara bayar", sorted(df.metode_bayar.unique()),
                                                key=key + "pay", placeholder="Semua cara bayar")
         if channels or menus or payments:
             def reset():
                 for suffix in ("channel", "menu", "pay"):
                     st.session_state.pop(key + suffix, None)
             st.button("Hapus filter", on_click=reset)
+
+        st.divider()
+        st.caption("Untuk melihat transaksi warung, buka Analisis penjualan dari dasbor Agentris.")
 
     if len(interval) != 2:
         st.info("Pilih tanggal akhir untuk melengkapi periode.")

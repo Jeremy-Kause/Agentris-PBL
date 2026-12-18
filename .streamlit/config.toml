@@ -5,8 +5,6 @@ backgroundColor = "#F3F2F0"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#1F1A17"
 borderColor = "#E9E6E1"
-baseRadius = "large"
-showWidgetBorder = true
 
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
