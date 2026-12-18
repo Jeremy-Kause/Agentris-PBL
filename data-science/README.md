@@ -35,6 +35,8 @@ Notebook 04 memeriksa struktur data, cakupan tanggal, distribusi, dan hubungan a
 
 ## Analisis dan rekomendasi untuk warung
 
+[Ringkasan satu halaman untuk Pak Tommy](reports/temuan.md) berisi saran pencatatan dan persiapan bahan berdasarkan data simulasi.
+
 Tabel berikut merangkum hasil simulasi. Sisa Pemasukan dihitung dari total pemasukan dikurangi total pengeluaran yang tercatat.
 
 | Bulan | Pemasukan | Pengeluaran | Sisa Pemasukan |
