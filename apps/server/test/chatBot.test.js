@@ -30,6 +30,24 @@ const EXPENSE_CALL = {
   },
 };
 
+const MENUS = [
+  { idMenu: "M-SOTO", namaMenu: "Soto Ayam", harga: 10000 },
+  { idMenu: "M-LELE", namaMenu: "Penyetan Lele", harga: 15000 },
+  { idMenu: "M-TEH", namaMenu: "Teh Es", harga: 3000 },
+];
+
+const incomeCall = (items, unmatchedItems) => ({
+  type: "tool_call",
+  reply: "Mohon konfirmasi catatan pemasukan berikut.",
+  intent: "pemasukan",
+  confidence: 0.9,
+  tool: {
+    name: "create_penjualan",
+    arguments: { tanggal: "2026-12-18", namaPembeli: "GoFood", items },
+  },
+  ...(unmatchedItems && { unmatchedItems }),
+});
+
 // AI Service tiruan: perilakunya ditentukan oleh isi pesan.
 const mockAI = http.createServer(async (req, res) => {
   let body = "";
@@ -57,6 +75,15 @@ const mockAI = http.createServer(async (req, res) => {
       return send(200, { type: "lain" });
     case "belanja":
       return send(200, EXPENSE_CALL);
+    case "jual":
+      return send(200, incomeCall(
+        [{ menuId: "M-SOTO", quantity: 2 }],
+        [{ name: "penyetan lele", quantity: 1 }],
+      ));
+    case "jual asing":
+      return send(200, incomeCall([], [{ name: "nasi kucing", quantity: 3 }]));
+    case "jual rusak":
+      return send(200, incomeCall([], [{ name: "nasi kucing", quantity: 0 }]));
     default:
       return send(200, {
         type: "reply",
@@ -109,6 +136,7 @@ function createRes() {
 // Pengganti tabel chat_logs dan repository di memori.
 function createStore() {
   const logs = [];
+  const saved = [];
   let seq = 0n;
   let clock = Date.parse("2026-12-18T03:00:00.000Z");
 
@@ -158,12 +186,21 @@ function createStore() {
       return logs.filter((log) => log.userId === userId).length;
     },
     async createPengeluaran(records) {
+      saved.push(...records);
       return records;
+    },
+    async findActiveMenusByIds(ids) {
+      return MENUS.filter((menu) => ids.includes(menu.idMenu));
+    },
+    async createPenjualan(record) {
+      saved.push(record);
+      return record;
     },
   };
 
   return {
     logs,
+    saved,
     deps,
     advance(ms) {
       clock += ms;
@@ -185,11 +222,11 @@ async function send(store, text, user = OWNER) {
   return { res, nextError };
 }
 
-async function confirm(store, actionId, decision, user = OWNER) {
+async function confirm(store, actionId, decision, user = OWNER, payload) {
   const res = createRes();
   let nextError = null;
   await handleConfirmAction(
-    { user, body: { actionId, decision } },
+    { user, body: { actionId, decision, payload } },
     res,
     (error) => {
       nextError = error;
@@ -393,6 +430,151 @@ describe("POST /api/chat/confirm", () => {
     assert.equal((await confirm(store, actionId, "approved")).res.statusCode, 404);
     assert.equal((await confirm(store, "ACT-TIDAKADA", "approved")).res.statusCode, 404);
     assert.equal(store.logs[0].statusKonfirmasi, "pending");
+  });
+});
+
+describe("Draft dengan menu tak dikenal dan draft hasil edit", () => {
+  const editedIncome = {
+    tanggal: "2026-12-18",
+    namaPembeli: "GoFood",
+    items: [
+      { menuId: "M-SOTO", quantity: 2 },
+      { menuId: "M-LELE", quantity: 1 },
+    ],
+    total: 35000,
+  };
+
+  test("menu tak dikenal ikut di draft dan ditandai", async () => {
+    const store = createStore();
+    const { res } = await send(store, "jual");
+
+    const { confirmation } = res.body.data;
+    assert.equal(confirmation.status, "pending");
+    assert.deepEqual(confirmation.payload.unknownItems, [
+      { name: "penyetan lele", quantity: 1 },
+    ]);
+    assert.equal(confirmation.payload.total, 20000);
+    assert.match(confirmation.description, /1x penyetan lele \(belum dikenali\)/);
+  });
+
+  test("semua menu tak dikenal tetap menjadi draft; data AI tidak valid dibalas teks", async () => {
+    const store = createStore();
+    const asing = (await send(store, "jual asing")).res.body.data.confirmation;
+    assert.deepEqual(asing.payload.items, []);
+    assert.equal(asing.payload.unknownItems[0].name, "nasi kucing");
+
+    const rusak = (await send(store, "jual rusak")).res.body.data;
+    assert.equal(rusak.confirmation, null);
+    assert.match(rusak.reply, /belum valid/);
+  });
+
+  test("tidak bisa disimpan selama masih ada menu tak dikenal", async () => {
+    const store = createStore();
+    const { actionId } = (await send(store, "jual")).res.body.data.confirmation;
+
+    const tanpaEdit = await confirm(store, actionId, "approved");
+    assert.equal(tanpaEdit.res.statusCode, 400);
+    assert.match(tanpaEdit.res.body.message, /belum dikenali/);
+
+    const masihAda = await confirm(store, actionId, "approved", OWNER, {
+      ...editedIncome,
+      unknownItems: [{ name: "penyetan lele", quantity: 1 }],
+    });
+    assert.equal(masihAda.res.statusCode, 400);
+
+    assert.equal(store.logs[0].statusKonfirmasi, "pending");
+    assert.equal(store.saved.length, 0);
+  });
+
+  test("hasil edit disimpan, draft AI asli tetap tercatat", async () => {
+    const store = createStore();
+    const { actionId } = (await send(store, "jual")).res.body.data.confirmation;
+
+    const { res } = await confirm(store, actionId, "approved", OWNER, editedIncome);
+    assert.equal(res.statusCode, 201);
+    assert.match(res.body.data.reply, /1x Penyetan Lele/);
+    assert.equal(res.body.data.result.totalTransaksi, 35000);
+
+    const [record] = store.saved;
+    assert.equal(record.totalTransaksi, 35000);
+    assert.equal(record.namaPembeli, "GoFood");
+    assert.equal(record.sumberData, "chat");
+    assert.equal(record.details.create.length, 2);
+
+    const log = store.logs[0];
+    assert.equal(log.statusKonfirmasi, "approved");
+    assert.equal(log.draftPayload.edited, true);
+    assert.equal(log.draftPayload.payload.total, 35000);
+    assert.equal(log.draftPayload.payload.unknownItems, undefined);
+    assert.equal(log.draftPayload.originalPayload.unknownItems[0].name, "penyetan lele");
+    assert.match(log.draftPayload.summary, /^Catatan pemasukan \(Rp\s35\.000\)$/);
+  });
+
+  test("total berbeda dari hitungan server ditolak 409 dan draft tetap bisa disimpan", async () => {
+    const store = createStore();
+    const { actionId } = (await send(store, "jual")).res.body.data.confirmation;
+
+    const salah = await confirm(store, actionId, "approved", OWNER, {
+      ...editedIncome,
+      total: 30000,
+    });
+    assert.equal(salah.res.statusCode, 409);
+    assert.equal(store.logs[0].statusKonfirmasi, "pending");
+
+    const benar = await confirm(store, actionId, "approved", OWNER, editedIncome);
+    assert.equal(benar.res.statusCode, 201);
+  });
+
+  test("isian tidak valid atau menu tidak tersedia ditolak 400 tanpa mengunci draft", async () => {
+    const store = createStore();
+    const { actionId } = (await send(store, "jual")).res.body.data.confirmation;
+
+    const cases = [
+      { ...editedIncome, items: [{ menuId: "M-HAPUS", quantity: 1 }], total: 0 },
+      { ...editedIncome, items: [{ menuId: "M-SOTO", quantity: 0 }] },
+      { ...editedIncome, items: [] },
+      { ...editedIncome, namaPembeli: "Tokopedia" },
+      { ...editedIncome, total: undefined },
+    ];
+
+    for (const payload of cases) {
+      const { res } = await confirm(store, actionId, "approved", OWNER, payload);
+      assert.equal(res.statusCode, 400, JSON.stringify(payload));
+    }
+
+    assert.equal(store.logs[0].statusKonfirmasi, "pending");
+    assert.equal(store.saved.length, 0);
+  });
+
+  test("draft pengeluaran bisa diedit; tanpa perubahan tidak ditandai edited", async () => {
+    const store = createStore();
+    const first = (await send(store, "belanja")).res.body.data.confirmation;
+
+    const edited = await confirm(store, first.actionId, "approved", OWNER, {
+      tanggal: "2026-12-17",
+      kategori: "Umum",
+      items: [
+        { item: "Ayam 2 kg", harga: 70000 },
+        { item: "Gas elpiji", harga: 22000 },
+      ],
+      total: 92000,
+    });
+    assert.equal(edited.res.statusCode, 201);
+    assert.deepEqual(
+      store.saved.map((item) => [item.namaItem, item.total]),
+      [["Ayam 2 kg", 70000], ["Gas elpiji", 22000]],
+    );
+    assert.equal(store.logs[0].draftPayload.edited, true);
+
+    const second = (await send(store, "belanja")).res.body.data.confirmation;
+    const unchanged = await confirm(store, second.actionId, "approved", OWNER, {
+      tanggal: "2026-12-18",
+      kategori: "Umum",
+      items: [{ item: "Ayam 2 kg", harga: 74000 }],
+      total: 74000,
+    });
+    assert.equal(unchanged.res.statusCode, 201);
+    assert.equal(store.logs[1].draftPayload.edited, undefined);
   });
 });
 
