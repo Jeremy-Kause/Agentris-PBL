@@ -9,6 +9,11 @@ export const chatConfirmSchema = Joi.object({
   decision: Joi.string().valid("approved", "rejected").required(),
 });
 
+export const chatHistoryQuerySchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(50).default(20),
+});
+
 export const toolExecuteSchema = Joi.object({
   tool: Joi.string().trim().min(1).required(),
   arguments: Joi.object().default({}),
