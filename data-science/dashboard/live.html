@@ -96,13 +96,13 @@
       window.removeEventListener('message', receive)
       return
     }
-    if (event.source === window.parent && event.data?.type === 'agentris:summary') {
+    if (event.origin === window.location.origin && event.source === window.parent && event.data?.type === 'agentris:summary') {
       render(event.data.summary)
       event.source.postMessage({type:'agentris:shown'}, event.origin)
     }
   }
   window.addEventListener('message', receive)
   // The handshake carries no sales data. The host checks the exact iframe origin.
-  window.parent.postMessage({type:'agentris:ready'}, '*')
+  window.parent.postMessage({type:'agentris:ready'}, window.location.origin)
 })()
 </script>
