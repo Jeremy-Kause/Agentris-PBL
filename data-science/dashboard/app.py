@@ -11,6 +11,7 @@ from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 st.set_page_config(page_title="Analisis penjualan | Agentris", page_icon="📊", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css"))
 BLUE, TEAL = "#155DFC", "#007D61"
+MONTHS = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
 DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
 
@@ -89,8 +90,6 @@ def charts(df, ranking):
             tooltip=["hari", "jam", "nota"],
         )
         st.altair_chart(heat, width="stretch")
-    if "jam" not in df or "metode_bayar" not in df:
-        st.caption("Tambahkan kolom jam untuk melihat jam ramai atau metode_bayar untuk melihat cara pembayaran.")
     with st.expander("Lihat rincian harian dan semua menu"):
         st.dataframe(daily[["hari", "nota", "nilai"]].rename(columns={
             "hari": "Tanggal", "nota": "Nota", "nilai": "Omzet"
@@ -105,18 +104,31 @@ def main():
         # Only static code is served here. Account data stays in the browser.
         st.html(Path(__file__).with_name("live.html"), unsafe_allow_javascript=True)
         return
-    with st.sidebar:
-        st.markdown("### Sumber data")
-        upload = st.file_uploader("Ganti data penjualan", type=["csv", "xlsx"], max_upload_size=5)
-        st.caption("Gunakan data tanpa identitas pelanggan. Berkas diproses di server dan tidak ditulis ke database.")
-        with st.expander("Format berkas"):
-            st.write("Kolom wajib: " + ", ".join(REQUIRED) + ".")
-            st.write("Opsional: sumber_data, metode_bayar, jam. Gunakan rupiah bulat dan tanggal YYYY-MM-DD.")
-            st.download_button("Unduh CSV simulasi", DEMO.read_bytes(), file_name=DEMO.name)
+    # Reserve the final position for optional tools, even when a file is invalid.
+    report = st.container()
+    with st.expander("Untuk tim · Coba data penjualan lain"):
+        st.caption("Gunakan data anonim. Berkas diproses di server tanpa mengubah catatan Agentris.")
+        upload = st.file_uploader("Pilih CSV atau Excel", type=["csv", "xlsx"], max_upload_size=5)
+        st.write("Kolom wajib: " + ", ".join(REQUIRED) + ".")
+        st.write("Opsional: sumber_data, metode_bayar, jam. Gunakan rupiah bulat dan tanggal YYYY-MM-DD.")
+        st.download_button("Unduh contoh penjualan", DEMO.read_bytes(), file_name=DEMO.name)
+    with report:
+        show_report(upload)
+
+
+def month_name(value):
+    if value == "all":
+        return "Semua bulan"
+    if value == "custom":
+        return "Pilih tanggal"
+    return f"{MONTHS[value.month - 1]} {value.year}"
+
+
+def show_report(upload):
     try:
         if upload is None:
             df = demo(DEMO.read_bytes())
-            key, source = "demo", "Simulasi • Data contoh, bukan penjualan aktual warung"
+            key, source = "demo", "Data simulasi"
         else:
             data = upload.getvalue()
             key = sha256(data).hexdigest()
@@ -129,28 +141,46 @@ def main():
         st.info("Perbaiki berkas atau hapus unggahan untuk kembali ke simulasi.")
         return
 
-    with st.sidebar:
-        st.markdown("### Filter penjualan")
-        first, last = df.tanggal.min().date(), df.tanggal.max().date()
-        interval = st.date_input("Rentang tanggal", (first, last), min_value=first, max_value=last,
-                                 format="DD/MM/YYYY", key=key + "date")
-        channels = st.multiselect("Kanal", sorted(df.kanal.unique()), key=key + "channel",
-                                  placeholder="Semua kanal")
-        menus = st.multiselect("Menu", sorted(df.jenis_makanan.unique()), key=key + "menu",
-                               placeholder="Semua menu")
-        payments = st.multiselect(
-            "Metode bayar", sorted(df.metode_bayar.unique()) if "metode_bayar" in df else [],
-            disabled="metode_bayar" not in df, key=key + "pay",
-            placeholder="Semua metode" if "metode_bayar" in df else "Tidak ada di berkas",
-        )
+    heading, controls = st.columns([2, 1], vertical_alignment="center")
+    with heading:
+        st.html(f'<div class="brand">AGENTRIS <span>{source}</span></div>')
+        st.title("Analisis penjualan", anchor=False)
+    with controls:
+        months = sorted(df.tanggal.dt.to_period("M").unique(), reverse=True)
+        period = st.selectbox("Periode penjualan", ["all", *months, "custom"],
+                              format_func=month_name, key=key + "period")
+    first, last = df.tanggal.min().date(), df.tanggal.max().date()
+    interval = (first, last)
+    if period == "custom":
+        interval = st.date_input("Dari tanggal berapa sampai tanggal berapa?", interval,
+                                 min_value=first, max_value=last, format="DD/MM/YYYY", key=key + "date")
+    elif period != "all":
+        interval = (max(first, period.start_time.date()), min(last, period.end_time.date()))
 
-    st.caption("AGENTRIS    /    " + source)
-    st.title("Analisis penjualan", anchor=False)
+    with st.expander("Pilih kanal atau menu" if "metode_bayar" not in df else "Pilih kanal, menu, atau cara bayar"):
+        columns = st.columns(3 if "metode_bayar" in df else 2)
+        channels = columns[0].multiselect("Kanal penjualan", sorted(df.kanal.unique()),
+                                          key=key + "channel", placeholder="Semua kanal")
+        menus = columns[1].multiselect("Menu", sorted(df.jenis_makanan.unique()),
+                                       key=key + "menu", placeholder="Semua menu")
+        payments = []
+        if "metode_bayar" in df:
+            payments = columns[2].multiselect("Cara bayar", sorted(df.metode_bayar.unique()),
+                                               key=key + "pay", placeholder="Semua cara bayar")
+        if channels or menus or payments:
+            def reset():
+                for suffix in ("channel", "menu", "pay"):
+                    st.session_state.pop(key + suffix, None)
+            st.button("Hapus filter", on_click=reset)
+
     if len(interval) != 2:
         st.info("Pilih tanggal akhir untuk melengkapi periode.")
         return
     start, end = interval
-    st.caption(f"{start:%d/%m/%Y} sampai {end:%d/%m/%Y} · Buka panel samping untuk mengubah filter.")
+    period_text = f"{start.day} {month_name(start)} sampai {end.day} {month_name(end)}"
+    if upload is None:
+        period_text += " · Contoh perhitungan, bukan hasil penjualan warung."
+    st.caption(period_text)
     selected = filter_sales(df, start, end, channels, menus, payments)
     if selected.empty:
         st.info("Tidak ada data untuk filter ini")
