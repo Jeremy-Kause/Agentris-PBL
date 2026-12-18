@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { useSalesPeriod } from '@/hooks/useSalesPeriod'
+import { useMemo, useState } from 'react'
+import { getShiftedLocalDate, getTodayLocalDate } from '@/utils/date'
 import { buildDashboardChart } from '@/utils/dashboardChart'
 import { useCatatanData } from '@/hooks/useCatatanData'
 import { useUlasanData } from '@/hooks/useUlasanData'
@@ -12,7 +12,9 @@ import {
 } from '@/utils/transactionStats'
 
 export function useDashboard() {
-  const { period, startDate, endDate, setPeriod, setStartDate, setEndDate } = useSalesPeriod()
+  const [period, setPeriod] = useState('minggu')
+  const [startDate, setStartDate] = useState(() => getShiftedLocalDate(6))
+  const [endDate, setEndDate] = useState(getTodayLocalDate)
 
   const {
     transactions: periodTransactions,

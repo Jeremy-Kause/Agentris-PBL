@@ -1,4 +1,3 @@
-import { AnalysisLink } from '@/pages/Analisis'
 import { Calendar } from 'lucide-react'
 import ChatQuickEntry from '@/components/chatbot/ChatQuickEntry'
 import Alert from '@/components/common/Alert'
@@ -38,7 +37,7 @@ function Dashboard() {
 
   return (
     <PageLayout>
-      <PageHeader actions={<AnalysisLink />} title={user?.nama ? `Halo, ${user.nama}` : 'Halo'} />
+      <PageHeader title={user?.nama ? `Halo, ${user.nama}` : 'Halo'} />
 
       <ChatQuickEntry />
 

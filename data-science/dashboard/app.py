@@ -1,6 +1,5 @@
-"""Agentris sales dashboard for Streamlit Community Cloud."""
+"""Agentris standalone sales analytics dashboard for Streamlit."""
 from hashlib import sha256
-from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -8,7 +7,7 @@ import streamlit as st
 
 from sales import DEMO, REQUIRED, filter_sales, read_sales, summarize
 
-st.set_page_config(page_title="Analisis penjualan | Agentris", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Dashboard Streamlit | Agentris Data Science", page_icon="📊", layout="wide")
 # Keep long rupiah values and menu names readable in narrow columns.
 st.html("""
 <style>
@@ -110,56 +109,11 @@ def charts(df, ranking):
         }), hide_index=True)
 
 
-def account_report():
-    # Only the private, same-origin mount can accept an aggregate in its session.
-    if st.get_option("server.baseUrlPath").strip("/") != "streamlit":
-        st.info("Buka Analisis penjualan dari dasbor Agentris.")
-        return
-    bridge = st.components.v2.component(
-        "agentris_summary", js=Path(__file__).with_name("summary.js").read_text(encoding="utf8")
-    )
-    state = bridge(key="report", on_summary_change=lambda: None, height=0)
-    if not state.summary:
-        st.info("Menunggu ringkasan dari dasbor Agentris.")
-        return
-    data = state.summary
-    balance = data["balance"]
-    for col, label, field in zip(st.columns(3), ["Pemasukan", "Pengeluaran", "Sisa Pemasukan"],
-                                 ["pemasukan", "pengeluaran", "selisih"]):
-        col.metric(label, rupiah(balance[field]), border=True)
-    st.caption("Sisa pemasukan adalah pemasukan dikurangi pengeluaran yang tercatat.")
-    info = data["highlights"]
-    if not info["totalNota"]:
-        st.info("Belum ada penjualan pada periode ini.")
-        return
-    trend, menus, channels = st.tabs(["Penjualan harian", "Menu terlaris", "Asal pesanan"])
-    with trend:
-        st.write(f'{number(info["totalNota"])} nota dengan rata-rata {rupiah(info["averageOrderValue"])} per nota.')
-        days = pd.DataFrame(data["days"]).rename(columns={"day": "Tanggal", "total": "Pemasukan (Rp)"})
-        st.bar_chart(days, x="Tanggal", y="Pemasukan (Rp)", color=BLUE, height=250)
-        with st.expander("Lihat angka per hari"):
-            st.dataframe(days, hide_index=True)
-    with menus:
-        top = pd.DataFrame(data["menus"]).rename(columns={
-            "name": "Menu", "sold": "Terjual", "revenue": "Omzet (Rp)"
-        })
-        st.dataframe(top, hide_index=True, column_config={
-            "Terjual": st.column_config.ProgressColumn(min_value=0, max_value=max(1, int(top.Terjual.max())), format="%d")
-        })
-    with channels:
-        st.dataframe(pd.DataFrame(data["channels"]).rename(columns={
-            "name": "Asal pesanan", "total": "Omzet (Rp)"
-        }), hide_index=True)
-
-
 def main():
-    if st.query_params.get("mode") == "agentris":
-        account_report()
-        return
     # Reserve the final position for optional tools, even when a file is invalid.
     report = st.container()
-    with st.expander("Untuk tim · Coba data penjualan lain"):
-        st.caption("Gunakan data anonim. Berkas diproses di server tanpa mengubah catatan Agentris.")
+    with st.expander("Unggah atau ganti data penjualan (CSV / Excel)"):
+        st.caption("Gunakan data anonim. Berkas diproses terpisah di dasbor Streamlit ini tanpa menyentuh database aplikasi web Agentris.")
         upload = st.file_uploader("Pilih CSV atau Excel", type=["csv", "xlsx"], max_upload_size=5)
         st.write("Kolom wajib: " + ", ".join(REQUIRED) + ".")
         st.write("Opsional: sumber_data, metode_bayar, jam. Gunakan rupiah bulat dan tanggal YYYY-MM-DD.")
@@ -195,12 +149,15 @@ def show_report(upload):
         st.info("Perbaiki berkas atau hapus unggahan untuk kembali ke simulasi.")
         return
 
-    st.badge(source, icon=":material/analytics:")
-    st.title("Analisis penjualan", anchor=False)
+    st.badge(f"Streamlit Dashboard · {source}", icon=":material/analytics:")
+    st.title("Analisis Penjualan Agentris", anchor=False)
     first, last = df.tanggal.min().date(), df.tanggal.max().date()
     interval = (first, last)
     with st.sidebar:
-        st.header("Pilih penjualan")
+        st.markdown("### Agentris · Data Science")
+        st.caption("Dasbor analisis penjualan berbasis Streamlit untuk Soto Batok & Penyetan Pak Tris.")
+        st.divider()
+        st.header("Filter penjualan")
         months = sorted(df.tanggal.dt.strftime("%Y-%m").unique(), reverse=True)
         period = st.selectbox("Periode penjualan", ["all", *months, "custom"],
                               format_func=month_name, key=key + "period")
@@ -223,9 +180,6 @@ def show_report(upload):
                 for suffix in ("channel", "menu", "pay"):
                     st.session_state.pop(key + suffix, None)
             st.button("Hapus filter", on_click=reset)
-
-        st.divider()
-        st.caption("Untuk melihat transaksi warung, buka Analisis penjualan dari dasbor Agentris.")
 
     if len(interval) != 2:
         st.info("Pilih tanggal akhir untuk melengkapi periode.")

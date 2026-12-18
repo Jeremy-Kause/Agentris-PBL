@@ -2,7 +2,7 @@
 
 Analisis pencatatan transaksi Soto Batok & Penyetan Pak Tris.
 
-[Analisis penjualan di Streamlit](dashboard/README.md) menampilkan ringkasan transaksi saat terhubung ke Agentris. Buka **Analisis penjualan** dari dasbor untuk memakai periode yang sama tanpa unggah berkas. Versi publik terpisah untuk simulasi.
+[Dashboard Analisis Penjualan (Streamlit)](dashboard/README.md) berjalan secara terpisah sebagai aplikasi analitik tim Data Science untuk mengeksplorasi data simulasi maupun berkas unggahan CSV/Excel.
 
 [Kesepakatan angka dasbor dan hasil pengujian](../docs/DASHBOARD_CONTRACT.md) membahas rumus, filter periode, grafik, dan cara mencocokkan angka dengan API lokal.
 

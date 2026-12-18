@@ -59,14 +59,6 @@ class SalesTest(unittest.TestCase):
         df["subtotal"] = 2
         self.assertEqual(summarize(df)[3].iloc[0].jenis_makanan, "Ayam")
 
-    def test_private_mode_never_falls_back_to_simulation(self):
-        app = AppTest.from_file(str(APP), default_timeout=20)
-        app.query_params["mode"] = "agentris"
-        app.run()
-        self.assertFalse(app.exception)
-        self.assertFalse(app.file_uploader)
-        self.assertFalse(app.metric)
-
     def test_ui(self):
         app = AppTest.from_file(str(APP), default_timeout=20).run()
         self.assertFalse(app.exception)
