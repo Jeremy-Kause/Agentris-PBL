@@ -94,7 +94,7 @@ Aplikasi menggunakan kombinasi dua keluarga huruf dari Google Fonts (`apps/clien
 ### 4.1 Core Primitives
 
 - **Navigation Header & PillBar (`Navigation.jsx`, `PillBar.jsx`)**
-  - Top bar 3 kolom di `md+` (`1fr auto 1fr`): Wordmark `AGENTRIS` di kiri, `PillBar` di tengah (`rounded-full bg-[#E9E6E1] p-1.5`), dan `AccountActions` di kanan (avatar inisial bulat `40×40px` `#1F1A17` + tombol keluar bulat `40×40px` `#FFFFFF` berbatas `#E9E6E1`).
+  - Top bar 3 kolom di `md+` (`1fr auto 1fr`): Wordmark `AGENTRIS` di kiri, `PillBar` di tengah (`rounded-full bg-[#E9E6E1] p-1.5`), dan di kanan tombol **Panduan** (ikon tanda tanya, berbatas `#E9E6E1`; di `sm+` ikut bertulisan "Panduan"; `#1F1A17` saat halaman Panduan aktif) lalu `AccountActions` (avatar inisial bulat `40×40px` `#1F1A17` + tombol keluar bulat `40×40px` `#FFFFFF` berbatas `#E9E6E1`). Panduan sengaja tidak masuk `PillBar` karena 6 tab pemilik tidak muat di layar `320px`.
   - Item navigasi bersifat **kondisional berdasarkan role**: `owner` melihat 5 tab (`Dasbor`, `Catat`, `Riwayat`, `Menu`, `Ulasan`), sedangkan `staff` melihat 4 tab (`Dasbor`, `Catat`, `Riwayat`, `Ulasan`). Pada layar mobile (`< 640px`), `PillBar` memakai padding ringkas (`px-3.5 py-2`) dan `overflow-x-auto no-scrollbar` agar 5 tab tetap sejajar satu baris rapi.
   - Item aktif `PillBar`: `bg-[#1F1A17] text-[#F3F2F0] rounded-full px-5 py-2.5` *(tidak memakai biru)*.
   - Item nonaktif: `text-[#5B524B]` dengan *hover* `text-[#1F1A17]`.
@@ -163,7 +163,7 @@ Gunakan panduan ini saat menghasilkan atau menyempurnakan layar Agentris di Stit
   - Expense / Negative: Rose `#E11D48` on `#FFF1F2`
   - Star Rating / Pending: Amber `#F59E0B` on `#FFFBEB`
 - **Component Prompt Patterns**:
-  - *Top Shell*: "`1280px` centered header on `#F3F2F0` canvas with bold Plus Jakarta Sans wordmark `AGENTRIS` on left, floating `#E9E6E1` rounded-full pill navigation bar (`Dasbor`, `Catat`, `Riwayat`, `Menu` [owner-only], `Ulasan`) with `#1F1A17` active pill in center, and circular initial avatar + outline logout icon button on right."
+  - *Top Shell*: "`1280px` centered header on `#F3F2F0` canvas with bold Plus Jakarta Sans wordmark `AGENTRIS` on left, floating `#E9E6E1` rounded-full pill navigation bar (`Dasbor`, `Catat`, `Riwayat`, `Menu` [owner-only], `Ulasan`) with `#1F1A17` active pill in center, and an outline help (`?`) button labelled `Panduan` from `sm`, circular initial avatar, and outline logout icon button on right."
   - *Metric & Data Panels*: "White `#FFFFFF` cards with `16px` radius, `1px` `#E9E6E1` border, subtle `shadow-xs`, `24px` padding, bold Inter headings, `24px` extrabold `tabular-nums` Rupiah figures with soft tinted icon tiles (`#ECFDF5` emerald / `#FFF1F2` rose), and monochrome Cobalt `#2563EB` / Sky `#93C5FD` adaptive charts."
   - *Operational Drawer & Floating AI*: "Right-side `480px` slide-over drawer in `#FFFFFF` over translucent dark backdrop for editing transactions or managing menu items, keeping surfaces neutral stone/espresso with only a single `#2563EB` primary save button, paired with a bottom-right `56px` circular `#2563EB` AI Assistant FAB."
 
