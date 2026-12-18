@@ -123,197 +123,10 @@ Jalankan langkah berikut dari root repo di PowerShell. Panduan ini memakai Pytho
    Jika `venv` sudah aktif, kamu juga bisa menjalankan `python -m uvicorn app.main:app`. API memuat model dan ambang konfirmasi saat mulai. Mulai ulang API setelah mengganti file model atau konfigurasi.
 
 4. **Coba model.** Di Postman lokal, kirim `POST http://127.0.0.1:8000/classify` atau `/sentiment` dengan body JSON dari contoh di bawah. Tambahkan header `X-API-Key` dengan nilai `AI_INTERNAL_API_KEY`. Hanya `GET /health` yang dapat diakses tanpa key. Aturan ini juga berlaku pada `/docs` dan `/openapi.json`.
-<<<<<<< HEAD
-
-## Deploy ke Render
-
-1. Di dashboard Render, pilih **New → Blueprint**, hubungkan repo dan pilih branch yang memuat [render.yaml](../../render.yaml). Blueprint membuat web service Free dari `apps/ai-service` dengan Python 3.13.2. Build memasang dependensi lalu mengunduh dan memverifikasi ketiga model. Start command menjalankan `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`. [Panduan FastAPI di Render](https://render.com/docs/deploy-fastapi)
-2. Saat pembuatan, isi `GEMINI_API_KEY` dan `BACKEND_API_URL` di Render. Gunakan URL HTTPS backend produksi beserta path `/api` agar chat dapat membaca katalog menu. Blueprint mengatur `GEMINI_MODEL` dan membuat `AI_INTERNAL_API_KEY` acak untuk produksi. Nilai key dapat diambil dari **Environment** pada service. [Konfigurasi secret Blueprint](https://render.com/docs/blueprint-spec#setting-environment-variables)
-3. Setelah deploy, uji endpoint produksi memakai contoh `curl` di bawah (ganti `<RENDER_AI_URL>` dengan URL web service Render Anda dan `$AI_INTERNAL_API_KEY` dengan key dari menu **Environment**). Pastikan `GET /health`, `POST /classify`, `POST /sentiment`, dan `GET /v1/forecast` mengembalikan HTTP 200 dengan header, serta HTTP 401 tanpa header (kecuali `/health`).
-4. Lewat chat pribadi ke FS, kirim URL dasar Render sebagai `AI_SERVICE_URL` serta nilai `AI_INTERNAL_API_KEY`. FS memasang keduanya pada **backend** lalu me-restart backend. Uji chat dan ulasan melalui aplikasi. Simpan nilai key di pengelola secret atau file `.env` lokal yang diabaikan Git.
-
-### Contoh `curl` ke URL produksi
-
-```bash
-export AI_URL="https://<RENDER_AI_URL>.onrender.com"
-export AI_KEY="<AI_INTERNAL_API_KEY>"
-
-# 1. Cek kesehatan service (tanpa X-API-Key)
-curl -sS "$AI_URL/health"
-
-# 2. Klasifikasi intent
-curl -sS -X POST "$AI_URL/classify" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: $AI_KEY" \
-  -d '{"text":"laku soto ayam 3 porsi 30rb"}'
-
-# 3. Analisis sentimen
-curl -sS -X POST "$AI_URL/sentiment" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: $AI_KEY" \
-  -d '{"reviews":[{"id":"U1-rasa","text":"sotonya enak"},{"id":"U1-parkir","text":"tidak ada tempat parkir"}]}'
-
-# 4. Forecast porsi harian per menu
-curl -sS "$AI_URL/v1/forecast?tanggal=2026-11-01" \
-  -H "X-API-Key: $AI_KEY"
-
-# 5. Chat worker transaksi (Gemini + klasifikasi intent)
-curl -sS -X POST "$AI_URL/chat" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: $AI_KEY" \
-  -d '{"text":"beli ayam 120rb","referenceDate":"2026-12-18","userRole":"owner"}'
-```
-=======
->>>>>>> 62a33d7 (new readme)
 
 ## 5. Dataset dan preprocessing
 
-<<<<<<< HEAD
-Semua permintaan selain `GET /health` memerlukan header `X-API-Key`. Responsnya HTTP 401 untuk key yang hilang atau salah dan HTTP 503 bila `AI_INTERNAL_API_KEY` di ai-service belum diisi.
-
-### `GET /health`
-
-Mengembalikan `200 OK` dengan `{"status":"ok"}` saat proses API hidup. Untuk memeriksa kesiapan ketiga model, kirim contoh permintaan ke `POST /classify`, `POST /sentiment`, dan `GET /v1/forecast`.
-
-### `POST /classify`
-
-Kirim JSON dengan `Content-Type: application/json`. Kolom `text` berisi pesan asli sepanjang 1–500 karakter dan harus memuat karakter selain spasi.
-
-```json
-{
-  "text": "laku soto ayam 3 porsi 30rb"
-}
-```
-
-Contoh respons `200 OK` dari pengujian lokal dengan model v5 dan ambang 0,66.
-
-```json
-{
-  "intent": "pemasukan",
-  "confidence": 0.8963643744573315,
-  "perlu_konfirmasi": false
-}
-```
-
-Nilai `perlu_konfirmasi` menjadi `true` ketika `confidence` lebih rendah dari ambang di `models/intent_config.json`. Jika ambang gagal dimuat, API memakai nilai bawaan 0,60.
-
-### `POST /sentiment`
-
-Endpoint menerima 1–50 ulasan di dalam `reviews`. Setiap ulasan memerlukan `id` dan `text` sepanjang 1–2.000 karakter. Model memilih label `positif` jika probabilitas positif melebihi ambang yang tersimpan dalam Joblib. Respons mengikuti urutan input. Nilai `confidence` adalah probabilitas kelas yang dipilih, dan `netral` selalu 0 karena model memakai dua kelas. [Kontrak API sentimen](../server/src/services/Ulasan/docs/README.md#kontrak-server-ke-ai-service)
-
-Kirim JSON berikut ke `POST /sentiment` dengan header yang sama. Model memberi satu label per teks. Untuk mencoba ulasan “sotonya enak, tapi tidak ada tempat parkir”, contoh ini mengirim kedua opini sebagai dua entri terpisah.
-
-```json
-{
-  "reviews": [
-    { "id": "U1-rasa", "text": "sotonya enak" },
-    { "id": "U1-parkir", "text": "tidak ada tempat parkir" }
-  ]
-}
-```
-
-Contoh respons `200 OK` dari model V6 gabungan yang dimuat FastAPI lokal. `summary` menghitung entri yang dikirim, sehingga satu ulasan yang dipisah seperti di atas menyumbang dua hasil.
-
-```json
-{
-  "results": [
-    { "id": "U1-rasa", "sentiment": "positif", "confidence": 0.9388385544600599 },
-    { "id": "U1-parkir", "sentiment": "negatif", "confidence": 0.8202022558603546 }
-  ],
-  "summary": { "positif": 1, "netral": 0, "negatif": 1 }
-}
-```
-
-#### Melatih dan mengevaluasi V6 gabungan
-
-Jalankan di PowerShell dari folder `apps/ai-service`.
-
-```powershell
-.\venv\Scripts\python.exe training\train_sentiment.py
-```
-
-Skrip memakai **916 contoh latih** yang terdiri dari 92 teks publik SmSA, 800 ulasan sintetis dalam CSV, dan 24 contoh augmentasi tambahan saat training. Model memakai TF-IDF dan Logistic Regression dengan normalisasi teks, penanda negasi, dan pembobotan klausa kontras. Ambang positif dipilih dari prediksi *out-of-fold* pada data latih. Perintah di atas menulis hasil ke `models/sentiment_model.joblib`, menggantikan artefak sentimen yang akan dimuat saat FastAPI dimulai kembali. [Skrip training](training/train_sentiment.py) · [Contoh augmentasi](training/sentiment_augment.py)
-
-Terminal menampilkan akurasi dan Macro F1 untuk validasi silang lima fold, validasi, uji publik, uji skenario, dan uji eksternal. Tambahkan `--verbose` untuk rincian per kelas dan confusion matrix di tiap set evaluasi.
-
-#### Hasil evaluasi sentimen V6
-
-Kolom **API lokal** berasal dari prediksi `POST /sentiment` dengan `sentiment_model.joblib` pada keempat split V6. Kolom **eksperimen** berasal dari entri `evaluation.v6_gabungan` dalam laporan JSON. Eksperimen itu melatih kandidat gabungan pada 892 contoh dengan ambang 0,50. Di antara dua kandidat dalam laporan tersebut, `v6_publik` memperoleh Macro F1 validasi tertinggi. [Laporan perbandingan kandidat V6](reports/sentiment_v6_evaluation.json)
-
-| Set evaluasi | Benar / jumlah (API lokal) | Akurasi API lokal | Macro F1 API lokal | Akurasi eksperimen | Macro F1 eksperimen |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Validasi SmSA | 58/58 | 100% | 1,000 | 89,7% | 0,897 |
-| Uji publik SmSA | 54/56 | 96,4% | 0,964 | 96,4% | 0,964 |
-| Uji skenario sintetis | 34/40 | 85,0% | 0,850 | 77,5% | 0,771 |
-| Uji eksternal Google Maps dan GoFood | 50/50 | 100% | 1,000 | 96,0% | 0,740 |
-
-Uji eksternal berisi **49 ulasan positif dan 1 negatif**. Model aktif mengenali satu-satunya ulasan negatif, sehingga bukti untuk kelas negatif pada pelanggan nyata masih terbatas. SHA-256 `sentiment_model.joblib` yang menghasilkan kolom API lokal adalah `0422d7ddaf5cff610021eb8b7857140e70e0b67d1f7ca250d90f7bace8dd6362`. [Pembagian dataset V6](../../data-science/datasets/sentiment/SPLIT.md)
-
-### `GET /v1/forecast`
-
-Endpoint internal untuk menyajikan saran jumlah porsi harian (`prediksi_porsi` bilangan bulat `>= 0`) bagi 23 menu warung. Endpoint ini disiapkan untuk dipanggil Backend Express pada fitur kartu saran belanja besok (`#42`) dan terdokumentasi di [Kontrak API](../../docs/API_CONTRACT.md#6-ai-service-internal).
-
-- **Autentikasi:** Wajib menyertakan header `X-API-Key` yang cocok dengan `AI_INTERNAL_API_KEY` di `.env` (tanpa atau salah kunci mengembalikan `401 UNAUTHORIZED`).
-- **Query opsional:** `tanggal` dengan format `YYYY-MM-DD`. Jika dikosongkan, endpoint otomatis memakai tanggal **besok menurut WIB (`Asia/Jakarta`)**. Format atau tanggal tidak sah mengembalikan `422 VALIDATION_ERROR`.
-- **Cache:** Respons di-cache di memori per tanggal target untuk model aktif karena hasil prediksi tidak berubah sepanjang hari yang sama.
-- **Fallback:** Jika `models/forecast_model.joblib` belum tersedia atau gagal dimuat saat startup, endpoint mengembalikan `503 MODEL_NOT_READY`.
-
-Contoh permintaan:
-
-```http
-GET /v1/forecast?tanggal=2026-11-01
-X-API-Key: <AI_INTERNAL_API_KEY>
-```
-
-Contoh respons `200 OK` (dipotong untuk ringkasan; respons penuh berisi 23 menu):
-
-```json
-{
-  "tanggal": "2026-11-01",
-  "hari": "Minggu",
-  "model": "random_forest_mae",
-  "sumber_data": "sintetis",
-  "last_observed_date": "2026-10-31",
-  "catatan_data": "Prediksi berbasis data penjualan sintetis hingga 2026-10-31; gunakan sebagai acuan awal sebelum transaksi nyata terkumpul minimal 4-8 minggu.",
-  "total_porsi": 22,
-  "predictions": [
-    { "menu_id": "M001", "nama_menu": "Soto ayam", "kategori": "Soto", "prediksi_porsi": 4 },
-    { "menu_id": "M012", "nama_menu": "Teh es", "kategori": "Minuman", "prediksi_porsi": 4 },
-    { "menu_id": "M014", "nama_menu": "Jeruk es", "kategori": "Minuman", "prediksi_porsi": 3 }
-  ]
-}
-```
-
-#### Melatih model forecast
-
-Jalankan di PowerShell dari folder `apps/ai-service`:
-
-```powershell
-# Latih dan evaluasi model forecast -> menulis models/forecast_model.joblib & reports/forecast_evaluation.json
-.\.venv\Scripts\python.exe training\train_forecast.py --verbose
-```
-
-Setelah model dilatih dan server FastAPI dimulai ulang, endpoint `GET /v1/forecast` dapat dicoba langsung melalui [Swagger lokal](http://127.0.0.1:8000/docs) dengan menekan tombol **Authorize** dan mengisi header `X-API-Key` sesuai `AI_INTERNAL_API_KEY`.
-
-Ringkasan lengkap perbandingan Baseline MA-7 vs model ML, uji ablasi fitur, dan keterbatasan data tersedia di [README Data Science](../../data-science/README.md#model-forecast-penjualan-harian-per-menu-36) dan [reports/forecast_evaluation.json](reports/forecast_evaluation.json).
-
-### Kode galat
-
-Respons galat memuat `error.code` dan `error.message`.
-
-| HTTP | `error.code` | Kondisi |
-| :--- | :--- | :--- |
-| `401` | `UNAUTHORIZED` | Header `X-API-Key` tidak ada atau tidak cocok (`GET /v1/forecast`) |
-| `422` | `VALIDATION_ERROR` | Input atau format `tanggal` tidak valid |
-| `503` | `MODEL_NOT_READY` | Model belum berhasil dimuat |
-| `500` | `INTERNAL_ERROR` | Prediksi atau pemrosesan gagal |
-
-## Dataset dan preprocessing
-
-### Sumber data dan pustaka
-=======
 ### Sumber dataset
->>>>>>> 62a33d7 (new readme)
 
 | Item | Sumber | Catatan |
 | :--- | :--- | :--- |
@@ -341,7 +154,6 @@ Porsi `di_luar_konteks` lebih besar untuk mencakup pesan yang menyerupai transak
 
 Normalisasi dasar mengubah teks ke huruf kecil, mengganti angka seperti `20rb` dan `17.000` dengan token `nominal`, lalu merapikan simbol dan spasi. Varian v2 juga mengenali nominal yang ditulis dengan huruf, seperti `tujuh puluh dua ribu`. V3 mengenali pola tanggal, waktu, dan singkatan. V4 menambahkan token untuk istilah organisasi, topik matematika, dan nominal yang belum disebut. Pipeline TF-IDF memuat fungsi normalisasi yang sama saat pelatihan dan prediksi, sehingga API menerima teks mentah. [Kode preprocessing](app/preprocessing.py).
 
-<<<<<<< HEAD
 Kedua model pada eksperimen di bawah memakai `clean()` di dalam pipeline TF-IDF saat fit dan prediksi. Contohnya, `"Loro sotto Rp25.000 🍲"` menjadi `"2 soto nominal"`. Tes mencakup input kosong, emoji, angka Indonesia dan Jawa, slang, tanggal, waktu, serta konteks uang masuk dan keluar. Model pada rilis `ai-models-v1` memakai `normalize_text_v5()` sesuai kosakata saat dilatih. [Tes preprocessing](tests/test_preprocessing.py)
 
 Jalankan tes dari `apps/ai-service` dengan virtual environment aktif.
@@ -351,7 +163,7 @@ python -m pip install -r requirements-dev.txt
 pytest -q
 ```
 
-## Pelatihan dan evaluasi model
+### Pelatihan dan evaluasi model
 
 ### Perbandingan intent dengan Logistic Regression dan LinearSVC
 
@@ -396,12 +208,7 @@ Ulangi pengujian dari `apps/ai-service` (memerlukan `GEMINI_API_KEY` aktif di `.
 .\venv\Scripts\python.exe training\compare_prompt_zero_few_shot.py
 ```
 
-### Menjalankan ulang training
-=======
-Kedua model pada eksperimen pada bagian klasifikasi intent memakai `clean()` di dalam pipeline TF-IDF saat fit dan prediksi. Contohnya, `"Loro sotto Rp25.000 🍲"` menjadi `"2 soto nominal"`. Tes mencakup input kosong, emoji, angka Indonesia dan Jawa, slang, tanggal, waktu, serta konteks uang masuk dan keluar. Model pada rilis `ai-models-v1` memakai `normalize_text_v5()` sesuai kosakata saat dilatih. [Tes preprocessing](tests/test_preprocessing.py)
-
 ## 6. Klasifikasi intent
->>>>>>> 62a33d7 (new readme)
 
 ### Ringkasan pemilihan model intent aktif
 
