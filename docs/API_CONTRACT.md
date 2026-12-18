@@ -67,19 +67,19 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | Backend | `GET` | `/api/auth/me` | Cookie `accessToken` | Aktif | `services/Users` — Profil user aktif |
 | Backend | `GET` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Daftar akun |
 | Backend | `POST` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Tambah akun staf |
-| Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu (`?search=&kategori=&aktif=`) |
+| Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu dikelompokkan per kategori (`?search=&kategori=&aktif=`) |
 | Backend | `GET` | `/api/menus/name/:name` | Cookie `accessToken` | Aktif | `services/Menus` — Cari menu berdasarkan nama |
 | Backend | `GET` | `/api/menus/:id` | Cookie `accessToken` | Aktif | `services/Menus` — Detail menu berdasarkan ID |
 | Backend | `POST` | `/api/menus` | Cookie (`owner`) | Aktif | `services/Menus` — Tambah menu baru |
 | Backend | `PUT` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Perbarui menu |
-| Backend | `DELETE` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Hapus menu |
-| Backend | `GET` | `/api/catatan` | Cookie `accessToken` | Aktif | `services/Catatan` — Gabungan pemasukan & pengeluaran per item + `balance` (dipakai Dashboard & Riwayat) |
-| Backend | `GET` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar nota penjualan |
+| Backend | `DELETE` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Hapus menu; menu yang sudah pernah terjual dinonaktifkan (`data.deleted: false`) |
+| Backend | `GET` | `/api/catatan` | Cookie `accessToken` | Aktif | `services/Catatan` — Gabungan pemasukan & pengeluaran per item + `balance` (dipakai Dashboard & Riwayat; `?startDate=&endDate=&sumberData=&kanal=`) |
+| Backend | `GET` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar nota penjualan (`?kanal=&page=&limit=` + filter tanggal/sumber) |
 | Backend | `POST` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan nota pemasukan |
 | Backend | `GET` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Detail 1 nota |
 | Backend | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah tanggal, pembeli, & item nota |
 | Backend | `DELETE` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus nota beserta detailnya |
-| Backend | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar pengeluaran |
+| Backend | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar pengeluaran (`?kanal=&page=&limit=` + filter tanggal/sumber) |
 | Backend | `POST` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan pengeluaran (multi-item + `kategori`) |
 | Backend | `PUT` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah 1 item pengeluaran |
 | Backend | `DELETE` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus 1 item pengeluaran |

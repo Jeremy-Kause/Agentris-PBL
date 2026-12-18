@@ -19,7 +19,7 @@ Spesifikasi API modul inti **Catatan Transaksi (`Catatan`)** pada `apps/server/s
 | Lapisan | File | Tanggung Jawab |
 | :--- | :--- | :--- |
 | **Routes** | [routes/index.js](../routes/index.js) | Definisi 10 endpoint HTTP (`/catatan`, `/penjualan*`, `/pengeluaran*`), autentikasi `authenticateToken`, serta validasi body (`validate`) dan query (`validateQuery`). |
-| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `catatanQuerySchema`, `addPenjualanSchema`, `updatePenjualanSchema`, `addPengeluaranSchema`, dan `updatePengeluaranSchema` memakai `dateOnlySchema` bersama. |
+| **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `catatanQuerySchema`, `catatanListQuerySchema`, `addPenjualanSchema`, `updatePenjualanSchema`, `addPengeluaranSchema`, dan `updatePengeluaranSchema` memakai `dateOnlySchema` bersama. |
 | **Controller** | [controller/catatanController.js](../controller/catatanController.js), [controller/penjualanController.js](../controller/penjualanController.js), [controller/pengeluaranController.js](../controller/pengeluaranController.js) | Handler HTTP terpisah per sub-domain: ringkasan gabungan (`/catatan`), CRUD pemasukan (`/penjualan*`), dan CRUD pengeluaran (`/pengeluaran*`). |
 | **Utils** | [utils/catatanFormatter.js](../utils/catatanFormatter.js), [utils/penjualanBuilder.js](../utils/penjualanBuilder.js), [utils/catatanQuery.js](../utils/catatanQuery.js) | Pemetaan response & flattening transaksi, penyusunan detail nota & snapshot harga historis, serta builder filter query. |
 | **Repository** | [repositories/penjualanRepository.js](../repositories/penjualanRepository.js), [repositories/pengeluaranRepository.js](../repositories/pengeluaranRepository.js) | Query Prisma terpisah untuk `menus`/`penjualan`/`penjualan_detail` (termasuk `replacePenjualan` dalam `$transaction`) dan `pengeluaran` (`createPengeluaran` dalam `$transaction`). |
@@ -88,6 +88,7 @@ Mengambil gabungan seluruh catatan pemasukan (diratakan per item detail nota) da
   | `startDate` | `string` (`YYYY-MM-DD`) | `/api/catatan?startDate=2026-11-01` | Batas awal tanggal transaksi (inklusif). |
   | `endDate` | `string` (`YYYY-MM-DD`) | `/api/catatan?endDate=2026-12-03` | Batas akhir tanggal transaksi (inklusif; ditolak `400` jika `startDate > endDate`). |
   | `sumberData` | `aplikasi` \| `chat` \| `sintetis` \| `primer` | `/api/catatan?sumberData=aplikasi` | Filter sumber pencatatan data. |
+  | `kanal` | `Umum` \| `GoFood` \| `ShopeeFood` | `/api/catatan?kanal=GoFood` | Filter kanal: `namaPembeli` pada pemasukan dan `kategori` pada pengeluaran. |
 
 - **Response `200 OK`:**
   ```json
@@ -133,7 +134,7 @@ Mengambil gabungan seluruh catatan pemasukan (diratakan per item detail nota) da
   }
   ```
 - **Error Umum:**
-  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, atau parameter query tidak dikenal.
+  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, `kanal` di luar `Umum`/`GoFood`/`ShopeeFood`, atau `page`/`limit` di luar batas. Parameter query yang tidak dikenal diabaikan.
   - `401 Unauthorized`: belum login / token tidak valid.
 
 ---
@@ -193,13 +194,20 @@ Menyimpan 1 nota penjualan beserta rincian itemnya. Backend otomatis mengambil `
 
 ### 5.3 Daftar Nota Penjualan
 
-Mengambil daftar pemasukan terkelompok per nota lengkap dengan rincian `items[]`, diurutkan menurun berdasarkan `tanggal`, lalu `createdAt`.
+Mengambil daftar pemasukan terkelompok per nota lengkap dengan rincian `items[]`, diurutkan menurun berdasarkan `tanggal`, lalu `createdAt`, lalu `idTransaksi` (supaya urutan antarhalaman stabil).
 
 - **Method:** `GET`
 - **Endpoint:** `/api/penjualan`
 - **Auth:** Cookie `accessToken` (semua role terautentikasi)
-- **Query Parameter Opsional:** `startDate`, `endDate`, `sumberData` (memakai `catatanQuerySchema`).
-- **Response `200 OK`:**
+- **Query Parameter Opsional (`catatanListQuerySchema`):** `startDate`, `endDate`, `sumberData`, dan `kanal` seperti di [§5.1](#51-daftar-catatan-gabungan--saldo), ditambah pagination:
+  | Parameter | Tipe & Batasan | Bawaan | Perilaku |
+  | :--- | :--- | :---: | :--- |
+  | `page` | `integer` ≥ 1 | `1` | Nomor halaman. |
+  | `limit` | `integer` 1–100 | `20` | Jumlah data per halaman. |
+
+  Tanpa `page` dan `limit`, semua data dalam filter dikirim sekaligus dan respons tidak memuat `pagination` (perilaku lama, dipakai dasbor dan Riwayat). Jika salah satunya dikirim, respons menambahkan `pagination: { page, limit, total, totalPages }`; total ringkasan tetap dihitung dari seluruh data dalam filter, bukan hanya halaman itu.
+- **Contoh:** `/api/penjualan?kanal=GoFood&page=1&limit=20`
+- **Response `200 OK`** (tanpa `page`/`limit`; dengan pagination ditambah `"pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }` di dalam `data`):
   ```json
   {
     "status": "success",
@@ -227,7 +235,7 @@ Mengambil daftar pemasukan terkelompok per nota lengkap dengan rincian `items[]`
   }
   ```
 - **Error Umum:**
-  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, atau parameter query tidak dikenal.
+  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, `kanal` di luar `Umum`/`GoFood`/`ShopeeFood`, atau `page`/`limit` di luar batas. Parameter query yang tidak dikenal diabaikan.
   - `401 Unauthorized`: belum login / token tidak valid.
 
 ---
@@ -379,13 +387,20 @@ Menyimpan 1 atau beberapa item pengeluaran dalam 1 transaksi atomik (`prisma.$tr
 
 ### 5.8 Daftar Pengeluaran
 
-Mengambil seluruh daftar item pengeluaran beserta ringkasan `totalPengeluaran` dan `totalItem`, diurutkan menurun berdasarkan `tanggal`, lalu `createdAt`.
+Mengambil daftar item pengeluaran beserta ringkasan `totalPengeluaran` dan `totalItem`, diurutkan menurun berdasarkan `tanggal`, lalu `createdAt`, lalu `idPengeluaran`.
 
 - **Method:** `GET`
 - **Endpoint:** `/api/pengeluaran`
 - **Auth:** Cookie `accessToken` (semua role terautentikasi)
-- **Query Parameter Opsional:** `startDate`, `endDate`, `sumberData` (memakai `catatanQuerySchema`).
-- **Response `200 OK`:**
+- **Query Parameter Opsional (`catatanListQuerySchema`):** `startDate`, `endDate`, `sumberData`, dan `kanal` seperti di [§5.1](#51-daftar-catatan-gabungan--saldo), ditambah pagination:
+  | Parameter | Tipe & Batasan | Bawaan | Perilaku |
+  | :--- | :--- | :---: | :--- |
+  | `page` | `integer` ≥ 1 | `1` | Nomor halaman. |
+  | `limit` | `integer` 1–100 | `20` | Jumlah data per halaman. |
+
+  Tanpa `page` dan `limit`, semua data dalam filter dikirim sekaligus dan respons tidak memuat `pagination` (perilaku lama, dipakai dasbor dan Riwayat). Jika salah satunya dikirim, respons menambahkan `pagination: { page, limit, total, totalPages }`; total ringkasan tetap dihitung dari seluruh data dalam filter, bukan hanya halaman itu.
+- **Contoh:** `/api/pengeluaran?kanal=Umum&page=2&limit=10`
+- **Response `200 OK`** (tanpa `page`/`limit`; dengan pagination ditambah `pagination` di dalam `data`):
   ```json
   {
     "status": "success",
@@ -411,7 +426,7 @@ Mengambil seluruh daftar item pengeluaran beserta ringkasan `totalPengeluaran` d
   }
   ```
 - **Error Umum:**
-  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, atau parameter query tidak dikenal.
+  - `400 Bad Request`: format tanggal salah, `startDate > endDate`, `kanal` di luar `Umum`/`GoFood`/`ShopeeFood`, atau `page`/`limit` di luar batas. Parameter query yang tidak dikenal diabaikan.
   - `401 Unauthorized`: belum login / token tidak valid.
 
 ---

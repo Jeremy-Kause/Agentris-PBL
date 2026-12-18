@@ -3,6 +3,7 @@ import { formatPengeluaran } from '../utils/catatanFormatter.js'
 import { NotFoundError } from '../../../exceptions/index.js'
 import { formatTimeWib, parseDateOnly, validateDateRange } from '../../../utils/date.js'
 import { generateBatchId, generatePengeluaranId } from '../../../utils/idGenerator.js'
+import { buildPaginationMeta, resolvePagination } from '../utils/catatanQuery.js'
 import response from '../../../utils/response.js'
 
 export const addPengeluaran = async (req, res) => {
@@ -40,8 +41,25 @@ export const addPengeluaran = async (req, res) => {
 }
 
 export const getPengeluaran = async (req, res) => {
-  const filter = req.validate ?? {}
+  const { page, limit, ...filter } = req.validate ?? {}
   validateDateRange(filter.startDate, filter.endDate)
+
+  const paging = resolvePagination({ page, limit })
+
+  if (paging) {
+    const [records, summary] = await Promise.all([
+      pengeluaranRepository.findAllPengeluaran(filter, paging),
+      pengeluaranRepository.summarizePengeluaran(filter),
+    ])
+    const total = summary._count._all
+
+    return response(res, 200, 'Daftar pengeluaran berhasil diambil', {
+      totalPengeluaran: summary._sum.total ?? 0,
+      totalItem: total,
+      pengeluaran: records.map(formatPengeluaran),
+      pagination: buildPaginationMeta(paging, total),
+    })
+  }
 
   const records = await pengeluaranRepository.findAllPengeluaran(filter)
   const totalPengeluaran = records.reduce((sum, r) => sum + r.total, 0)
