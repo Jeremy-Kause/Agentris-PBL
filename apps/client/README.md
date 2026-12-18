@@ -148,7 +148,7 @@ Setiap kali menarik pembaruan terbaru dari Git:
 | `/akun` | Kelola akun (daftar & tambah akun staf) | Khusus `owner` | `GET`/`POST /api/users` |
 | `/ulasan` | Ulasan pelanggan | Login *(hapus: `owner`)* | `GET`/`POST /api/ulasan`, `DELETE /api/ulasan/:id` |
 | `/panduan` | Panduan pemakaian *(dibuka dari tombol tanda tanya di header)* | Login *(topik akun karyawan: `owner`)* | - |
-| *(global)* | ChatBot | Login | `POST /api/chat`, `POST /api/chat/confirm` *(backend masih rencana)* |
+| *(global)* | ChatBot | Login | `POST /api/chat`, `POST /api/chat/confirm`, `GET /api/chat/history` |
 
 Peta seluruh endpoint ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md); spesifikasi lengkap tiap endpoint ada di README modul server (`apps/server/src/services/<NamaModul>/docs/README.md`).
 
@@ -167,6 +167,7 @@ Peta seluruh endpoint ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md);
 - **Sumber ulasan** memakai kode API (`google_maps`, `gofood`, `shopeefood`, `manual`), dengan label tampilan di `src/utils/reviews.js`. Ulasan dengan `sentimen: null` ditampilkan sebagai "Belum dianalisis" (AI Service `/sentiment` belum tersedia).
 - **Edit nota:** item lama dikirim dengan `idDetail` agar harga historisnya tetap dipakai. Item baru dikirim dengan `menuId`.
 - Jendela tambah/edit (menu, transaksi, ulasan) tampil sebagai modal di tengah layar.
+- **Chat:** riwayat dimuat dari `GET /api/chat/history` saat jendela chat pertama kali dibuka atau dipakai di sebuah halaman (20 percakapan per halaman, lalu tombol "Lihat pesan sebelumnya"). Draft yang belum lewat 15 menit tetap bisa dikonfirmasi dari riwayat. Jika AI gagal (`data.code` diawali `AI_`, error `5xx`, atau tanpa koneksi), balasan menampilkan tombol "Catat manual" ke `/catat`. Pesan dari riwayat tidak dijadikan `scrollAnchor` dan status riwayat diletakkan di luar daftar pesan, karena `MessageScroller` mengenali pesan baru dari urutan anak di dalam daftar.
 - **Panduan & onboarding:** teks panduan, pengenalan 3 langkah, dan bagian "Kalau ada masalah" ada di `src/utils/panduan.js`; contoh kalimat chat di `GUIDE_CHAT_EXAMPLES` (`src/utils/constants.js`). Tulis dengan bahasa sehari-hari, tanpa istilah teknis. Gambar langkah ada di `src/assets/panduan/` (tangkapan layar lebar 390 px, format WebP). Pengenalan tampil sekali per akun per perangkat; statusnya disimpan di localStorage dengan kunci `agentris:onboarding-selesai:<idUser>`. Hapus kunci itu untuk menampilkannya lagi.
 
 ---
