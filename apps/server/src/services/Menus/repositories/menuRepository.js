@@ -1,4 +1,5 @@
 import prisma from '../../../utils/prisma.js'
+import { sortMenusByCategory } from '../utils/menuFormatter.js'
 
 export const findLatestMenu = () => {
   return prisma.menu.findFirst({
@@ -11,7 +12,7 @@ export const createMenu = (data) => {
   return prisma.menu.create({ data })
 }
 
-export const findAllMenus = ({ search, kategori, aktif } = {}) => {
+export const findAllMenus = async ({ search, kategori, aktif } = {}) => {
   const where = {}
 
   if (typeof search === 'string' && search.trim()) {
@@ -30,10 +31,9 @@ export const findAllMenus = ({ search, kategori, aktif } = {}) => {
     }
   }
 
-  return prisma.menu.findMany({
-    where,
-    orderBy: { idMenu: 'asc' },
-  })
+  const menus = await prisma.menu.findMany({ where })
+
+  return sortMenusByCategory(menus)
 }
 
 export const findMenusByName = (name) => {
@@ -63,6 +63,13 @@ export const updateMenuById = (idMenu, data) => {
   return prisma.menu.update({
     where: { idMenu },
     data,
+  })
+}
+
+// Jumlah baris penjualan yang memakai menu ini.
+export const countMenuSales = (idMenu) => {
+  return prisma.penjualanDetail.count({
+    where: { idMenu },
   })
 }
 
