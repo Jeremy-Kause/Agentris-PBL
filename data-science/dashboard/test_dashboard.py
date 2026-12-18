@@ -72,7 +72,7 @@ class SalesTest(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value, "Rp26.490.000")
         self.assertEqual(len(app.multiselect), 2)
-        app.sidebar.selectbox[0].select_index(1).run()
+        app.sidebar.selectbox[0].select("2026-10").run()
         self.assertEqual(app.metric[0].value, "Rp8.501.500")
         app.selectbox[0].select("custom").run()
         app.date_input[0].set_value((date(2026, 10, 1), date(2026, 10, 31))).run()
