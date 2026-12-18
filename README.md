@@ -4,6 +4,8 @@ Agentris membantu Pak Tommy mencatat transaksi Soto Batok & Penyetan Pak Tris da
 
 Untuk menyiapkan aplikasi, ikuti [panduan memulai](docs/START.md).
 
+Panduan ai-service mencakup unduhan model dengan verifikasi SHA-256, konfigurasi `X-API-Key` bersama backend, dan deploy ke Render. [README ai-service](apps/ai-service/README.md)
+
 ## Hasil Data Science
 
 - **Rumusan masalah dan pertanyaan bisnis.** Catatan uang masuk dan belanja perlu direkap pada periode yang sama. Tim merumuskan lima pertanyaan tentang pemasukan bulanan, pengeluaran bulanan, selisihnya, tanggal dengan transaksi terbanyak, dan menu terlaris berdasarkan unit terjual. [Buka dokumen pertanyaan bisnis](https://docs.google.com/spreadsheets/d/1r84YzGIF4A3hbOdy_7r8MqazMyDEKU-fbrjmSFbH-Ps/edit).

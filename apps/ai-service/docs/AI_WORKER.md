@@ -132,6 +132,7 @@ Jalankan perintah berikut dari root repository.
 cd apps/ai-service
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe scripts\download_models.py
 .\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -163,7 +164,7 @@ npm.cmd run dev
 | Frontend | http://localhost:5173 |
 | Backend | http://localhost:3000/api |
 | AI Service | http://127.0.0.1:8000 |
-| FastAPI Documentation | http://127.0.0.1:8000/docs |
+| FastAPI Documentation (perlu header `X-API-Key`) | http://127.0.0.1:8000/docs |
 | AI Health Check | http://127.0.0.1:8000/health |
 
 ## 7. Intent Classification
@@ -252,6 +253,8 @@ AI memberikan balasan pembatasan konteks Agentris.
 ## 9. API Endpoints
 
 ### AI Service
+
+Hanya `GET /health` yang publik. Endpoint lain memerlukan header `X-API-Key` berisi `AI_INTERNAL_API_KEY`.
 
 | Method | Endpoint | Description |
 |---|---|---|

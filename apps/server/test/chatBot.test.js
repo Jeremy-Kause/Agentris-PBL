@@ -1,11 +1,13 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 
 import {
   AIChatClientError,
   sendChatToAI,
 } from "../src/services/ChatBot/utils/aiChatClient.js";
+import { analyzeSentiment } from "../src/services/Ulasan/utils/sentimentClient.js";
 import {
   DRAFT_TTL_MS,
   handleConfirmAction,
@@ -14,6 +16,7 @@ import {
 } from "../src/services/ChatBot/controller/chatBotController.js";
 
 const OWNER = { id: "USR-001", role: "owner" };
+const mockKey = randomBytes(32).toString("hex");
 const STAFF = { id: "USR-002", role: "staff" };
 
 const EXPENSE_CALL = {
@@ -59,6 +62,11 @@ const mockAI = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
 
+  if (req.headers["x-api-key"] !== mockKey) return send(401, {});
+  if (req.url === "/sentiment") {
+    return send(200, { results: [{ id: "U1", sentiment: "positif", confidence: 0.9 }] });
+  }
+
   switch (text) {
     case "lambat":
       setTimeout(() => send(200, { type: "reply", reply: "Telat" }), 400);
@@ -100,6 +108,7 @@ before(async () => {
   await new Promise((resolve) => mockAI.listen(0, "127.0.0.1", resolve));
   aiUrl = `http://127.0.0.1:${mockAI.address().port}`;
   process.env.AI_SERVICE_URL = aiUrl;
+  process.env.AI_INTERNAL_API_KEY = mockKey;
 });
 
 after(() => {
@@ -238,6 +247,11 @@ async function confirm(store, actionId, decision, user = OWNER, payload) {
 
 const expectAIError = (code) => (error) =>
   error instanceof AIChatClientError && error.code === code;
+
+test("klien sentimen mengirim X-API-Key ke AI Service", async () => {
+  const result = await analyzeSentiment([{ idUlasan: "U1", isiUlasan: "Enak" }]);
+  assert.deepEqual(result.get("U1"), { sentimen: "positif", confidence: 0.9 });
+});
 
 describe("aiChatClient", () => {
   const input = { text: "halo", referenceDate: "2026-12-18", userRole: "owner" };

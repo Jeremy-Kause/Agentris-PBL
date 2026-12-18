@@ -5,7 +5,7 @@ __pycache__/
 .env
 !.env.example
 
-# artefak model (dibagikan lewat Google Drive, bukan Git)
+# Artefak model aktif didistribusikan lewat GitHub Releases.
 models/**/*.joblib
 models/**/*.pkl
 

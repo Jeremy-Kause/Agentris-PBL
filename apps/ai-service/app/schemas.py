@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 Intent = Literal["pemasukan", "pengeluaran", "rekap", "di_luar_konteks"]
 Sentiment = Literal["positif", "netral", "negatif"]
-ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR", "QUOTA_EXCEEDED"]
+ErrorCode = Literal["VALIDATION_ERROR", "MODEL_NOT_READY", "INTERNAL_ERROR", "QUOTA_EXCEEDED", "UNAUTHORIZED"]
 
 
 class ClassifyRequest(BaseModel):

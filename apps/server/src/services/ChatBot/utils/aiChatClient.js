@@ -1,3 +1,5 @@
+import { getAIServiceHeaders } from "../../../utils/aiServiceHeaders.js";
+
 const DEFAULT_AI_SERVICE_URL = "http://127.0.0.1:8000";
 const DEFAULT_TIMEOUT_MS = 30000;
 
@@ -81,9 +83,8 @@ export async function sendChatToAI(
     // Batas waktu berlaku sampai seluruh isi respons selesai dibaca.
     const response = await fetch(`${getAIServiceUrl()}/chat`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: getAIServiceHeaders(),
+      redirect: "error",
       body: JSON.stringify({
         text,
         referenceDate,

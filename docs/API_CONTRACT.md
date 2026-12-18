@@ -127,7 +127,7 @@ Skema tabel database ada di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), dan strukt
   - **Cookie `accessToken`**: Memerlukan sesi login aktif (`authenticateToken`).
   - **Cookie `refreshToken`**: Khusus pembaruan sesi dan logout pada `/api/auth/*`.
   - **Cookie `accessToken` + role `owner`**: Memerlukan login dengan role `owner` (`authorizeRole('owner')`); role lain ditolak dengan `403`.
-  - **Header `X-API-Key` (Internal AI)**: Khusus komunikasi server-to-server dari AI Service ke endpoint tool Backend (`/api/chat/tools*`).
+  - **Header `X-API-Key` (Internal AI)** dipakai Backend saat memanggil AI Service dan oleh AI Service saat memanggil endpoint tool Backend (`/api/chat/tools*`). Kedua layanan memakai `AI_INTERNAL_API_KEY`.
   - **Internal**: Hanya diakses dari Backend (`apps/server`) ke AI Service (`apps/ai-service`).
 
 ### 1.3 Aturan Integrasi, Struktur & Keamanan
@@ -297,6 +297,8 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 ## 6. Spesifikasi AI Service Internal (`http://localhost:8000`)
 
 Kontrak internal antara **Backend (`apps/server`)** dan **AI Service (`apps/ai-service`)**. Endpoint `/health` dan `/classify` mengikuti implementasi aktual di `apps/ai-service/app/main.py`.
+
+Hanya `GET /health` yang publik. Endpoint lainnya membutuhkan header `X-API-Key`. Key yang hilang atau salah menghasilkan HTTP 401 (`UNAUTHORIZED`).
 
 ### 6.1 `GET /health` *(Aktif)*
 ```json
@@ -481,9 +483,10 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | Backend | AI ChatBot | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` | [ChatBot §5.3](../apps/server/src/services/ChatBot/docs/README.md#53-katalog--skema-tools) |
 | Backend | AI ChatBot | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` | [ChatBot §5.4](../apps/server/src/services/ChatBot/docs/README.md#54-eksekusi-read-tool) |
 | Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat) |
-| AI Service | AI Internal | `GET` | `/health` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
-| AI Service | AI Internal | `POST` | `/classify` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
-| AI Service | AI Internal | `POST` | `/chat` | Internal | `Rencana` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |
-| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Rencana` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+| AI Service | AI Internal | `GET` | `/health` | Publik | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
+| AI Service | AI Internal | `POST` | `/classify` | Header `X-API-Key` | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
+| AI Service | AI Internal | `POST` | `/extract` | Header `X-API-Key` | `Aktif` | [AI Worker](../apps/ai-service/docs/AI_WORKER.md) |
+| AI Service | AI Internal | `POST` | `/chat` | Header `X-API-Key` | `Aktif` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |
+| AI Service | AI Internal | `POST` | `/sentiment` | Header `X-API-Key` | `Aktif` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
 
 > Seluruh endpoint data Backend memakai middleware `authenticateToken`. Endpoint bertanda **+ role `owner`** juga memakai `authorizeRole('owner')`.
