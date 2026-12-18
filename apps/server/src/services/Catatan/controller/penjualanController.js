@@ -9,6 +9,7 @@ import {
 import { NotFoundError } from '../../../exceptions/index.js'
 import { parseDateOnly, validateDateRange } from '../../../utils/date.js'
 import { generatePenjualanId } from '../../../utils/idGenerator.js'
+import { buildPaginationMeta, resolvePagination } from '../utils/catatanQuery.js'
 import response from '../../../utils/response.js'
 
 export const addPemasukan = async (req, res) => {
@@ -33,8 +34,25 @@ export const addPemasukan = async (req, res) => {
 }
 
 export const getPemasukan = async (req, res) => {
-  const filter = req.validate ?? {}
+  const { page, limit, ...filter } = req.validate ?? {}
   validateDateRange(filter.startDate, filter.endDate)
+
+  const paging = resolvePagination({ page, limit })
+
+  if (paging) {
+    const [records, summary] = await Promise.all([
+      penjualanRepository.findAllPenjualan(filter, paging),
+      penjualanRepository.summarizePenjualan(filter),
+    ])
+    const total = summary._count._all
+
+    return response(res, 200, 'Daftar pemasukan berhasil diambil', {
+      totalPemasukan: summary._sum.totalTransaksi ?? 0,
+      totalTransaksi: total,
+      pemasukan: records.map(formatPenjualan),
+      pagination: buildPaginationMeta(paging, total),
+    })
+  }
 
   const records = await penjualanRepository.findAllPenjualan(filter)
   const totalPemasukan = records.reduce((sum, r) => sum + r.totalTransaksi, 0)
