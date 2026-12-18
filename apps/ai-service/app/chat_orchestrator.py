@@ -8,7 +8,10 @@ from app.schemas import (
     ChatRequest,
     ClassifyResponse,
 )
-
+from app.backend_client import get_recap
+from app.recap_formatter import format_recap
+from app.recap_worker import extract_recap
+from app.recap_intent_guard import should_route_to_recap
 
 def route_intent(classification: ClassifyResponse):
     intent = classification.intent
@@ -34,26 +37,46 @@ def route_intent(classification: ClassifyResponse):
             )
         )
 
-    # Sementara menunggu integrasi worker rekap
-    if intent == "rekap":
-        return ChatReplyResponse(
-            reply=(
-                "Fitur rekap melalui chatbot "
-                "belum tersedia saat ini."
-            )
-        )
-
     # Intent transaksi dapat diteruskan ke Gemini
     return None
 
+def process_recap(req: ChatRequest):
+    extracted = extract_recap(
+        req.text,
+        req.referenceDate,
+    )
 
+    if extracted["status"] == "needs_clarification":
+        return ChatReplyResponse(
+            reply=(
+                extracted["reply"]
+                + " Mohon kirim kembali pertanyaan secara lengkap."
+            )
+        ).model_dump()
 
+    result = get_recap(
+        extracted["arguments"]
+    )
+
+    return ChatReplyResponse(
+        reply=format_recap(result)
+    ).model_dump()
 
 def process_transaction(req: ChatRequest, classification: ClassifyResponse):
+    if should_route_to_recap(
+        text=req.text,
+        intent=classification.intent,
+        needs_confirmation=classification.perlu_konfirmasi,
+    ):
+        return process_recap(req)
+
     routed_reply = route_intent(classification)
 
     if routed_reply is not None:
         return routed_reply.model_dump()
+
+    if classification.intent == "rekap":
+        return process_recap(req)
 
     extracted = extract_transaction(
         req.text,
