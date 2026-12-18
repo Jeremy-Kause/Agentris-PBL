@@ -169,7 +169,7 @@ Jika berhasil, server akan merespons:
   "message": "Agentris API is running"
 }
 ```
-Untuk menguji endpoint lainnya (seperti register, login, menu, catatan, ulasan), kamu bisa mengimpor koleksi Postman di `postman/Agentris API.postman_collection.json` atau langsung menjalankan frontend di [apps/client/README.md](../client/README.md).
+Untuk menguji endpoint lainnya (seperti login, akun staf, menu, catatan, ulasan), kamu bisa mengimpor koleksi Postman di `postman/Agentris API.postman_collection.json` atau langsung menjalankan frontend di [apps/client/README.md](../client/README.md).
 
 ---
 
@@ -216,7 +216,7 @@ Untuk menguji endpoint lainnya (seperti register, login, menu, catatan, ulasan),
 | Error SSL (`The server does not support SSL connections`) | PostgreSQL lokal dipanggil dengan `?sslmode=require`. | Hapus `?sslmode=require` dari `DATABASE_URL_PRISMA` jika memakai PostgreSQL lokal tanpa SSL. |
 | `password authentication failed` atau `database "..." does not exist` | Username/password salah atau database belum dibuat. | Pastikan kredensial PostgreSQL benar dan jalankan `CREATE DATABASE agentris;` terlebih dahulu. |
 | Error `PrismaClient` tidak ditemukan / kolom tidak ada di database | Migrasi belum dijalankan atau Prisma Client belum di-generate. | Jalankan `npm run prisma:deploy` diikuti `npm run prisma:generate`. |
-| Error JWT (`secretOrPrivateKey must have a value`) saat login/register | `ACCESS_TOKEN_KEY` atau `REFRESH_TOKEN_KEY` di `.env` masih kosong. | Isi kedua variabel tersebut dengan string acak panjang lalu restart server. |
+| Error JWT (`secretOrPrivateKey must have a value`) saat login | `ACCESS_TOKEN_KEY` atau `REFRESH_TOKEN_KEY` di `.env` masih kosong. | Isi kedua variabel tersebut dengan string acak panjang lalu restart server. |
 | Error CORS atau cookie login tidak tersimpan di browser | `CLIENT_URL` tidak cocok dengan URL frontend atau `NODE_ENV=production` dipakai di HTTP lokal. | Set `CLIENT_URL=http://localhost:5173` (tanpa `/` di akhir) dan `NODE_ENV=development` saat pengembangan lokal. |
 
 ---
@@ -277,7 +277,7 @@ apps/server/
 │   │   ├── Dashboard/               # Ringkasan dashboard & riwayat
 │   │   ├── Menus/                   # Katalog menu
 │   │   ├── Ulasan/                  # Ulasan & sentimen pelanggan
-│   │   └── Users/                   # Akun pengguna (register & profil /auth/me)
+│   │   └── Users/                   # Akun pengguna (daftar & tambah akun staf, profil /auth/me)
 │   │
 │   ├── utils/
 │   │   ├── prisma.js                # Singleton PrismaClient dengan PrismaPg adapter
@@ -416,7 +416,7 @@ Spesifikasi lengkap setiap endpoint (parameter, validasi, contoh request/respons
 
 | Modul | Prefix Endpoint | Status | Dokumentasi |
 | :--- | :--- | :---: | :--- |
-| `Users` | `/api/auth/register`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](src/services/Users/docs/README.md) |
+| `Users` | `/api/users`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](src/services/Users/docs/README.md) |
 | `Authentication` | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `Aktif` | [services/Authentication/docs/README.md](src/services/Authentication/docs/README.md) |
 | `Menus` | `/api/menus` | `Aktif` | [services/Menus/docs/README.md](src/services/Menus/docs/README.md) |
 | `Catatan` | `/api/catatan`, `/api/penjualan`, `/api/pengeluaran` | `Aktif` | [services/Catatan/docs/README.md](src/services/Catatan/docs/README.md) |
@@ -424,7 +424,7 @@ Spesifikasi lengkap setiap endpoint (parameter, validasi, contoh request/respons
 | `Ulasan` | `/api/ulasan` | `Aktif` | [services/Ulasan/docs/README.md](src/services/Ulasan/docs/README.md) |
 | `ChatBot` | `/api/chat` | `Rencana` | [services/ChatBot/docs/README.md](src/services/ChatBot/docs/README.md) |
 
-Seluruh endpoint selain `/`, `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, dan `/api/auth/logout` memakai `authenticateToken`. Modul `ChatBot` masih berupa file kosong (rencana).
+Seluruh endpoint selain `/`, `/api/auth/login`, `/api/auth/refresh`, dan `/api/auth/logout` memakai `authenticateToken`. Modul `ChatBot` masih berupa file kosong (rencana).
 
 ### Health Check
 

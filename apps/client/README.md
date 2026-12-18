@@ -14,7 +14,7 @@ Pastikan tools berikut sudah terpasang sebelum menjalankan project:
 | **Node.js** | `>= 20.19.0` atau `>= 22.13.0` / `>= 24.0.0` *(disarankan LTS terbaru)* | Wajib untuk menjalankan **Vite 8** (`^20.19.0 \|\| >=22.12.0`) dan **ESLint 10** (`^20.19.0 \|\| ^22.13.0 \|\| >=24`). | `node -v` |
 | **npm** | `>= 10` | Package manager bawaan Node.js untuk menginstal dependensi dan menjalankan script. | `npm -v` |
 | **Browser Modern** | Chrome / Edge / Firefox / Safari versi terbaru | Untuk membuka dan menguji antarmuka aplikasi. | — |
-| **Backend Server (`apps/server`)** | Aktif di `http://localhost:3000` | Wajib berjalan agar fitur login, registrasi, dan seluruh halaman data berfungsi. Lihat panduan di [apps/server/README.md](../server/README.md). | Buka `http://localhost:3000/` |
+| **Backend Server (`apps/server`)** | Aktif di `http://localhost:3000` | Wajib berjalan agar fitur login dan seluruh halaman data berfungsi. Lihat panduan di [apps/server/README.md](../server/README.md). | Buka `http://localhost:3000/` |
 
 > **Catatan:** Jika belum memiliki Node.js, unduh versi LTS melalui [nodejs.org](https://nodejs.org/) (atau kelola versi lewat `nvm` / `nvm-windows` / `fnm`).
 
@@ -96,7 +96,7 @@ Sebelum membuka frontend, jalankan terlebih dahulu server backend di terminal te
 ### Langkah 6 — Verifikasi di browser
 1. Buka **`http://localhost:5173`** di browser.
 2. Kamu akan diarahkan ke halaman `/login`.
-3. Jika belum memiliki akun, buka **`/register`** (klik tautan daftar) untuk membuat akun baru, lalu masuk lewat **`/login`**.
+3. Masuk dengan akun pemilik yang dibuat lewat `npm run prisma:seed` di `apps/server` (lihat [README server](../server/README.md#langkah-4--buat-akun-pemilik)). Tidak ada halaman daftar: akun staf dibuat pemilik dari halaman **Kelola Akun** (`/akun`), yang dibuka lewat avatar di pojok kanan atas.
 4. Setelah login berhasil, kamu akan masuk ke halaman Dashboard (`/`) dan seluruh data akan dimuat dari backend.
 
 ---
@@ -141,11 +141,11 @@ Setiap kali menarik pembaruan terbaru dari Git:
 | Route | Halaman | Akses | Endpoint yang Dipakai |
 | :--- | :--- | :---: | :--- |
 | `/login` | Masuk akun | Guest | `POST /api/auth/login` |
-| `/register` | Daftar akun baru | Guest | `POST /api/auth/register` |
 | `/` | Dashboard | Login | `GET /api/catatan`, `GET /api/ulasan` *(agregasi dihitung di client)* |
 | `/catat` | Catatan pemasukan & pengeluaran | Login | `GET /api/menus`, `POST /api/penjualan`, `POST /api/pengeluaran` |
 | `/riwayat` | Riwayat (Per Nota / Per Item) | Login | `GET /api/catatan`, `PUT`/`DELETE /api/penjualan/:id`, `PUT`/`DELETE /api/pengeluaran/:id` |
 | `/menu` | Kelola menu | Khusus `owner` | `GET`/`POST /api/menus`, `PUT`/`DELETE /api/menus/:id` |
+| `/akun` | Kelola akun (daftar & tambah akun staf) | Khusus `owner` | `GET`/`POST /api/users` |
 | `/ulasan` | Ulasan pelanggan | Login *(hapus: `owner`)* | `GET`/`POST /api/ulasan`, `DELETE /api/ulasan/:id` |
 | *(global)* | ChatBot | Login | `POST /api/chat`, `POST /api/chat/confirm` *(backend masih rencana)* |
 
@@ -174,12 +174,12 @@ Peta seluruh endpoint ada di [docs/API_CONTRACT.md](../../docs/API_CONTRACT.md);
 ```text
 apps/client/
 ├── src/
-│   ├── apis/         # SATU-SATUNYA tempat Axios & request HTTP (axiosClient, authApi, menuApi, catatanApi, ulasanApi, chatApi)
-│   ├── components/   # auth, catatan, chatbot, common, dashboard, layout, menu, riwayat, ulasan, ui (shadcn)
+│   ├── apis/         # SATU-SATUNYA tempat Axios & request HTTP (axiosClient, authApi, userApi, menuApi, catatanApi, ulasanApi, chatApi)
+│   ├── components/   # akun, auth, catatan, chatbot, common, dashboard, layout, menu, riwayat, ulasan, ui (shadcn)
 │   ├── context/      # AuthProvider
 │   ├── hooks/        # useRemoteData + hook data & halaman
 │   ├── lib/          # Utilitas teknis ringan (utils / cn, authConfig)
-│   ├── pages/        # Dashboard, Catatan, Riwayat, Menu, Ulasan, Login, Registration, NotFound
+│   ├── pages/        # Dashboard, Catatan, Riwayat, Menu, Akun, Ulasan, Login, NotFound
 │   ├── utils/        # channels, reviews, constants, date, periodFilter, transactionStats, formatRupiah, dll.
 │   ├── App.jsx       # Definisi route & route guard
 │   ├── index.css     # Konfigurasi Tailwind CSS v4 & tema
