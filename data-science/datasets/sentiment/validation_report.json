@@ -1,0 +1,201 @@
+{
+  "version": "V6-clear-polarity",
+  "total_rows": 1096,
+  "development_rows": 1006,
+  "splits": {
+    "train": {
+      "rows": 892,
+      "labels": {
+        "positif": 446,
+        "negatif": 446
+      },
+      "sources": {
+        "synthetic": 800,
+        "public_smsa": 92
+      },
+      "menu_mentions": {
+        "positif": 303,
+        "negatif": 281
+      }
+    },
+    "validation": {
+      "rows": 58,
+      "labels": {
+        "negatif": 29,
+        "positif": 29
+      },
+      "sources": {
+        "public_smsa": 58
+      },
+      "menu_mentions": {
+        "negatif": 2,
+        "positif": 1
+      }
+    },
+    "test": {
+      "rows": 56,
+      "labels": {
+        "positif": 28,
+        "negatif": 28
+      },
+      "sources": {
+        "public_smsa": 56
+      },
+      "menu_mentions": {
+        "positif": 2,
+        "negatif": 1
+      }
+    },
+    "external_test": {
+      "rows": 50,
+      "labels": {
+        "positif": 49,
+        "negatif": 1
+      },
+      "sources": {
+        "gofood": 7,
+        "google_maps": 43
+      },
+      "menu_mentions": {
+        "positif": 20
+      }
+    },
+    "challenge_test": {
+      "rows": 40,
+      "labels": {
+        "negatif": 20,
+        "positif": 20
+      },
+      "sources": {
+        "synthetic_challenge": 40
+      },
+      "menu_mentions": {
+        "negatif": 2,
+        "positif": 2
+      }
+    }
+  },
+  "duplicate_id": 0,
+  "duplicate_normalized_text": 0,
+  "group_ids_crossing_splits": 0,
+  "missing_text": 0,
+  "valid_labels": true,
+  "schema_consistent": true,
+  "public_provenance_consistent": true,
+  "public_provenance_counts": {
+    "train": {
+      "excerpt": 73,
+      "full": 19
+    },
+    "validation": {
+      "full": 58
+    },
+    "test": {
+      "full": 56
+    }
+  },
+  "similarity": {
+    "method": "TF-IDF character ngrams 2–5; sublinear TF; NFKC lowercase non-word to spaces",
+    "threshold": 0.88,
+    "max_cross_split": 0.5214349627494812,
+    "pass": true,
+    "pairs": [
+      {
+        "splits": [
+          "train",
+          "validation"
+        ],
+        "max": 0.5080017447471619
+      },
+      {
+        "splits": [
+          "train",
+          "test"
+        ],
+        "max": 0.4930415153503418
+      },
+      {
+        "splits": [
+          "train",
+          "external_test"
+        ],
+        "max": 0.3751309812068939
+      },
+      {
+        "splits": [
+          "train",
+          "challenge_test"
+        ],
+        "max": 0.4581795930862427
+      },
+      {
+        "splits": [
+          "validation",
+          "test"
+        ],
+        "max": 0.5214349627494812
+      },
+      {
+        "splits": [
+          "validation",
+          "external_test"
+        ],
+        "max": 0.2599157989025116
+      },
+      {
+        "splits": [
+          "validation",
+          "challenge_test"
+        ],
+        "max": 0.20524455606937408
+      },
+      {
+        "splits": [
+          "test",
+          "external_test"
+        ],
+        "max": 0.26457101106643677
+      },
+      {
+        "splits": [
+          "test",
+          "challenge_test"
+        ],
+        "max": 0.202844500541687
+      },
+      {
+        "splits": [
+          "external_test",
+          "challenge_test"
+        ],
+        "max": 0.2060249000787735
+      }
+    ]
+  },
+  "review_actions": {
+    "revise_synthetic": 17,
+    "exclude_public": 202,
+    "add_public": 8
+  },
+  "input_sha256": {
+    "sentiment_train.csv": "c559f7be7d4b9e60900f8aef8cea812ddd594eb99d5b6fd83d05a9136a021607",
+    "sentiment_validation.csv": "4349e4713d44f544778a254fbc62ae3a97ac525e28cdecb1b21175a6ddc7af2a",
+    "sentiment_test.csv": "aff607959f3d0aa58eb09d46d21264eeaab4b25771cab6127979133873aee5f9",
+    "sentiment_external_test.csv": "efffe820b4213b682f368d995c5670916f9767ab3568e89fc874111ce309ef34",
+    "sentiment_challenge_test.csv": "8f9c50e141b58e6d23cf64b49121e7499a7d9b56812ce3d0c780ba9e8eda4442"
+  },
+  "output_sha256": {
+    "sentiment_train.csv": "ec814aecdf35556fbf12c45d0623f92cf7b00983b724a88be8a832591829513e",
+    "sentiment_validation.csv": "a778a8aa599522d10484b11fb97182256b948143a2c05a0c9dd615cf4027acae",
+    "sentiment_test.csv": "adc660756556fd8137204bfe261f7b4037ce91f3bd5a712ea4929395e100a267",
+    "sentiment_external_test.csv": "efffe820b4213b682f368d995c5670916f9767ab3568e89fc874111ce309ef34",
+    "sentiment_challenge_test.csv": "8f9c50e141b58e6d23cf64b49121e7499a7d9b56812ce3d0c780ba9e8eda4442"
+  },
+  "limitations": [
+    "Conservative selection and targeted synthetic edits, not independent double annotation of every record.",
+    "Evaluation subsets are smaller and easier; no comparison of raw accuracy against V5 without using the same test set.",
+    "Training synthetic fraction increased; use source-based baseline and grouped cross-validation.",
+    "Actual and challenge sets unchanged; may include mixed but dominant sentiment.",
+    "No model trained; source rights not reverified."
+  ]
+}

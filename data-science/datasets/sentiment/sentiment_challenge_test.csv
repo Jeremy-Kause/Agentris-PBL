@@ -1,0 +1,41 @@
+id,text,sentiment,source,rating,group_id,split
+CHL-031,"Dagingnya seret banget sampai susah dikunyah, sisanya kubawa pulang.",negatif,synthetic_challenge,,CHL-031,challenge_test
+CHL-034,"Jam makan siang kok pilihan menunya tinggal satu, akhirnya batal beli.",negatif,synthetic_challenge,,CHL-034,challenge_test
+CHL-002,Nggak nemu alasan buat komplain; dari masuk sampai pulang semuanya beres.,positif,synthetic_challenge,,CHL-002,challenge_test
+CHL-011,"Tempatnya sederhana, bukan yang mewah, tapi justru berasa makan di rumah.",positif,synthetic_challenge,,CHL-011,challenge_test
+CHL-029,"Boleh jadi murah, tapi gak sepadan kalau mesti antre selama itu.",negatif,synthetic_challenge,,CHL-029,challenge_test
+CHL-036,"Dudu rasa sing tak karepke, gurih ora, pedes malah kelewihan.",negatif,synthetic_challenge,,CHL-036,challenge_test
+CHL-035,"Makanan pertama datang jauh sebelum makanan teman, jadinya makan sendiri-sendiri.",negatif,synthetic_challenge,,CHL-035,challenge_test
+CHL-024,"Pesen sambal dipisah, lha kok dicampur kabeh, ora iso dipangan anakku.",negatif,synthetic_challenge,,CHL-024,challenge_test
+CHL-033,Minta nota malah disuruh hitung sendiri; kurang nyaman buat pelanggan.,negatif,synthetic_challenge,,CHL-033,challenge_test
+CHL-039,"Ramah memang, tapi permintaan sederhana sampai dua kali salah.",negatif,synthetic_challenge,,CHL-039,challenge_test
+CHL-003,"Sambelnya tidak bikin perut tersiksa, pedesnya cukup buat nambah selera.",positif,synthetic_challenge,,CHL-003,challenge_test
+CHL-030,"Porsi cukup dan tempat bagus, sayang pegawainya tidak menanggapi keluhan kami.",negatif,synthetic_challenge,,CHL-030,challenge_test
+CHL-005,"Menu yang kupilih habis, tapi masnya nawarin alternatif yang ternyata cocok banget.",positif,synthetic_challenge,,CHL-005,challenge_test
+CHL-012,"Waktu makan ramai, pesanan kami tetap diantar sesuai urutan.",positif,synthetic_challenge,,CHL-012,challenge_test
+CHL-010,"Piring kosong semua, anak-anak aja sampai minta nambah lauk.",positif,synthetic_challenge,,CHL-010,challenge_test
+CHL-001,"Kirain bakal kemahalan gara-gara bentuk mangkuknya beda, ternyata habis makan masih ada kembalian buat beli minum.",positif,synthetic_challenge,,CHL-001,challenge_test
+CHL-037,Nggak murah juga kalau tambahan sambal dan nasi baru dihitung di akhir.,negatif,synthetic_challenge,,CHL-037,challenge_test
+CHL-032,"Minumannya terlalu encer, rasa jeruknya hampir nggak terasa.",negatif,synthetic_challenge,,CHL-032,challenge_test
+CHL-026,"Foto di etalase menggoda, pas datang isinya beda jauh.",negatif,synthetic_challenge,,CHL-026,challenge_test
+CHL-015,"Ada sedikit antrean, tapi penjualnya informatif dan estimasinya tepat.",positif,synthetic_challenge,,CHL-015,challenge_test
+CHL-028,"Udah bayar tambahan lauk, tapi di bungkusannya nggak ada.",negatif,synthetic_challenge,,CHL-028,challenge_test
+CHL-025,"Dikasih menu pengganti tanpa ditanya, padahal ada bahan yang tidak saya makan.",negatif,synthetic_challenge,,CHL-025,challenge_test
+CHL-008,"Minta es sedikit dan sambal dipisah, dua-duanya beneran dituruti.",positif,synthetic_challenge,,CHL-008,challenge_test
+CHL-018,"Pesanan buat orang tua tanpa sambal tetap berbumbu, mereka suka.",positif,synthetic_challenge,,CHL-018,challenge_test
+CHL-016,"Tak pikir gorengannya bakal alot, lha kok lembut di bagian dalam.",positif,synthetic_challenge,,CHL-016,challenge_test
+CHL-022,"Bumbu kelihatannya medok, begitu dicicip yang kerasa cuma minyak.",negatif,synthetic_challenge,,CHL-022,challenge_test
+CHL-020,"Salah pilih menu sendiri, malah dibantu cari yang pas tanpa dimarahin.",positif,synthetic_challenge,,CHL-020,challenge_test
+CHL-040,"Bungkusnya rapi sih, sayang pas dibuka lauknya udah dingin dan keras.",negatif,synthetic_challenge,,CHL-040,challenge_test
+CHL-007,Baru kali ini bungkus makanan berkuah naik motor nggak bocor sedikit pun.,positif,synthetic_challenge,,CHL-007,challenge_test
+CHL-006,"Kukira porsinya kecil, eh kenyang sampai sore dong 😆",positif,synthetic_challenge,,CHL-006,challenge_test
+CHL-013,"Jajan siang tadi worth every rupiah, bakal repeat order.",positif,synthetic_challenge,,CHL-013,challenge_test
+CHL-027,"Tutup minumannya longgar, tas jadi basah sebelum sampai rumah.",negatif,synthetic_challenge,,CHL-027,challenge_test
+CHL-017,"Masih kepikiran kaldu yang tadi pagi, besok pengen sarapan lagi.",positif,synthetic_challenge,,CHL-017,challenge_test
+CHL-009,Nggak usah repot cari tempat sarapan lain kalau lagi lewat sini.,positif,synthetic_challenge,,CHL-009,challenge_test
+CHL-019,Tempat duduk sempit dikit tapi servisnya sigap dan makannya memuaskan.,positif,synthetic_challenge,,CHL-019,challenge_test
+CHL-014,"Gak terlalu manis, gak kelewat asin, pas di lidahku.",positif,synthetic_challenge,,CHL-014,challenge_test
+CHL-004,"Wes rong minggu mangan neng kene, rasane ajeg ora berubah.",positif,synthetic_challenge,,CHL-004,challenge_test
+CHL-038,"Kata teman jangan kelewatan tempat ini, menurutku malah lebih baik dilewatin.",negatif,synthetic_challenge,,CHL-038,challenge_test
+CHL-023,"Nggak bisa bilang puas sih, lauknya habis duluan sementara nasi masih banyak.",negatif,synthetic_challenge,,CHL-023,challenge_test
+CHL-021,"Katanya tinggal ambil, sampai lokasi malah belum mulai dimasak.",negatif,synthetic_challenge,,CHL-021,challenge_test

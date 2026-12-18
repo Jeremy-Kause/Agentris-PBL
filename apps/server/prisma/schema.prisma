@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @db.VarChar(20)
+  nama         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.Text
+  role         String   @default("owner") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  refreshTokens RefreshToken[]
+  penjualan     Penjualan[]
+  pengeluaran   Pengeluaran[]
+  chatLogs      ChatLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        BigInt    @id @default(autoincrement())
+  userId    String    @map("user_id") @db.VarChar(20)
+  tokenHash String    @unique @map("token_hash") @db.Text
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_refresh_tokens_user_id")
+  @@map("refresh_tokens")
+}
+
+model Menu {
+  idMenu    String   @id @map("id_menu") @db.VarChar(10)
+  kategori  String   @db.VarChar(50)
+  namaMenu  String   @unique @map("nama_menu") @db.VarChar(100)
+  harga     Int
+  gambarUrl String?  @map("gambar_url") @db.Text
+  aktif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  penjualanDetails PenjualanDetail[]
+
+  @@index([kategori], map: "idx_menus_kategori")
+  @@index([aktif], map: "idx_menus_aktif")
+  @@map("menus")
+}
+
+model Penjualan {
+  idTransaksi    String   @id @map("id_transaksi") @db.VarChar(20)
+  userId         String?  @map("user_id") @db.VarChar(20)
+  tanggal        DateTime @db.Date
+  sumberPesanan  String   @default("Umum") @map("sumber_pesanan") @db.VarChar(30)
+  totalTransaksi Int      @map("total_transaksi")
+  sumberData     String   @default("aplikasi") @map("sumber_data") @db.VarChar(20)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user    User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  details PenjualanDetail[]
+
+  @@index([tanggal], map: "idx_penjualan_tanggal")
+  @@index([sumberPesanan], map: "idx_penjualan_sumber_pesanan")
+  @@index([sumberData], map: "idx_penjualan_sumber_data")
+  @@map("penjualan")
+}
+
+model PenjualanDetail {
+  idDetail    String  @id @map("id_detail") @db.VarChar(30)
+  idTransaksi String  @map("id_transaksi") @db.VarChar(20)
+  idMenu      String? @map("id_menu") @db.VarChar(10)
+  namaMenu    String  @map("nama_menu") @db.VarChar(100)
+  jumlah      Int
+  hargaSatuan Int     @map("harga_satuan")
+  subtotal    Int
+
+  penjualan Penjualan @relation(fields: [idTransaksi], references: [idTransaksi], onDelete: Cascade)
+  menu      Menu?     @relation(fields: [idMenu], references: [idMenu], onDelete: SetNull)
+
+  @@index([idTransaksi], map: "idx_penjualan_detail_transaksi")
+  @@index([idMenu], map: "idx_penjualan_detail_menu")
+  @@map("penjualan_detail")
+}
+
+model Pengeluaran {
+  idPengeluaran String   @id @map("id_pengeluaran") @db.VarChar(20)
+  batchId       String?  @map("batch_id") @db.VarChar(36)
+  userId        String?  @map("user_id") @db.VarChar(20)
+  tanggal       DateTime @db.Date
+  namaItem      String   @map("nama_item") @db.VarChar(150)
+  kategori      String   @default("Umum") @db.VarChar(30)
+  keterangan    String?  @db.Text
+  total         Int
+  sumberData    String   @default("aplikasi") @map("sumber_data") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tanggal], map: "idx_pengeluaran_tanggal")
+  @@index([batchId], map: "idx_pengeluaran_batch_id")
+  @@index([kategori], map: "idx_pengeluaran_kategori")
+  @@index([sumberData], map: "idx_pengeluaran_sumber_data")
+  @@map("pengeluaran")
+}
+
+model ChatLog {
+  id               BigInt   @id @default(autoincrement())
+  actionId         String?  @unique @map("action_id") @db.VarChar(36)
+  userId           String   @map("user_id") @db.VarChar(20)
+  pesanUser        String   @map("pesan_user") @db.Text
+  intent           String?  @db.VarChar(30)
+  confidence       Float?   @db.Real
+  responseType     String   @default("reply") @map("response_type") @db.VarChar(20)
+  statusKonfirmasi String   @default("none") @map("status_konfirmasi") @db.VarChar(20)
+  draftPayload     Json?    @map("draft_payload") @db.JsonB
+  balasanAi        String   @map("balasan_ai") @db.Text
+  refTransaksiId   String?  @map("ref_transaksi_id") @db.VarChar(36)
+  status           String   @default("sukses") @db.VarChar(20)
+  kodeError        String?  @map("kode_error") @db.VarChar(30)
+  durasiMs         Int?     @map("durasi_ms")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_chat_logs_user_created")
+  @@index([actionId], map: "idx_chat_logs_action_id")
+  @@map("chat_logs")
+}
+
+model Ulasan {
+  idUlasan      String   @id @map("id_ulasan") @db.VarChar(20)
+  sumber        String   @default("manual") @db.VarChar(30)
+  namaPelanggan String?  @map("nama_pelanggan") @db.VarChar(100)
+  rating        Int?     @db.SmallInt
+  isiUlasan     String   @map("isi_ulasan") @db.Text
+  sentimen      String?  @db.VarChar(20)
+  confidence    Float?   @db.Real
+  tanggalUlasan DateTime @map("tanggal_ulasan") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([tanggalUlasan(sort: Desc)], map: "idx_ulasan_tanggal")
+  @@index([sentimen], map: "idx_ulasan_sentimen")
+  @@map("ulasan")
+}

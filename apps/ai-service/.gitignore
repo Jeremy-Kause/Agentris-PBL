@@ -1,0 +1,14 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+!.env.example
+
+# Artefak model aktif didistribusikan lewat GitHub Releases.
+models/**/*.joblib
+models/**/*.pkl
+
+# alat bantu
+.pytest_cache/
+.ipynb_checkpoints/

@@ -1,0 +1,89 @@
+id,text,intent,group_id,split
+SYN-PM-041,Hasil pesanan acara komunitas sudah masuk 315 ribu.,pemasukan,pm_pesanan_komunitas,validation
+SYN-PM-042,Buat penerimaan Rp315.000 dari order acara komunitas.,pemasukan,pm_pesanan_komunitas,validation
+SYN-PM-043,"Catet duit masuk 33rb, hasil tiga bungkus nasi uduk.",pemasukan,pm_penjualan_nasi_uduk,validation
+SYN-PM-044,"Tiga nasi uduk tadi menghasilkan 33.000, masukin ke kas.",pemasukan,pm_penjualan_nasi_uduk,validation
+SYN-PM-045,"Pesanan makan dibayar 50 ribu, kembaliannya 8 ribu. Catat yang masuk 42 ribu ya.",pemasukan,pm_penjualan_kembalian,validation
+SYN-PM-046,Masuk bersih 42rb dari pembayaran tamu tadi setelah kembalian.,pemasukan,pm_penjualan_kembalian,validation
+SYN-PM-047,"Cattt pemasukan 23rb, pembeli udh bayar makan.",pemasukan,pm_penerimaan_salah_ketik,validation
+SYN-PM-048,Tolong simpan pemasukn 23.000 dari pelanggan yang sudah bayar.,pemasukan,pm_penerimaan_salah_ketik,validation
+SYN-PM-049,"Onde-onde titipan tadi dibeli semua, dapat Rp40.000.",pemasukan,pm_penjualan_jajanan,validation
+SYN-PM-050,Masukkan uang masuk empat puluh ribu dari penjualan onde-onde.,pemasukan,pm_penjualan_jajanan,validation
+SYN-PG-041,Hari ini beli wadah kertas buat pesanan Rp57.000.,pengeluaran,pg_pesanan_wadah,validation
+SYN-PG-042,Uang keluar 57 ribu untuk kemasan kertas.,pengeluaran,pg_pesanan_wadah,validation
+SYN-PG-043,"Tempe buat stok penyetan dibayar 17rb, simpan catatannya.",pengeluaran,pg_belanja_tempe,validation
+SYN-PG-044,"Aku bayar 17000 buat tempe jualan, masukin biayanya.",pengeluaran,pg_belanja_tempe,validation
+SYN-PG-045,"Pulsa nomor warung habis Rp30.000, catat pengeluarannya.",pengeluaran,pg_topup_pulsa_toko,validation
+SYN-PG-046,Isi ulang pulsa khusus nomor usaha tiga puluh ribu.,pengeluaran,pg_topup_pulsa_toko,validation
+SYN-PG-047,Catetin ongkos cuci taplak meja warung Rp33.000.,pengeluaran,pg_cuci_taplak,validation
+SYN-PG-048,Keluar 33k buat laundry taplak warung tadi.,pengeluaran,pg_cuci_taplak,validation
+SYN-PG-049,Msukin pngluaran 16rb beli gulla buat stok minuman.,pengeluaran,pg_belanja_gula_typo,validation
+SYN-PG-050,Biaya gula dapur 16000 tadi tolong dicatet.,pengeluaran,pg_belanja_gula_typo,validation
+SYN-RK-041,"Untuk Jumat sampai Minggu kemarin, uang masuk dan uang keluar masing-masing berapa?",rekap,rk_rekap_akhir_pekan,validation
+SYN-RK-042,Tampilkan ringkasan transaksi akhir pekan kemarin.,rekap,rk_rekap_akhir_pekan,validation
+SYN-RK-043,Total penerimaan warung di Agustus berapa?,rekap,rk_pemasukan_agustus,validation
+SYN-RK-044,Aku butuh angka pemasukan khusus bulan Agustus.,rekap,rk_pemasukan_agustus,validation
+SYN-RK-045,Hitungkan selisih kas untuk dua hari sebelum hari ini.,rekap,rk_selisih_kemarin_lusa,validation
+SYN-RK-046,Aku perlu hasil uang masuk dikurangi belanja untuk kemarin dan kemarin lusa.,rekap,rk_selisih_kemarin_lusa,validation
+SYN-RK-047,Hari Jumat lalu transaksi penjualan ada berapa?,rekap,rk_rekap_jumat,validation
+SYN-RK-048,Butuh hitungan nota jual untuk Jumat kemarin.,rekap,rk_rekap_jumat,validation
+SYN-RK-049,Pngen liat selsh kas pekan lalu.,rekap,rk_selisih_salah_ketik,validation
+SYN-RK-050,Tunjukkin rekap selisih uang masuk dan keluar minggu kemarin.,rekap,rk_selisih_salah_ketik,validation
+SYN-LK-041,Bantu atur dua monitor di laptop.,di_luar_konteks,lk_layar_komputer,validation
+SYN-LK-042,Gimana supaya layar laptop bisa disambung ke monitor kedua?,di_luar_konteks,lk_layar_komputer,validation
+SYN-LK-043,Tolong bikin daftar persiapan nikah sederhana.,di_luar_konteks,lk_jadwal_nikah,validation
+SYN-LK-044,Buat susunan persiapan resepsi buat keluargaku.,di_luar_konteks,lk_jadwal_nikah,validation
+SYN-LK-045,Kasih kata-kata penyemangat buat ujian besok.,di_luar_konteks,lk_kutipan,validation
+SYN-LK-046,Carikan kalimat motivasi sebelum ujian.,di_luar_konteks,lk_kutipan,validation
+SYN-LK-047,Boleh hitung total kalori makananku hari ini?,di_luar_konteks,lk_kalori_pribadi,validation
+SYN-LK-048,Berapa kalori yang aku makan dari sarapan sampai malam?,di_luar_konteks,lk_kalori_pribadi,validation
+SYN-LK-049,"Gitar bru susah disetem, gmn caranya?",di_luar_konteks,lk_alat_musik_typo,validation
+SYN-LK-050,Cara nyetm gitar pakai tuner gimana?,di_luar_konteks,lk_alat_musik_typo,validation
+SYN-PM-333,"Warung sudah terima pembayaran singkong titipan yang laku tadi. Buatkan draf, uangnya belum kuhitung.",pemasukan,pm_v3_noamount_titip_singkong,validation
+SYN-PM-334,"Uang dari nasi untuk petugas piket sudah masuk laci. Belum sempat kucek berapa, simpan catatannya dulu.",pemasukan,pm_v3_noamount_sarapan_piket,validation
+SYN-PM-335,"Ada duit masuk dari kios sebelah buat pelunasan soto yang dititip, nominal belakangan ya.",pemasukan,pm_v3_noamount_penitipan,validation
+SYN-PM-336,Katering untuk acara senam sudah dibayar ke rekening usaha. Angkanya belum bisa kulihat.,pemasukan,pm_v3_noamount_cair_katering,validation
+SYN-PM-337,"Byran pembeli udh msuk rekening warung, blm tau persis jmlhnya. Bikin draf aja.",pemasukan,pm_v3_noamount_typo_transfer,validation
+SYN-PM-338,Distributor sambal memberi uang kembali Rp36.500 ke kasir setelah harga di notanya dikoreksi turun.,pemasukan,pm_v3_returnin_sambal,validation
+SYN-PM-339,Kas warung kembali bertambah 18 ribu. Pemasok kecap mengirim selisih dari tagihan yang terbayar lebih.,pemasukan,pm_v3_returnin_invoice_kecap,validation
+SYN-PM-340,Saudagar bumbu balik membawa Rp49.000 untuk warung karena nilai pembelian tadi salah hitung.,pemasukan,pm_v3_returnin_bumbu_tunai,validation
+SYN-PM-341,Dana 20k dari pemasok minuman sudah cair balik setelah transfer pertama kami kebanyakan.,pemasukan,pm_v3_returnin_stok_minuman,validation
+SYN-PM-342,"Rekening usaha dapat 71.000 dari distributor minyak yang sudah mengembalikan kelebihan bayar, tolong masukin.",pemasukan,pm_v3_returnin_tarikan_bank,validation
+SYN-PG-333,"Pembelian roti untuk warung sudah lunas, minta dibuatkan draf pengeluaran tanpa nominal dulu.",pengeluaran,pg_v3_noamount_belanja_roti,validation
+SYN-PG-334,"Bayaran kuli buat angkat peti es ke warung sudah keluar, nominalnya masih di nota.",pengeluaran,pg_v3_noamount_kuli,validation
+SYN-PG-335,"Sudah kasih upah bersih-bersih lapak buat semalam. Catetin biayanya dulu, angka nyusul.",pengeluaran,pg_v3_noamount_bersih_lapak,validation
+SYN-PG-336,Label menu yang baru dicetak udah kubayar. Tolong draf biayanya sambil aku ambil bukti.,pengeluaran,pg_v3_noamount_label,validation
+SYN-PG-337,"Pembayran stok bakwan udh keluar dr laci, nominalnya nanti. Tlong bikin draf pengluaran.",pengeluaran,pg_v3_noamount_typo,validation
+SYN-PG-338,Kas usaha ngirim Rp32.500 kembali ke pembeli yang dikasih pesanan orang lain.,pengeluaran,pg_v3_refundout_salah_penerima,validation
+SYN-PG-339,"Pelanggan salah pilih menu beku, pembayaran 84 ribunya sudah aku transfer balik.",pengeluaran,pg_v3_refundout_frozen,validation
+SYN-PG-340,Uang dari laci warung berkurang 22 ribu gara-gara pembeli minta refund setelah pesanan tertukar.,pengeluaran,pg_v3_refundout_tunjuk_laci,validation
+SYN-PG-341,"Pemesan batal sebelum hari acara, Rp200.000 uang mukanya sudah dikembalikan ke rekening pemesan.",pengeluaran,pg_v3_refundout_dp_waktu,validation
+SYN-PG-342,Aku sudah bayar balik 15k ke pelanggan karena botol minum pesanannya retak.,pengeluaran,pg_v3_refundout_botol,validation
+SYN-RK-333,Hitung total uang yang masuk dan biaya di catatan warung selama dua pekan terakhir Maret.,rekap,rk_v3_contrast_iuran,validation
+SYN-RK-334,Butuh selisih pemasukan dan belanja warung yang sudah masuk catatan untuk awal Agustus.,rekap,rk_v3_contrast_simpanan,validation
+SYN-RK-335,Tolong totalin rupiah yang keluar dari uang usaha selama tiga hari sebelum hari tutup kemarin.,rekap,rk_v3_contrast_pengeluaran_total,validation
+SYN-RK-336,Catatan rekening warung dari tanggal 12–16 ini total penerimaannya berapa?,rekap,rk_v3_contrast_priv_bulanan,validation
+SYN-RK-337,Gabungkan hitungan nota penjualan dan pengeluaran yang tersimpan selama satu bulan penuh.,rekap,rk_v3_contrast_kas_dana,validation
+SYN-RK-338,Berapa bedanya uang masuk dengan ongkos dari pembukuan gerobak pada Rabu sebelum libur?,rekap,rk_v3_contrast_selisih,validation
+SYN-RK-339,"Coba rangkum total kas keluar mulai Senin sampai hari pasar berikutnya, dari transaksi warung.",rekap,rk_v3_contrast_buku_cetak,validation
+SYN-RK-340,"Pak, hari Minggu lalu dari kas usaha sudah habis berapa rupiah berdasarkan catatan?",rekap,rk_v3_contrast_belanja_harian,validation
+SYN-RK-341,Can I see the total cash in and expenses recorded for kios ini dari tanggal 7–12?,rekap,rk_v3_contrast_masuk_mix,validation
+SYN-RK-342,Rkap jumlah transksi warung menjelang tutup Desember dong.,rekap,rk_v3_contrast_hitung_laporan,validation
+SYN-LK-365,"Berapa lima per enam ditambah seperempat, dalam pecahan biasa?",di_luar_konteks,lk_v3_math_pecahan_sama,validation
+SYN-LK-366,Berapa kali tujuh persembilan muat di empat belas perlima?,di_luar_konteks,lk_v3_math_pecahan_muatan,validation
+SYN-LK-367,Ubah 13/25 menjadi persen. Tunjukkan caranya buat latihan.,di_luar_konteks,lk_v3_math_persen_pecahan,validation
+SYN-LK-368,"Kalau 35 persen dari 80 dikurangi 10, berapa sisanya?",di_luar_konteks,lk_v3_math_persen_selisih,validation
+SYN-LK-369,Berapa x kalau 3x ditambah tujuh sama dengan dua puluh dua?,di_luar_konteks,lk_v3_math_persamaan,validation
+SYN-LK-370,Hitung brp hasil empat belas kali (tujuh dikurangi tiga).,di_luar_konteks,lk_v3_math_kurung,validation
+SYN-LK-371,Rekap total setoran serta penarikan dari pembukuan koperasi nelayan bulan ini.,di_luar_konteks,lk_v3_org_koperasi_pangan,validation
+SYN-LK-372,Mau lihat total dana masuk dan uang yang keluar dari kas kelompok teater sejak Agustus.,di_luar_konteks,lk_v3_org_kas_teater,validation
+SYN-LK-373,Pembayaran Rp173.000 buat konsumsi OSIS sudah keluar. Masukkan ke catatan kas mereka.,di_luar_konteks,lk_v3_org_osiskonsumsi,validation
+SYN-LK-374,Masukkan penerimaan Rp70.500 dari uang pendaftaran kompetisi ke kas klub bulu tangkis.,di_luar_konteks,lk_v3_org_klub_badak,validation
+SYN-LK-375,"Untuk yayasan panti, tolong hitung jumlah transaksi masuk dan keluar yang sudah tercatat minggu ini.",di_luar_konteks,lk_v3_org_yayasan,validation
+SYN-LK-376,Berapa selisih anggaran takmir dan belanja kegiatan Ramadan yang sudah dicatat?,di_luar_konteks,lk_v3_org_rapat_masjid,validation
+SYN-LK-377,Tetangga sudah membayar jasa les privatku Rp280.000. Simpan di buku uang pribadi.,di_luar_konteks,lk_v3_personal_tunai_ajar,validation
+SYN-LK-378,"Sepatu lamaku laku Rp138.000 di marketplace, tambahkan sebagai penerimaan tabungan pribadi.",di_luar_konteks,lk_v3_personal_jual_sepatu,validation
+SYN-LK-379,Catat Rp109.500 biaya tiket bus dari uang jajanku sendiri.,di_luar_konteks,lk_v3_personal_tiket_bus,validation
+SYN-LK-380,Masukin biaya periksa dokter gigi Rp245.000 ke pengeluaran keluarga.,di_luar_konteks,lk_v3_personal_dokter,validation
+SYN-LK-381,"THR rumah tangga masuk empat juta dari kantor istriku, tulis ke pembukuan keluarga.",di_luar_konteks,lk_v3_personal_pemasukan_insentif,validation
+SYN-LK-382,"39rb buat saldo kartu transportku sndiri, tolong msukin pengluaran pribadi.",di_luar_konteks,lk_v3_personal_salah_ketik,validation

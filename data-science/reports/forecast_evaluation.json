@@ -1,0 +1,533 @@
+{
+  "created_at": "2026-12-18T06:16:19+00:00",
+  "dataset": {
+    "source_file": "data-science/datasets/processed/penjualan_sintetis_clean.csv",
+    "menu_reference_file": "data-science/datasets/reference/referensi_menu.csv",
+    "sumber_data": "sintetis",
+    "menu_count": 23,
+    "full_date_range": [
+      "2026-08-01",
+      "2026-10-31"
+    ],
+    "full_panel_rows": 2116,
+    "warmup_days": 7,
+    "train_date_range": [
+      "2026-08-08",
+      "2026-10-03"
+    ],
+    "train_rows": 1311,
+    "test_date_range": [
+      "2026-10-04",
+      "2026-10-31"
+    ],
+    "test_days": 28,
+    "test_rows": 644,
+    "temporal_leakage_free": true,
+    "cv_folds": 5
+  },
+  "selection": {
+    "selected_model_key": "random_forest_mae",
+    "selected_model_label": "Random Forest Regressor (MAE)",
+    "beats_baseline_ma7": true,
+    "reason": "Random Forest Regressor (MAE) meraih CV TimeSeriesSplit MAE terendah di antara model ML (0.9420 porsi) sekaligus mengalahkan Baseline MA-7 pada holdout uji 28 hari (MAE porsi bulat 0.8758 vs 0.9876, turun 11.3%, dan RMSE 1.2846 vs 1.3357).",
+    "selected_metrics": {
+      "cv_mae_int": 0.942,
+      "test_mae_int": 0.8758,
+      "test_mae_raw": 0.9143,
+      "test_rmse_raw": 1.2846,
+      "test_wape": 0.6998,
+      "within_1_portion": 0.8339,
+      "within_2_portions": 0.941,
+      "baseline_ma7_test_mae_int": 0.9876,
+      "baseline_ma7_test_mae_raw": 0.9894,
+      "mae_improvement_vs_ma7_pct": 11.32
+    }
+  },
+  "model_comparison": [
+    {
+      "key": "baseline_ma7",
+      "label": "Baseline Moving Average 7 Hari (MA-7)",
+      "kind": "baseline",
+      "cv_mae_int": 0.9459,
+      "cv_mae_raw": 0.9768,
+      "mae_int": 0.9876,
+      "mae_raw": 0.9894,
+      "rmse_raw": 1.3357,
+      "wape": 0.7891,
+      "mape_nonzero": 0.5745,
+      "within_1_portion": 0.778,
+      "within_2_portions": 0.941,
+      "r2_raw": 0.2956
+    },
+    {
+      "key": "baseline_ma14",
+      "label": "Baseline Moving Average 14 Hari (MA-14)",
+      "kind": "baseline",
+      "cv_mae_int": 0.97,
+      "cv_mae_raw": 0.9765,
+      "mae_int": 0.9457,
+      "mae_raw": 0.965,
+      "rmse_raw": 1.2897,
+      "wape": 0.7556,
+      "mape_nonzero": 0.529,
+      "within_1_portion": 0.8043,
+      "within_2_portions": 0.9425,
+      "r2_raw": 0.3433
+    },
+    {
+      "key": "baseline_ma28",
+      "label": "Baseline Moving Average 28 Hari (MA-28)",
+      "kind": "baseline",
+      "cv_mae_int": 0.9449,
+      "cv_mae_raw": 0.9593,
+      "mae_int": 0.9519,
+      "mae_raw": 0.9628,
+      "rmse_raw": 1.2948,
+      "wape": 0.7605,
+      "mape_nonzero": 0.4714,
+      "within_1_portion": 0.8121,
+      "within_2_portions": 0.9425,
+      "r2_raw": 0.3382
+    },
+    {
+      "key": "baseline_expanding_mean",
+      "label": "Baseline Expanding Mean",
+      "kind": "baseline",
+      "cv_mae_int": 0.9449,
+      "cv_mae_raw": 0.9546,
+      "mae_int": 0.9534,
+      "mae_raw": 0.9516,
+      "rmse_raw": 1.2717,
+      "wape": 0.7618,
+      "mape_nonzero": 0.4321,
+      "within_1_portion": 0.8292,
+      "within_2_portions": 0.9534,
+      "r2_raw": 0.3615
+    },
+    {
+      "key": "ridge_regression",
+      "label": "Ridge Regression (alpha=10)",
+      "kind": "ml",
+      "cv_mae_int": 0.97,
+      "cv_mae_raw": 1.0003,
+      "mae_int": 0.9457,
+      "mae_raw": 0.9592,
+      "rmse_raw": 1.288,
+      "wape": 0.7556,
+      "mape_nonzero": 0.4312,
+      "within_1_portion": 0.8199,
+      "within_2_portions": 0.9488,
+      "r2_raw": 0.345
+    },
+    {
+      "key": "poisson_regressor",
+      "label": "Poisson Regressor (alpha=0.1)",
+      "kind": "ml",
+      "cv_mae_int": 0.9913,
+      "cv_mae_raw": 0.9948,
+      "mae_int": 0.9891,
+      "mae_raw": 0.9659,
+      "rmse_raw": 1.2915,
+      "wape": 0.7903,
+      "mape_nonzero": 0.3653,
+      "within_1_portion": 0.8323,
+      "within_2_portions": 0.9488,
+      "r2_raw": 0.3415
+    },
+    {
+      "key": "hgb_mae",
+      "label": "HistGradientBoosting (MAE)",
+      "kind": "ml",
+      "cv_mae_int": 0.9478,
+      "cv_mae_raw": 0.9527,
+      "mae_int": 0.8991,
+      "mae_raw": 0.9245,
+      "rmse_raw": 1.3255,
+      "wape": 0.7184,
+      "mape_nonzero": 0.4861,
+      "within_1_portion": 0.8292,
+      "within_2_portions": 0.9379,
+      "r2_raw": 0.3064
+    },
+    {
+      "key": "random_forest_mae",
+      "label": "Random Forest Regressor (MAE)",
+      "kind": "ml",
+      "cv_mae_int": 0.942,
+      "cv_mae_raw": 0.9474,
+      "mae_int": 0.8758,
+      "mae_raw": 0.9143,
+      "rmse_raw": 1.2846,
+      "wape": 0.6998,
+      "mape_nonzero": 0.471,
+      "within_1_portion": 0.8339,
+      "within_2_portions": 0.941,
+      "r2_raw": 0.3486
+    }
+  ],
+  "feature_ablation": {
+    "architecture": "Random Forest Regressor (MAE)",
+    "stages": [
+      {
+        "stage": "1. Menu & harga saja (tanpa fitur waktu)",
+        "feature_count": 3,
+        "cv_mae_int": 0.9507,
+        "mae_int": 0.8727,
+        "mae_raw": 0.8846,
+        "rmse_raw": 1.3224,
+        "wape": 0.6973,
+        "mape_nonzero": 0.485,
+        "within_1_portion": 0.8292,
+        "within_2_portions": 0.9317,
+        "r2_raw": 0.3096
+      },
+      {
+        "stage": "2. + Kalender & akhir pekan",
+        "feature_count": 10,
+        "cv_mae_int": 0.9807,
+        "mae_int": 0.8665,
+        "mae_raw": 0.8837,
+        "rmse_raw": 1.3141,
+        "wape": 0.6923,
+        "mape_nonzero": 0.4913,
+        "within_1_portion": 0.8245,
+        "within_2_portions": 0.9332,
+        "r2_raw": 0.3183
+      },
+      {
+        "stage": "3. + Flag libur nasional & libur kampus",
+        "feature_count": 12,
+        "cv_mae_int": 0.9778,
+        "mae_int": 0.8649,
+        "mae_raw": 0.8862,
+        "rmse_raw": 1.3132,
+        "wape": 0.6911,
+        "mape_nonzero": 0.4909,
+        "within_1_portion": 0.823,
+        "within_2_portions": 0.9332,
+        "r2_raw": 0.3191
+      },
+      {
+        "stage": "4. + Lag 1 & 7 hari",
+        "feature_count": 14,
+        "cv_mae_int": 0.9778,
+        "mae_int": 0.8727,
+        "mae_raw": 0.9029,
+        "rmse_raw": 1.3169,
+        "wape": 0.6973,
+        "mape_nonzero": 0.4841,
+        "within_1_portion": 0.837,
+        "within_2_portions": 0.9317,
+        "r2_raw": 0.3154
+      },
+      {
+        "stage": "5. + Rolling & expanding (fitur lengkap)",
+        "feature_count": 23,
+        "cv_mae_int": 0.942,
+        "mae_int": 0.8758,
+        "mae_raw": 0.9143,
+        "rmse_raw": 1.2846,
+        "wape": 0.6998,
+        "mape_nonzero": 0.471,
+        "within_1_portion": 0.8339,
+        "within_2_portions": 0.941,
+        "r2_raw": 0.3486
+      }
+    ]
+  },
+  "per_menu_evaluation": [
+    {
+      "menu_id": "M001",
+      "nama_menu": "Soto ayam",
+      "kategori": "Soto",
+      "actual_daily_mean": 3.68,
+      "ma7_pred_mean": 3.57,
+      "selected_pred_mean": 3.18,
+      "ma7_mae": 1.75,
+      "selected_mae": 1.5714,
+      "mae_delta": -0.1786
+    },
+    {
+      "menu_id": "M012",
+      "nama_menu": "Teh es",
+      "kategori": "Minuman",
+      "actual_daily_mean": 3.68,
+      "ma7_pred_mean": 3.79,
+      "selected_pred_mean": 3.29,
+      "ma7_mae": 2.0357,
+      "selected_mae": 2.1071,
+      "mae_delta": 0.0714
+    },
+    {
+      "menu_id": "M014",
+      "nama_menu": "Jeruk es",
+      "kategori": "Minuman",
+      "actual_daily_mean": 3.11,
+      "ma7_pred_mean": 3.32,
+      "selected_pred_mean": 3.0,
+      "ma7_mae": 1.8571,
+      "selected_mae": 1.5357,
+      "mae_delta": -0.3214
+    },
+    {
+      "menu_id": "M003",
+      "nama_menu": "Soto sapi",
+      "kategori": "Soto",
+      "actual_daily_mean": 2.18,
+      "ma7_pred_mean": 2.18,
+      "selected_pred_mean": 1.86,
+      "ma7_mae": 1.7857,
+      "selected_mae": 1.4643,
+      "mae_delta": -0.3214
+    },
+    {
+      "menu_id": "M009",
+      "nama_menu": "Pecel lele",
+      "kategori": "Penyetan",
+      "actual_daily_mean": 1.54,
+      "ma7_pred_mean": 1.68,
+      "selected_pred_mean": 1.14,
+      "ma7_mae": 1.5,
+      "selected_mae": 1.1071,
+      "mae_delta": -0.3929
+    },
+    {
+      "menu_id": "M011",
+      "nama_menu": "Nasi goreng telur",
+      "kategori": "Nasi Goreng",
+      "actual_daily_mean": 1.54,
+      "ma7_pred_mean": 1.5,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 1.0357,
+      "selected_mae": 1.0357,
+      "mae_delta": 0.0
+    },
+    {
+      "menu_id": "M005",
+      "nama_menu": "Soto ayam bungkus + nasi",
+      "kategori": "Soto",
+      "actual_daily_mean": 1.5,
+      "ma7_pred_mean": 1.5,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 1.2143,
+      "selected_mae": 1.0,
+      "mae_delta": -0.2143
+    },
+    {
+      "menu_id": "M013",
+      "nama_menu": "Teh panas",
+      "kategori": "Minuman",
+      "actual_daily_mean": 1.39,
+      "ma7_pred_mean": 1.39,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 1.0,
+      "selected_mae": 0.8929,
+      "mae_delta": -0.1071
+    },
+    {
+      "menu_id": "M002",
+      "nama_menu": "Soto ayam pisah",
+      "kategori": "Soto",
+      "actual_daily_mean": 1.25,
+      "ma7_pred_mean": 1.36,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 1.1071,
+      "selected_mae": 0.9643,
+      "mae_delta": -0.1429
+    },
+    {
+      "menu_id": "M008",
+      "nama_menu": "Ayam sambal",
+      "kategori": "Penyetan",
+      "actual_daily_mean": 1.25,
+      "ma7_pred_mean": 1.43,
+      "selected_pred_mean": 1.18,
+      "ma7_mae": 0.75,
+      "selected_mae": 0.7857,
+      "mae_delta": 0.0357
+    },
+    {
+      "menu_id": "M007",
+      "nama_menu": "Nila sambal",
+      "kategori": "Penyetan",
+      "actual_daily_mean": 1.04,
+      "ma7_pred_mean": 1.14,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 0.8214,
+      "selected_mae": 0.75,
+      "mae_delta": -0.0714
+    },
+    {
+      "menu_id": "M006",
+      "nama_menu": "Soto daging bungkus + nasi",
+      "kategori": "Soto",
+      "actual_daily_mean": 0.89,
+      "ma7_pred_mean": 1.0,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 0.8929,
+      "selected_mae": 0.6786,
+      "mae_delta": -0.2143
+    },
+    {
+      "menu_id": "M004",
+      "nama_menu": "Soto sapi pisah",
+      "kategori": "Soto",
+      "actual_daily_mean": 0.82,
+      "ma7_pred_mean": 0.89,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 0.7143,
+      "selected_mae": 0.6786,
+      "mae_delta": -0.0357
+    },
+    {
+      "menu_id": "M017",
+      "nama_menu": "Choco crunchy",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.68,
+      "ma7_pred_mean": 0.79,
+      "selected_pred_mean": 0.29,
+      "ma7_mae": 0.9643,
+      "selected_mae": 0.75,
+      "mae_delta": -0.2143
+    },
+    {
+      "menu_id": "M010",
+      "nama_menu": "Nasi goreng teri hijau",
+      "kategori": "Nasi Goreng",
+      "actual_daily_mean": 0.61,
+      "ma7_pred_mean": 0.54,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 0.6429,
+      "selected_mae": 0.8214,
+      "mae_delta": 0.1786
+    },
+    {
+      "menu_id": "M015",
+      "nama_menu": "Jeruk panas",
+      "kategori": "Minuman",
+      "actual_daily_mean": 0.57,
+      "ma7_pred_mean": 0.32,
+      "selected_pred_mean": 1.0,
+      "ma7_mae": 0.6786,
+      "selected_mae": 0.8571,
+      "mae_delta": 0.1786
+    },
+    {
+      "menu_id": "M016",
+      "nama_menu": "Keju",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.54,
+      "ma7_pred_mean": 0.54,
+      "selected_pred_mean": 0.21,
+      "ma7_mae": 0.6429,
+      "selected_mae": 0.5357,
+      "mae_delta": -0.1071
+    },
+    {
+      "menu_id": "M021",
+      "nama_menu": "Tiramisu",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.54,
+      "ma7_pred_mean": 0.71,
+      "selected_pred_mean": 0.21,
+      "ma7_mae": 0.6786,
+      "selected_mae": 0.6071,
+      "mae_delta": -0.0714
+    },
+    {
+      "menu_id": "M018",
+      "nama_menu": "Meses klasik",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.5,
+      "ma7_pred_mean": 0.54,
+      "selected_pred_mean": 0.5,
+      "ma7_mae": 0.5357,
+      "selected_mae": 0.4286,
+      "mae_delta": -0.1071
+    },
+    {
+      "menu_id": "M019",
+      "nama_menu": "Coklat kacang",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.43,
+      "ma7_pred_mean": 0.25,
+      "selected_pred_mean": 0.07,
+      "ma7_mae": 0.6071,
+      "selected_mae": 0.5,
+      "mae_delta": -0.1071
+    },
+    {
+      "menu_id": "M020",
+      "nama_menu": "Coklat strawberry",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.39,
+      "ma7_pred_mean": 0.39,
+      "selected_pred_mean": 0.11,
+      "ma7_mae": 0.5714,
+      "selected_mae": 0.4286,
+      "mae_delta": -0.1429
+    },
+    {
+      "menu_id": "M023",
+      "nama_menu": "Donat polos / gula halus",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.36,
+      "ma7_pred_mean": 0.11,
+      "selected_pred_mean": 0.14,
+      "ma7_mae": 0.4643,
+      "selected_mae": 0.3571,
+      "mae_delta": -0.1071
+    },
+    {
+      "menu_id": "M022",
+      "nama_menu": "Kacang halus",
+      "kategori": "Donat",
+      "actual_daily_mean": 0.32,
+      "ma7_pred_mean": 0.21,
+      "selected_pred_mean": 0.04,
+      "ma7_mae": 0.4643,
+      "selected_mae": 0.2857,
+      "mae_delta": -0.1786
+    }
+  ],
+  "sample_predictions": {
+    "2026-11-01": [
+      {
+        "menu_id": "M001",
+        "nama_menu": "Soto ayam",
+        "kategori": "Soto",
+        "prediksi_porsi": 4
+      },
+      {
+        "menu_id": "M012",
+        "nama_menu": "Teh es",
+        "kategori": "Minuman",
+        "prediksi_porsi": 4
+      },
+      {
+        "menu_id": "M014",
+        "nama_menu": "Jeruk es",
+        "kategori": "Minuman",
+        "prediksi_porsi": 3
+      },
+      {
+        "menu_id": "M003",
+        "nama_menu": "Soto sapi",
+        "kategori": "Soto",
+        "prediksi_porsi": 2
+      },
+      {
+        "menu_id": "M002",
+        "nama_menu": "Soto ayam pisah",
+        "kategori": "Soto",
+        "prediksi_porsi": 1
+      }
+    ]
+  },
+  "limitations": [
+    "Model dilatih memakai data penjualan sintetis Agustus-Oktober 2026 (92 hari) karena catatan penjualan primer UMKM dengan rincian menu belum mencakup rentang harian penuh; metrik evaluasi mencerminkan pola data simulasi.",
+    "Riwayat 92 hari belum mencakup musiman tahunan penuh seperti bulan Ramadan, libur lebaran, atau pergantian semester penuh.",
+    "Prediksi porsi harian belum menghitung kejadian mendadak seperti hujan deras, pesanan katering besar, atau warung tutup di luar jadwal.",
+    "Model perlu dilatih ulang setelah transaksi nyata tercatat rutin minimal 4-8 minggu penuh di database produksi."
+  ]
+}

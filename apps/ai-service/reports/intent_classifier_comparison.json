@@ -1,0 +1,75 @@
+{
+  "splits": {
+    "train": {
+      "rows": 608,
+      "sha256_lf": "96a20b73585911dd23f8f3d548eb3c17e29cc467c759cbc625d5543fe8746aea"
+    },
+    "validation": {
+      "rows": 88,
+      "sha256_lf": "482194c1a17952124898587e210ca8f5da294952fd02962e6939292f7e3ff25d"
+    },
+    "test": {
+      "rows": 144,
+      "sha256_lf": "d5c16105e13ec596012aca4e20cc398c07138ca1777c7c65f469478bcae5ecdd"
+    }
+  },
+  "train_rows_after_augmentation": 1444,
+  "seed": 42,
+  "C": 10,
+  "python": "3.13.2",
+  "scikit_learn": "1.9.1",
+  "results": {
+    "LogisticRegression": {
+      "validation": {
+        "correct": 83,
+        "accuracy": 0.9431818181818182,
+        "macro_f1": 0.941928754813864,
+        "f1_by_class": {
+          "di_luar_konteks": 0.9473684210526315,
+          "pemasukan": 0.8947368421052632,
+          "pengeluaran": 0.95,
+          "rekap": 0.975609756097561
+        }
+      },
+      "test": {
+        "correct": 138,
+        "accuracy": 0.9583333333333334,
+        "macro_f1": 0.9568793779320095,
+        "f1_by_class": {
+          "di_luar_konteks": 0.968421052631579,
+          "pemasukan": 0.9206349206349206,
+          "pengeluaran": 0.9538461538461539,
+          "rekap": 0.9846153846153847
+        }
+      },
+      "size_bytes": 1020684,
+      "median_cpu_ms_per_text": 1.17045
+    },
+    "LinearSVC": {
+      "validation": {
+        "correct": 82,
+        "accuracy": 0.9318181818181818,
+        "macro_f1": 0.9294624930054969,
+        "f1_by_class": {
+          "di_luar_konteks": 0.9473684210526315,
+          "pemasukan": 0.8717948717948718,
+          "pengeluaran": 0.9230769230769231,
+          "rekap": 0.975609756097561
+        }
+      },
+      "test": {
+        "correct": 141,
+        "accuracy": 0.9791666666666666,
+        "macro_f1": 0.9790348428453267,
+        "f1_by_class": {
+          "di_luar_konteks": 0.9791666666666666,
+          "pemasukan": 0.967741935483871,
+          "pengeluaran": 0.9846153846153847,
+          "rekap": 0.9846153846153847
+        }
+      },
+      "size_bytes": 1020553,
+      "median_cpu_ms_per_text": 1.79845
+    }
+  }
+}
