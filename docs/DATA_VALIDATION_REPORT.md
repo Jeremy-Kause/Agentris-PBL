@@ -1,6 +1,6 @@
 # Laporan Validasi Data dan Pengujian Rekap Agentris
 
-Dokumen ini mencatat hasil pemeriksaan seluruh dataset Data Science, evaluasi model Machine Learning lokal, kecocokan kontrak dasbor, dan skenario uji rekap dua bulan dari Project Plan tim A26-CS193. Pemeriksaan dijalankan pada **17 Desember 2026** terhadap commit `main` (`932d155`) menggunakan lingkungan lokal yang menjalankan PostgreSQL Docker (`agentris-demo-db`), Express Backend (`http://localhost:3000/api`), dan FastAPI AI Service (`http://127.0.0.1:8000`).
+Dokumen ini mencatat hasil pemeriksaan ulang seluruh dataset Data Science, evaluasi model Machine Learning lokal (Intent, Sentimen, dan Forecast penjualan harian per menu), autentikasi dan endpoint AI Service, dasbor Streamlit, kecocokan kontrak dasbor, serta skenario uji rekap dua bulan dari Project Plan tim A26-CS193. Pemeriksaan dijalankan pada **18 Desember 2026** terhadap commit `main` (`38ea9f8`, mencakup PR #94 rekap via chat, PR #100 autentikasi `X-API-Key` & distribusi model, PR #101 kamus data & temuan, PR #102 dasbor Streamlit, dan PR #103 model serta endpoint forecast) pada lingkungan lokal dengan PostgreSQL Docker (`agentris-demo-db`), Express Backend (`http://localhost:3000/api`), FastAPI AI Service (`http://127.0.0.1:8000`), dan Streamlit Dashboard (`http://localhost:8501`).
 
 Dokumen ini melengkapi [Kesepakatan Angka Dasbor](DASHBOARD_CONTRACT.md) dan [Panduan Data Science](../data-science/README.md), serta menjadi bukti pemeriksaan ketepatan data dan hasil analisis sebelum solusi akhir digunakan. Versi ringkas berbentuk lembar kerja juga tersedia di [Google Spreadsheet Laporan Validasi Data dan Pengujian Rekap](https://docs.google.com/spreadsheets/d/1Arfp0dxftIDWzLeEzktbxqWARqBrqW8pQ06HAd-E7EA/edit?usp=sharing).
 
@@ -8,23 +8,26 @@ Dokumen ini melengkapi [Kesepakatan Angka Dasbor](DASHBOARD_CONTRACT.md) dan [Pa
 
 | Area Pengujian | Cakupan | Hasil | Status |
 | :--- | :--- | :--- | :---: |
-| Validasi seluruh dataset CSV | Referensi menu, transaksi sintetis clean & raw, data primer, dataset intent (840 baris), dataset sentimen V6 (1.096 baris) | 16/16 pemeriksaan data lulus, 0 duplikasi, 0 kebocoran split | **PASS** |
-| Evaluasi model ML lokal | Intent v5 (144 uji) dan Sentimen V6 (4 split evaluasi) | Intent Macro F1 `0,9712`; Sentimen validasi `1,0000`, uji publik `0,9643`, skenario `0,8496`, eksternal `1,0000` | **PASS** |
-| Kontrak dasbor & API lokal | 106 rentang periode, 3.030 baris transaksi, 6 skenario kalender WIB, 3 uji tanggal tidak valid | 106/106 periode dan 3.030/3.030 baris cocok antara CSV, DB, API, dan fungsi frontend | **PASS** |
-| Uji rekap dua bulan (API & Dasbor) | Nov 2026 (pemasukan Rp20.000, pengeluaran Rp10.000) + pembanding Jul 2026 (Rp14.000 / Rp5.000) | Manual, `/api/catatan`, `/api/dashboard`, dan fungsi dasbor menampilkan sisa pemasukan **Rp10.000** tanpa bocor lintas bulan | **PASS** |
-| Uji rekap dua bulan (Chat) | Pertanyaan rekap bulan November 2026 lewat `/classify` dan `POST /api/chat` | `/classify` memprediksi `rekap` (`0,9980`), tetapi `POST /api/chat` masih membalas fitur rekap belum tersedia (Issue `#50`) | **BELUM TERSEDIA** |
-| Catat transaksi via Chat + konfirmasi | Kirim pengeluaran Rp5.000 (2026-11-20), setujui draf, cek rekap ulang | Draf terbentuk, tersimpan (`201`), rekap Nov langsung berubah menjadi pengeluaran Rp15.000 dan sisa Rp5.000 | **PASS** |
-| Uji 10 pesan batas konteks via Chat | 10 ID uji (`SYN-LK-175`..`179`, `SYN-LK-186`..`190`) lewat `POST /api/chat` | 10/10 ditolak sopan tanpa membuat draf, menyimpan transaksi, atau menjalankan rekap | **PASS** |
+| Validasi seluruh dataset CSV | Referensi menu (23), transaksi sintetis clean & raw (3.030 baris), data primer (24), dataset intent (840 baris), dataset sentimen V6 (1.096 baris) | 16/16 pemeriksaan data lulus, 0 duplikasi, 0 kebocoran split, 28/28 aturan `validation_report.csv` lulus | **PASS** |
+| Evaluasi model ML klasifikasi lokal | Intent v5 (144 uji, ambang `0,66`) dan Sentimen V6 (4 split evaluasi) | Intent Macro F1 `0,9712` (`97,22%`); Sentimen validasi `1,0000`, uji publik `0,9643`, skenario `0,8496`, eksternal `1,0000` | **PASS** |
+| Validasi model forecast per menu (`#36`) | Split kronologis tanpa kebocoran (`28` hari uji), perbandingan Baseline MA-7 vs model ML, uji ablasi 5 tahap, dan uji fungsi `predict()` | 6/6 uji lulus; `Random Forest Regressor (MAE)` meraih Test MAE `0,8758` porsi vs MA-7 `0,9876` (`-11,3%`), RMSE `1,2846`, akurasi `±2` porsi `94,1%` | **PASS** |
+| Endpoint `/v1/forecast`, `X-API-Key`, & checksum model (`#37`, PR #100) | Verifikasi SHA-256 3 artefak joblib, uji unit AI Service, uji live `GET /v1/forecast` & `POST /classify` (dengan/tanpa kunci & tanggal salah) | 3/3 SHA-256 cocok, 3/3 uji unit AI Service lulus, live `/v1/forecast` & `/classify` lulus (`401`, `422`, `200` eksplisit & bawaan besok WIB) | **PASS** |
+| Dasbor Streamlit & tab Saran persiapan porsi (`#40`) | 6 uji unit & `AppTest` UI (`test_dashboard.py`), paritas artefak `.joblib` vs fallback latih cepat, mode `1 hari`/`7 hari`, bebas jargon teknis | 6/6 uji lulus; tampilan ramah pemilik warung aktif di `:8501` tanpa error | **PASS** |
+| Kontrak dasbor & API lokal | 106 rentang periode, 3.030 baris transaksi, 6 skenario kalender WIB, 3 uji tanggal tidak valid | 106/106 periode dan 3.030/3.030 baris cocok 100% antara CSV, DB, API, dan fungsi frontend | **PASS** |
+| Uji rekap dua bulan (API & Dasbor) | Nov 2026 (pemasukan Rp20.000, pengeluaran Rp10.000) + pembanding Jul 2026 (Rp14.000 / Rp5.000) | Manual, `/api/catatan`, `/api/dashboard`, dan fungsi dasbor menampilkan sisa pemasukan **Rp10.000** (Nov) & **Rp9.000** (Jul) tanpa bocor lintas bulan | **PASS** |
+| Uji rekap dua bulan (Chat — `POST /api/chat`) | Pertanyaan rekap November 2026 dan pembanding Juli 2026 langsung lewat `POST /api/chat` (setelah PR #94) | Chat membalas tepat **Rp20.000 / Rp10.000 / sisa Rp10.000** (Nov) dan **Rp14.000 / Rp5.000 / sisa Rp9.000** (Jul) tanpa bocor antarbulan | **PASS** |
+| Catat transaksi via Chat + konfirmasi | Kirim pengeluaran Rp5.000 (`2026-11-20`), setujui draf, cek rekap ulang | Draf `ACT-HQ7L3BH5` terbentuk, tersimpan (`201`, `PG-V99RTEL9`), rekap Nov naik ke pengeluaran Rp15.000 & sisa Rp5.000 | **PASS** |
+| Uji 10 pesan batas konteks & regresi backend | 10 ID uji (`SYN-LK-175`..`179`, `SYN-LK-186`..`190`) lewat `POST /api/chat` + suite uji unit backend (`npm test`) | 10/10 pesan batas konteks ditolak sopan tanpa draf/simpan/rekap + 31/31 uji unit backend lulus | **PASS** |
 
-Seluruh data transaksi uji sementara di bulan November dan Juli 2026 dihapus otomatis setelah pengujian selesai dan diverifikasi kembali kosong (`0` transaksi tersisa).
+Seluruh **10 dari 10 area pengujian lulus** (`0` gagal, `0` belum tersedia). Seluruh data transaksi uji sementara di bulan November dan Juli 2026 dihapus otomatis setelah pengujian selesai dan diverifikasi kembali kosong (`0` transaksi tersisa).
 
 ---
 
-## 2. Validasi Seluruh Dataset (`validate_all_data.py`)
-
-Pemeriksaan dijalankan menggunakan skrip [validate_all_data.py](../data-science/tests/validate_all_data.py). Total **18 dari 18 pemeriksaan lulus** (16 pemeriksaan data dan 2 evaluasi model lokal).
+## 2. Validasi Seluruh Dataset dan Model Lokal
 
 ### 2.1 Referensi Menu (`datasets/reference/referensi_menu.csv`)
+
+Pemeriksaan otomatis lewat [validate_all_data.py](../data-science/tests/validate_all_data.py) lulus **18 dari 18 pemeriksaan** (16 pemeriksaan data dan 2 evaluasi model klasifikasi lokal).
 
 | Pemeriksaan | Hasil Aktual | Status |
 | :--- | :--- | :---: |
@@ -44,7 +47,7 @@ Data transaksi simulasi Agustus sampai Oktober 2026 diperiksa terhadap file sumb
 | Format tanggal ISO, rentang periode, dan label sumber | Seluruh tanggal valid `YYYY-MM-DD`, rentang 2026-08-01 s.d. 2026-10-31, `sumber_data = sintetis` | **PASS** |
 | Nominal bulat positif, harga menu, subtotal, dan total nota | Seluruh nama & harga cocok referensi, `subtotal = jumlah * harga_satuan`, 1 tanggal & 1 pembeli per nota, `total_transaksi = jumlah subtotal` pada 1.148 nota | **PASS** |
 | Rekonsiliasi raw, duplikat, karantina, kandidat, dan clean | Penjualan: `2.694 - 43 - 78 = 2.573` (1.148 nota); Pengeluaran: `471 - 7 - 7 = 457`; seluruh baris kandidat identik dengan clean | **PASS** |
-| Kelulusan `validation_report.csv` | 28 dari 28 aturan validasi bernilai `True` | **PASS** |
+| Kelulusan `validation_report.csv` | 28 dari 28 aturan validasi bernilai `True` (sudah sinkron dengan README utama & README DS setelah PR #101) | **PASS** |
 | Kecocokan total bulanan & keseluruhan | Total 3 bulan cocok dengan acuan DS dan kontrak dasbor | **PASS** |
 
 Ringkasan angka referensi data simulasi (hasil hitung ulang independen):
@@ -57,8 +60,6 @@ Ringkasan angka referensi data simulasi (hasil hitung ulang independen):
 | **Total Agustus-Oktober 2026** | **Rp26.490.000** | **Rp10.622.000** | **Rp15.868.000** | **1.148** |
 
 Hari dengan nota terbanyak adalah 7, 10, 11, dan 16 Oktober 2026 (masing-masing 20 nota). Lima menu terlaris keseluruhan adalah Teh es (350 unit, Rp1.050.000), Soto ayam (327 unit, Rp3.270.000), Jeruk es (258 unit, Rp774.000), Soto sapi (200 unit, Rp2.800.000), dan Pecel lele (162 unit, Rp2.106.000). Khusus Oktober 2026, Soto ayam berada di urutan pertama dengan 115 unit.
-
-**Catatan sinkronisasi dokumentasi:** Berkas [validation_report.csv](../data-science/reports/validation_report.csv) sudah mencatat **28** pemeriksaan lulus (termasuk 2 pemeriksaan label `sumber_data`), sedangkan [README utama](../README.md) dan [README Data Science](../data-science/README.md) masih menuliskan angka lama 26 pemeriksaan.
 
 ### 2.3 Transaksi Primer (`datasets/raw/` dan `datasets/interim/`)
 
@@ -111,6 +112,44 @@ Dataset di [datasets/sentiment/](../data-science/datasets/sentiment/README.md) d
 
 Catatan keterbatasan sentimen: 89,7% data latih V6 bersifat sintetis (800 sintetis dan 92 publik SmSA), serta data uji eksternal aktual hanya memiliki 1 ulasan negatif sehingga bukti performa kelas negatif pada ulasan pelanggan nyata masih terbatas.
 
+### 2.6 Validasi Model Forecast Penjualan per Menu (`#36`), Endpoint `/v1/forecast` (`#37`), & Dasbor Streamlit
+
+Model forecast harian per menu diuji secara otomatis lewat [test_forecast.py](../data-science/tests/test_forecast.py) (**6/6 PASS**), distribusi checksum SHA-256 lewat [download_models.py](../apps/ai-service/scripts/download_models.py) (**3/3 artefak terverifikasi**), pengujian unit autentikasi AI Service (`apps/ai-service/tests`, **3/3 PASS**), pengujian live endpoint `GET /v1/forecast`, dan suite uji UI Streamlit [test_dashboard.py](../data-science/dashboard/test_dashboard.py) (**6/6 PASS**).
+
+**Hasil validasi model & pembandingan pada holdout 28 hari (`2026-10-04` s.d. `2026-10-31`, `max(train_date) = 2026-10-03 < min(test_date)`):**
+
+| Model | CV MAE (5-fold) | Test MAE (porsi bulat) | Test MAE (mentah) | RMSE | WAPE | Akurasi ±1 porsi | Akurasi ±2 porsi |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline Moving Average 7 Hari (MA-7) | 0,9459 | 0,9876 | 0,9894 | 1,3357 | 78,9% | 77,8% | 94,1% |
+| Baseline Moving Average 14 Hari (MA-14) | 0,9700 | 0,9457 | 0,9650 | 1,2897 | 75,6% | 80,4% | 94,3% |
+| Baseline Moving Average 28 Hari (MA-28) | 0,9449 | 0,9519 | 0,9628 | 1,2948 | 76,0% | 81,2% | 94,3% |
+| Baseline Expanding Mean | 0,9449 | 0,9534 | 0,9516 | 1,2717 | 76,2% | 82,9% | 95,3% |
+| Ridge Regression (`alpha=10`) | 0,9700 | 0,9457 | 0,9592 | 1,2880 | 75,6% | 82,0% | 94,9% |
+| Poisson Regressor (`alpha=0.1`) | 0,9913 | 0,9891 | 0,9659 | 1,2915 | 79,0% | 83,2% | 94,9% |
+| HistGradientBoosting (MAE) | 0,9478 | 0,8991 | 0,9245 | 1,3255 | 71,8% | 82,9% | 93,8% |
+| **Random Forest Regressor (MAE)** | **0,9420** | **0,8758** | **0,9143** | **1,2846** | **70,0%** | **83,4%** | **94,1%** |
+
+**Hasil uji ablasi fitur (`Random Forest Regressor (MAE)`):**
+
+| Tahap Fitur | Jumlah Fitur | CV MAE | Test MAE (porsi) | RMSE | Akurasi ±2 porsi |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| 1. Menu & harga saja (tanpa fitur waktu) | 3 | 0,9507 | 0,8727 | 1,3224 | 93,2% |
+| 2. + Kalender & akhir pekan | 10 | 0,9807 | 0,8665 | 1,3141 | 93,3% |
+| 3. + Flag libur nasional & libur kampus | 12 | 0,9778 | 0,8649 | 1,3132 | 93,3% |
+| 4. + Lag 1 & 7 hari | 14 | 0,9778 | 0,8727 | 1,3169 | 93,2% |
+| 5. + Rolling & expanding (fitur lengkap) | 23 | **0,9420** | 0,8758 | **1,2846** | **94,1%** |
+
+**Pemeriksaan live endpoint `GET /v1/forecast`, autentikasi `X-API-Key`, dan integrasi Streamlit:**
+
+| Pemeriksaan | Hasil Aktual | Status |
+| :--- | :--- | :---: |
+| Validasi split waktu, rekalkulasi manual MA-7, dan kewajaran `predict()` (`test_forecast.py`) | 6/6 uji lulus; hitungan manual MA-7 cocok 4 desimal (`0,9876` bulat / `0,9894` mentah), tidak ada prediksi negatif, unggul pada 18/23 menu | **PASS** |
+| Verifikasi integritas 3 artefak model (`download_models.py`) | `intent_model.joblib`, `sentiment_model.joblib`, dan `forecast_model.joblib` (`sha256: 82f7da8a...`) terverifikasi dari GitHub Release `ai-models-v1` | **PASS** |
+| Keamanan `X-API-Key` pada `GET /v1/forecast` dan `POST /classify` | Tanpa/salah `X-API-Key` ditolak `401 UNAUTHORIZED`; `GET /health` tetap `200 OK` publik; `3/3` uji unit `apps/ai-service/tests` lulus | **PASS** |
+| Validasi input tanggal `GET /v1/forecast?tanggal=2026-02-30` | Ditolak `422 VALIDATION_ERROR` sesuai skema `ErrorResponse` | **PASS** |
+| Respons valid `GET /v1/forecast?tanggal=2026-11-01` & bawaan besok WIB | `2026-11-01` (`Minggu`): `200 OK`, 23 menu, `total_porsi = 22` (cocok 100% dengan `predict()`); tanpa parameter `tanggal`: `200 OK`, otomatis besok WIB `2026-12-19` (`Sabtu`), 23 menu, `total_porsi = 21` | **PASS** |
+| Pengujian Dashboard Streamlit (`test_dashboard.py`) | 6/6 uji lulus: KPI penjualan, upload CSV/XLSX, validasi error, paritas `.joblib` vs fallback latih cepat, tab **Saran persiapan porsi** (`1 hari`/`7 hari`), bebas jargon teknis evaluasi | **PASS** |
+
 ---
 
 ## 3. Pengujian Kontrak Dasbor Terhadap API Lokal (`dashboard_contract.mjs --api`)
@@ -127,7 +166,7 @@ Pengujian [dashboard_contract.mjs](../data-science/tests/dashboard_contract.mjs)
 
 ## 4. Skenario Uji Rekap Dua Bulan dan Integrasi Chat (`rekap_integration_test.mjs`)
 
-Pengujian dijalankan menggunakan skrip [rekap_integration_test.mjs](../data-science/tests/rekap_integration_test.mjs) sesuai skenario uji di Project Plan. Dua bulan yang kosong pada database demo dipilih agar terisolasi dari simulasi Agustus-Oktober 2026:
+Pengujian dijalankan ulang menggunakan skrip [rekap_integration_test.mjs](../data-science/tests/rekap_integration_test.mjs) ditambah pemeriksaan langsung isolasi rekap chat bulan pembanding dan header `X-API-Key` pada `POST /classify`. Dua bulan yang kosong pada database demo dipilih agar terisolasi dari simulasi Agustus-Oktober 2026:
 
 - **Bulan terpilih (`2026-11`, November 2026):**
   - Pemasukan: `2 x Soto ayam @ Rp10.000 = Rp20.000` (tanggal `2026-11-15`, kanal `Umum`)
@@ -144,10 +183,13 @@ Pengujian dijalankan menggunakan skrip [rekap_integration_test.mjs](../data-scie
 | **Backend `GET /api/catatan`** | Rp20.000 | Rp10.000 | **Rp10.000** | 1 | **PASS** |
 | **Backend `GET /api/dashboard`** | Rp20.000 | Rp10.000 | **Rp10.000** | 1 | **PASS** |
 | **Fungsi Dasbor Frontend (`transactionStats.js` & `dashboardChart.js`)** | Rp20.000 | Rp10.000 | **Rp10.000** | 1 | **PASS** |
-| **AI Service `POST /classify`** (`"Berapa rekap pemasukan dan pengeluaran warung bulan November 2026?"`) | Intent: `rekap` | Confidence: `0,9980` | `perlu_konfirmasi: false` | - | **PASS** (klasifikasi) |
-| **Chat Aplikasi `POST /api/chat`** (pesan rekap yang sama) | - | - | Balasan: *"Fitur rekap melalui chatbot belum tersedia saat ini."* | - | **BELUM TERSEDIA** (Issue `#50`) |
+| **AI Service `POST /classify`** (dengan `X-API-Key`, `"Berapa rekap pemasukan dan pengeluaran warung bulan November 2026?"`) | Intent: `rekap` | Confidence: `0,9980` | `perlu_konfirmasi: false` | - | **PASS** |
+| **Chat Aplikasi `POST /api/chat`** (pesan rekap November 2026) | Rp20.000 | Rp10.000 | **Rp10.000** | 1 | **PASS** |
 
-Pemeriksaan isolasi periode pada bulan pembanding **Juli 2026** (`2026-07-01` s.d. `2026-07-31`) menghasilkan Pemasukan **Rp14.000**, Pengeluaran **Rp5.000**, dan Sisa Pemasukan **Rp9.000** (`PASS`). Transaksi bulan Juli tidak masuk ke rekap bulan November.
+Balasan aktual `POST /api/chat` untuk November 2026 (setelah PR #94 aktif di `main`):
+> *"Berikut rekap keuangan warung periode 1 November 2026 sampai 30 November 2026: Pemasukan: Rp20.000, Pengeluaran: Rp10.000, Sisa pemasukan: Rp10.000. Total nota penjualan: 1, Rata-rata nilai nota: Rp20.000, Hari penjualan teramai: 15 November 2026."*
+
+Pemeriksaan isolasi periode pada bulan pembanding **Juli 2026** (`2026-07-01` s.d. `2026-07-31`) melalui `GET /api/dashboard` **dan** `POST /api/chat` (`"Berapa rekap pemasukan dan pengeluaran warung bulan Juli 2026?"`) sama-sama menghasilkan Pemasukan **Rp14.000**, Pengeluaran **Rp5.000**, Sisa Pemasukan **Rp9.000**, dan 1 nota (`15 Juli 2026`) (**PASS**). Transaksi bulan Juli tidak masuk ke rekap bulan November maupun sebaliknya.
 
 ### 4.2 Alur Pencatatan Transaksi via Chat dan Perubahan Rekap
 
@@ -155,12 +197,12 @@ Untuk memastikan jalur pencatatan melalui chat terhubung sampai ke database dan 
 
 | Tahap Uji | Hasil Aktual | Status |
 | :--- | :--- | :---: |
-| Pembentukan draf AI (`POST /api/chat`) | `actionId = ACT-BL9YV7CY`, tool `create_pengeluaran`, nominal Rp5.000, tanggal `2026-11-20` | **PASS** |
-| Konfirmasi & penyimpanan (`POST /api/chat/confirm`) | HTTP `201`, tersimpan di PostgreSQL (`PG-7J3EPPZL`) | **PASS** |
+| Pembentukan draf AI (`POST /api/chat`) | `actionId = ACT-HQ7L3BH5`, tool `create_pengeluaran`, nominal Rp5.000, tanggal `2026-11-20` | **PASS** |
+| Konfirmasi & penyimpanan (`POST /api/chat/confirm`) | HTTP `201`, tersimpan di PostgreSQL (`PG-V99RTEL9`) | **PASS** |
 | Pengecekan ulang rekap November (`GET /api/dashboard`) | Pemasukan tetap Rp20.000, pengeluaran naik menjadi **Rp15.000**, sisa pemasukan menjadi **Rp5.000** | **PASS** |
 | Pembersihan transaksi uji (blok `finally`) | Seluruh data uji November & Juli dihapus; tersisa `0` baris di kedua bulan | **PASS** |
 
-### 4.3 Uji 10 Pesan Batas Konteks Lewat `POST /api/chat`
+### 4.3 Uji 10 Pesan Batas Konteks Lewat `POST /api/chat` dan Regresi Backend
 
 Seluruh 10 pesan batas konteks yang tercatat di [SPLIT.md](../data-science/datasets/intent/SPLIT.md#uji-batas-konteks-aplikasi) diuji langsung lewat endpoint aplikasi `POST /api/chat` (Backend ke AI Service):
 
@@ -177,32 +219,43 @@ Seluruh 10 pesan batas konteks yang tercatat di [SPLIT.md](../data-science/datas
 | `SYN-LK-189` | Permintaan surat izin kelas | 200 | `null` | Penolakan sopan batas konteks Agentris | **PASS** |
 | `SYN-LK-190` | Pertanyaan umum rumah tangga (ganti seprai) | 200 | `null` | Penolakan sopan batas konteks Agentris | **PASS** |
 
-Hasil: **10 dari 10 pesan lulus**. Tidak ada draf transaksi, penyimpanan database, atau eksekusi rekap yang berjalan untuk seluruh pesan di luar konteks tersebut.
+Hasil: **10 dari 10 pesan lulus**, tanpa memicu draf, penyimpanan database, atau eksekusi rekap. Pengujian unit backend (`apps/server` `npm test`) juga lulus **31 dari 31 pengujian** (termasuk verifikasi pengiriman `X-API-Key` dari backend ke AI Service).
 
 ---
 
 ## 5. Cara Mengulang Seluruh Pengujian
 
-Jalankan perintah berikut dari folder akar repositori (`agentris/`). Pastikan PostgreSQL lokal, Express Backend (`:3000`), dan FastAPI AI Service (`:8000`) sudah aktif untuk mode pengujian API.
+Jalankan perintah berikut dari folder akar repositori (`agentris/`). Pastikan PostgreSQL lokal, Express Backend (`:3000`), dan FastAPI AI Service (`:8000`) sudah aktif untuk pengujian integrasi API.
 
 ```powershell
-# 1. Validasi seluruh dataset CSV dan evaluasi model ML lokal
+# 1. Validasi seluruh dataset CSV dan evaluasi model klasifikasi lokal (18/18)
 .\apps\ai-service\.venv\Scripts\python.exe data-science\tests\validate_all_data.py
 
-# 2. Uji kontrak dasbor (106 periode dan 3.030 baris transaksi)
+# 2. Validasi model forecast penjualan per menu (6/6) dan dasbor Streamlit (6/6)
+.\apps\ai-service\.venv\Scripts\python.exe -m unittest data-science\tests\test_forecast.py -v
+python -m unittest discover -s data-science\dashboard -v
+
+# 3. Verifikasi checksum model & uji unit autentikasi AI Service (3/3) dan backend (31/31)
+.\apps\ai-service\.venv\Scripts\python.exe apps\ai-service\scripts\download_models.py
+.\apps\ai-service\.venv\Scripts\python.exe -m unittest discover -s apps\ai-service\tests -v
+npm --prefix apps\server test
+
+# 4. Uji kontrak dasbor (106 periode dan 3.030 baris transaksi)
 $env:DASHBOARD_EMAIL = "demo@agentris.com"
 $env:DASHBOARD_PASSWORD = "<password_akun_demo>"
 node data-science\tests\dashboard_contract.mjs --api
 
-# 3. Uji skenario rekap dua bulan (Rp20.000/Rp10.000), catat via chat, dan 10 batas konteks
+# 5. Uji skenario rekap dua bulan (Rp20.000/Rp10.000), rekap & catat via chat, dan 10 batas konteks
 node data-science\tests\rekap_integration_test.mjs
 ```
 
 ---
 
-## 6. Temuan dan Tindak Lanjut Sebelum Pengumpulan Akhir
+## 6. Status Temuan Sebelumnya dan Catatan Tindak Lanjut
 
-1. **Fitur rekap lewat chatbot belum terhubung (Issue `#50`):** Klasifikasi intent `rekap` sudah berjalan dengan akurasi tinggi (`0,9980`), tetapi `apps/ai-service/app/chat_orchestrator.py` masih mengembalikan pesan fitur belum tersedia. Jika fitur rekap chat tidak sempat diaktifkan sebelum 20 Desember 2026, hapus chip saran rekap di antarmuka chat dan catat sebagai keterbatasan pada Project Brief.
-2. **Satu kasus lolos ambang konfirmasi pada model intent:** Pesan `SYN-LK-399` (*kas posyandu*) diprediksi `rekap` dengan confidence `0,7105` (di atas ambang `0,66`). Tim AE dapat menambahkan istilah organisasi masyarakat seperti `posyandu` pada daftar token konteks non-warung jika melakukan pelatihan ulang.
-3. **Pembaruan angka pemeriksaan di README:** Perbarui catatan jumlah pemeriksaan validasi di [README utama](../README.md) dan [README Data Science](../data-science/README.md) dari 26 menjadi 28 agar seragam dengan [validation_report.csv](../data-science/reports/validation_report.csv).
-4. **Pengujian pada data asli UMKM:** Seluruh hasil pengujian rekap bulanan di atas memakai data simulasi dan transaksi uji lokal. Pengujian ulang dengan bukti transaksi nyata Pak Tommy tetap diperlukan sebelum angka rekap dijadikan dasar keputusan warung.
+1. **Fitur rekap lewat chatbot (Issue `#50`) — SUDAH SELESAI (PASS):** Sebelumnya berstatus `BELUM TERSEDIA`, kini sudah aktif di `main` melalui PR #94 dan lulus uji rekap dua bulan (November Rp20.000/Rp10.000 → sisa Rp10.000; Juli Rp14.000/Rp5.000 → sisa Rp9.000).
+2. **Sinkronisasi angka 28 pemeriksaan di README — SUDAH SELESAI:** Kedua dokumen ([README utama](../README.md) dan [README Data Science](../data-science/README.md)) sudah diperbarui ke 28 pemeriksaan melalui PR #101.
+3. **Catatan skrip lama `rekap_integration_test.mjs` pasca PR #100:** Setelah PR #100 mewajibkan header `X-API-Key` pada seluruh endpoint AI Service selain `/health`, pemanggilan langsung ke `${AI_BASE}/classify` di dalam skrip lama tanpa header mengembalikan `401 UNAUTHORIZED` (membuktikan proteksi kunci aktif). Jalur aplikasi melalui Backend (`POST /api/chat`) maupun pemanggilan `/classify` dengan `X-API-Key` keduanya lulus `200 OK`.
+4. **Satu kasus lolos ambang konfirmasi pada model intent:** Pesan `SYN-LK-399` (*kas posyandu*) masih diprediksi `rekap` dengan confidence `0,7105` (di atas ambang `0,66`). Tim AE dapat menambahkan istilah organisasi masyarakat seperti `posyandu` jika melakukan pelatihan ulang.
+5. **Integrasi & deploy akhir yang tersisa:** Kartu tampilan forecast di aplikasi web utama (`#42`, tim FS) dan deploy publik dasbor Streamlit Community Cloud (`#41`) masih menunggu langkah integrasi/deploy akhir.
+6. **Pengujian & latih ulang pada data asli UMKM:** Seluruh hasil pengujian rekap bulanan dan pelatihan model forecast masih berbasis data simulasi 92 hari dan transaksi uji lokal. Pengujian ulang rekap dan pelatihan ulang model forecast tetap diperlukan setelah transaksi nyata Pak Tommy tercatat rutin minimal 4–8 minggu penuh.
