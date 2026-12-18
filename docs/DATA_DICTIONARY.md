@@ -1,6 +1,6 @@
 # Kamus data Agentris
 
-[Contoh memuat semua berkas dengan pandas](../README.md#memuat-data-dengan-pandas) · [Aturan API](../../docs/API_CONTRACT.md#L142) · [Rumus dasbor](../../docs/DASHBOARD_CONTRACT.md)
+[Contoh memuat semua berkas dengan pandas](../data-science/README.md#memuat-data-dengan-pandas) · [Aturan API](API_CONTRACT.md#13-aturan-integrasi-struktur--keamanan) · [Rumus dasbor](DASHBOARD_CONTRACT.md)
 
 Gunakan CSV di `processed` untuk menghitung rekap simulasi. Jangan gabungkan kembali data mentah, kandidat, atau karantina. Ketiganya memuat transaksi yang juga diperiksa selama pembersihan. Catatan primer Pak Tommy tetap terpisah karena tanggalnya belum lengkap.
 
@@ -10,7 +10,7 @@ Gunakan CSV di `processed` untuk menghitung rekap simulasi. Jangan gabungkan kem
 
 ## Daftar menu
 
-### [referensi_menu.csv](../datasets/reference/referensi_menu.csv)
+### [referensi_menu.csv](../data-science/datasets/reference/referensi_menu.csv)
 
 Primer dari daftar menu Pak Tommy · 2026-11-27 · 23 baris
 
@@ -25,7 +25,7 @@ Harga acuan untuk simulasi. Daftar ini tidak menunjukkan penjualan atau riwayat 
 
 ## Transaksi bersih
 
-### [pengeluaran_sintetis_clean.csv](../datasets/processed/pengeluaran_sintetis_clean.csv)
+### [pengeluaran_sintetis_clean.csv](../data-science/datasets/processed/pengeluaran_sintetis_clean.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 457 baris
 
@@ -39,7 +39,7 @@ Satu baris per belanja. Hanya biaya yang dicatat masuk rekap.
 | `total` | bilangan bulat | Nominal satu catatan | 11500 | Lebih dari nol |
 | `sumber_data` | teks | Asal transaksi | sintetis | sintetis |
 
-### [penjualan_sintetis_clean.csv](../datasets/processed/penjualan_sintetis_clean.csv)
+### [penjualan_sintetis_clean.csv](../data-science/datasets/processed/penjualan_sintetis_clean.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 2.573 baris
 
@@ -60,7 +60,7 @@ Satu baris per rincian menu. Jumlahkan subtotal atau ambil total sekali per nota
 
 ## Catatan awal
 
-### [transaksi_pengeluaran_primer_raw.csv](../datasets/raw/transaksi_pengeluaran_primer_raw.csv)
+### [transaksi_pengeluaran_primer_raw.csv](../data-science/datasets/raw/transaksi_pengeluaran_primer_raw.csv)
 
 Primer dari percakapan WhatsApp Pak Tommy dengan Meta AI · 2026-11-27 · 13 baris
 
@@ -73,7 +73,7 @@ Tanggal belanja tidak terlihat. Tim menafsirkan 13.5 sebagai Rp13.500 dan 24,5 s
 | `keterangan` | teks | Barang atau biaya yang dibayar | Lele | Teks bebas, tidak kosong |
 | `total` | teks | Nominal satu catatan | 28 | Ribuan dengan titik atau koma desimal |
 
-### [transaksi_pengeluaran_sintetis_raw.csv](../datasets/raw/transaksi_pengeluaran_sintetis_raw.csv)
+### [transaksi_pengeluaran_sintetis_raw.csv](../data-science/datasets/raw/transaksi_pengeluaran_sintetis_raw.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 471 baris
 
@@ -86,7 +86,7 @@ Masukan sebelum pembersihan. Ada duplikat dan nilai tidak lengkap. Jangan langsu
 | `keterangan` | teks | Barang atau biaya yang dibayar |  bumbu racik   | Nilai asli sebelum validasi, termasuk kesalahan penulisan, boleh kosong |
 | `total` | teks | Nominal satu catatan | 11500 | Nominal mentah, termasuk format Rp, titik atau rb. Periksa sebelum dijumlahkan, boleh kosong |
 
-### [transaksi_penjualan_primer_raw.csv](../datasets/raw/transaksi_penjualan_primer_raw.csv)
+### [transaksi_penjualan_primer_raw.csv](../data-science/datasets/raw/transaksi_penjualan_primer_raw.csv)
 
 Primer dari percakapan WhatsApp Pak Tommy dengan Meta AI · 2026-11-27 · 11 baris
 
@@ -100,7 +100,7 @@ Catatan 7 September tidak menyebut tahun atau rincian menu. Ejaan Shopee tidak m
 | `jenis_makanan` | teks | Menu pada baris nota | (kosong) | Kosong pada seluruh baris |
 | `total` | teks | Nominal satu catatan | 10.000 | Rupiah dengan titik pemisah ribuan |
 
-### [transaksi_penjualan_sintetis_raw_gabungan.csv](../datasets/raw/transaksi_penjualan_sintetis_raw_gabungan.csv)
+### [transaksi_penjualan_sintetis_raw_gabungan.csv](../data-science/datasets/raw/transaksi_penjualan_sintetis_raw_gabungan.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 2.694 baris
 
@@ -120,7 +120,7 @@ Masukan sebelum pembersihan. Ada duplikat dan nilai tidak lengkap. Jangan langsu
 
 ## Pemeriksaan dan pembersihan
 
-### [change_log.csv](../datasets/interim/change_log.csv)
+### [change_log.csv](../data-science/datasets/interim/change_log.csv)
 
 Audit data primer dan sintetis · 2026-11-27 · 463 baris
 
@@ -135,7 +135,7 @@ Satu ID dapat mengalami beberapa perubahan. Jumlah perubahan tidak sama dengan j
 | `sesudah` | teks | Nilai setelah perubahan | 40000 | Nilai kolom atau isi baris, boleh kosong |
 | `alasan` | teks | Dasar tindakan | Duplikat identik, satu salinan dipertahankan | Teks bebas, tidak kosong |
 
-### [pengeluaran_primer_review.csv](../datasets/interim/pengeluaran_primer_review.csv)
+### [pengeluaran_primer_review.csv](../data-science/datasets/interim/pengeluaran_primer_review.csv)
 
 Primer dari percakapan WhatsApp Pak Tommy dengan Meta AI · 2026-11-27 · 13 baris
 
@@ -151,7 +151,7 @@ Tanggal belanja tidak terlihat. Tim menafsirkan 13.5 sebagai Rp13.500 dan 24,5 s
 | `status_review` | teks | Hal yang perlu dikonfirmasi dengan pemilik | Perlu konfirmasi tanggal dan satuan ribuan | Catatan konfirmasi tanggal, nominal atau ejaan |
 | `sumber_data` | teks | Asal transaksi | primer | primer |
 
-### [pengeluaran_sintetis_candidate.csv](../datasets/interim/pengeluaran_sintetis_candidate.csv)
+### [pengeluaran_sintetis_candidate.csv](../data-science/datasets/interim/pengeluaran_sintetis_candidate.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 457 baris
 
@@ -165,7 +165,7 @@ Hasil sementara sebelum validasi. Isinya sama dengan versi bersih pada revisi in
 | `total` | bilangan bulat | Nominal satu catatan | 11500 | Lebih dari nol |
 | `sumber_data` | teks | Asal transaksi | sintetis | sintetis |
 
-### [pengeluaran_sintetis_karantina.csv](../datasets/interim/pengeluaran_sintetis_karantina.csv)
+### [pengeluaran_sintetis_karantina.csv](../data-science/datasets/interim/pengeluaran_sintetis_karantina.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 7 baris
 
@@ -178,7 +178,7 @@ Baris yang gagal pemeriksaan. Jangan masukkan ke rekap.
 | `keterangan` | teks | Barang atau biaya yang dibayar | Lele | Nilai asli sebelum validasi, termasuk kesalahan penulisan |
 | `total` | teks | Nominal satu catatan | -35000 | Nominal mentah, termasuk format Rp, titik atau rb. Periksa sebelum dijumlahkan, boleh kosong |
 
-### [penjualan_primer_review.csv](../datasets/interim/penjualan_primer_review.csv)
+### [penjualan_primer_review.csv](../data-science/datasets/interim/penjualan_primer_review.csv)
 
 Primer dari percakapan WhatsApp Pak Tommy dengan Meta AI · 2026-11-27 · 11 baris
 
@@ -195,7 +195,7 @@ Catatan 7 September tidak menyebut tahun atau rincian menu. Ejaan Shopee tidak m
 | `status_review` | teks | Hal yang perlu dikonfirmasi dengan pemilik | Perlu konfirmasi tanggal lengkap dan rincian… | Catatan konfirmasi tanggal, nominal atau ejaan |
 | `sumber_data` | teks | Asal transaksi | primer | primer |
 
-### [penjualan_sintetis_candidate.csv](../datasets/interim/penjualan_sintetis_candidate.csv)
+### [penjualan_sintetis_candidate.csv](../data-science/datasets/interim/penjualan_sintetis_candidate.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 2.573 baris
 
@@ -214,7 +214,7 @@ Hasil sementara sebelum validasi. Isinya sama dengan versi bersih pada revisi in
 | `total_transaksi` | bilangan bulat | Nilai seluruh nota, diulang pada setiap rincian | 13000 | Jumlah subtotal per ID nota |
 | `sumber_data` | teks | Asal transaksi | sintetis | sintetis |
 
-### [penjualan_sintetis_karantina.csv](../datasets/interim/penjualan_sintetis_karantina.csv)
+### [penjualan_sintetis_karantina.csv](../data-science/datasets/interim/penjualan_sintetis_karantina.csv)
 
 Sintetis dari simulasi tim · 2026-11-27 · 78 baris
 
@@ -232,7 +232,7 @@ Baris yang gagal pemeriksaan. Jangan masukkan ke rekap.
 | `id_detail` | teks | Kode baris dalam nota | PJ-00044-01 | Kode rincian dari sumber, belum tentu unik, boleh kosong |
 | `total_transaksi` | teks | Nilai seluruh nota, diulang pada setiap rincian | 16000 | Nominal mentah, termasuk format Rp, titik atau rb. Periksa sebelum dijumlahkan, boleh kosong |
 
-### [reject_log.csv](../datasets/interim/reject_log.csv)
+### [reject_log.csv](../data-science/datasets/interim/reject_log.csv)
 
 Audit transaksi sintetis · 2026-11-27 · 42 baris
 
@@ -246,9 +246,9 @@ Satu baris per ID yang ditolak. Satu nota dapat mencakup beberapa baris karantin
 
 ## Pesan untuk klasifikasi intent
 
-Tim menulis 840 pesan sintetis. Gunakan train untuk melatih, validation untuk memilih konfigurasi, dan test untuk evaluasi akhir. Variasi saat pelatihan tidak menambah baris CSV. [Pedoman label](../datasets/intent/README.md) dan [pembagian skenario](../datasets/intent/SPLIT.md).
+Tim menulis 840 pesan sintetis. Gunakan train untuk melatih, validation untuk memilih konfigurasi, dan test untuk evaluasi akhir. Variasi saat pelatihan tidak menambah baris CSV. [Pedoman label](../data-science/datasets/intent/README.md) dan [pembagian skenario](../data-science/datasets/intent/SPLIT.md).
 
-### [intent_test.csv](../datasets/intent/intent_test.csv)
+### [intent_test.csv](../data-science/datasets/intent/intent_test.csv)
 
 Pesan sintetis buatan tim · 2026-11-28 · 144 baris
 
@@ -262,7 +262,7 @@ Skenario uji terpisah dari pelatihan. Hasil belum mewakili percakapan nyata.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | pm_v2_sesi_teras | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | test | test |
 
-### [intent_train.csv](../datasets/intent/intent_train.csv)
+### [intent_train.csv](../data-science/datasets/intent/intent_train.csv)
 
 Pesan sintetis buatan tim · 2026-11-28 · 608 baris
 
@@ -276,7 +276,7 @@ Contoh latih dapat berbagi skenario. Bahasa pengguna dapat berbeda.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | pm_soto_tunai | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | train | train |
 
-### [intent_validation.csv](../datasets/intent/intent_validation.csv)
+### [intent_validation.csv](../data-science/datasets/intent/intent_validation.csv)
 
 Pesan sintetis buatan tim · 2026-11-28 · 88 baris
 
@@ -292,9 +292,9 @@ Untuk memilih konfigurasi. Jangan gunakan untuk melaporkan hasil uji akhir.
 
 ## Ulasan dan peninjauan label
 
-Lima CSV sentimen berisi 1.096 baris. Skrip pelatihan v6 menambahkan 24 contoh sintetis ke 892 contoh latih saat dijalankan. Berkas audit tidak dihitung ulang sebagai data latih. Lihat [asal ulasan dan ketentuan penggunaan](../datasets/sentiment/README.md#sumber-dan-atribusi).
+Lima CSV sentimen berisi 1.096 baris. Skrip pelatihan v6 menambahkan 24 contoh sintetis ke 892 contoh latih saat dijalankan. Berkas audit tidak dihitung ulang sebagai data latih. Lihat [asal ulasan dan ketentuan penggunaan](../data-science/datasets/sentiment/README.md#sumber-dan-atribusi).
 
-### [excluded_actual_reviews.csv](../datasets/sentiment/excluded_actual_reviews.csv)
+### [excluded_actual_reviews.csv](../data-science/datasets/sentiment/excluded_actual_reviews.csv)
 
 Publik dari Google Maps · 2026-12-06 · 1 baris
 
@@ -311,7 +311,7 @@ Pengulas belum mencoba makanan. Contoh ini tidak masuk pengujian.
 | `split` | teks | Bagian data | external_test | external_test |
 | `reason` | teks | Alasan keputusan peninjau | Pengulas menyatakan belum mencoba makanan, b… | Teks bebas, tidak kosong |
 
-### [label_review_log.csv](../datasets/sentiment/label_review_log.csv)
+### [label_review_log.csv](../data-science/datasets/sentiment/label_review_log.csv)
 
 Audit ulasan sintetis dan publik SmSA · 2026-12-11 · 227 baris
 
@@ -326,7 +326,7 @@ Hanya mencatat keputusan peninjauan. Jangan gunakan sebagai kumpulan ulasan tamb
 | `old_text` | teks | Teks sebelum peninjauan | Tempat kecil, tapi bersih dan tidak pengap. | Teks bebas, tidak kosong |
 | `new_text` | teks | Teks setelah peninjauan | Tempatnya bersih dan tidak pengap, nyaman bu… | Teks bebas, tidak kosong |
 
-### [public_provenance.csv](../datasets/sentiment/public_provenance.csv)
+### [public_provenance.csv](../data-science/datasets/sentiment/public_provenance.csv)
 
 Publik dari SmSA, IndoNLU · 2026-12-06 · 400 baris
 
@@ -341,7 +341,7 @@ Riwayat sumber mencakup kandidat yang tidak terpilih. Cocokkan ID dengan CSV akh
 | `original_label` | teks | Label bahasa Inggris dari sumber | positive | negative, positive |
 | `original_text` | teks | Teks lengkap dari sumber | aneka makanan lezat yang menggugah selera di… | Teks bebas, tidak kosong |
 
-### [sentiment_challenge_test.csv](../datasets/sentiment/sentiment_challenge_test.csv)
+### [sentiment_challenge_test.csv](../data-science/datasets/sentiment/sentiment_challenge_test.csv)
 
 Sintetis buatan tim · 2026-12-06 · 40 baris
 
@@ -357,7 +357,7 @@ Uji negasi dan bahasa informal. Proporsi kelas sengaja seimbang.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | CHL-031 | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | challenge_test | challenge_test |
 
-### [sentiment_external_test.csv](../datasets/sentiment/sentiment_external_test.csv)
+### [sentiment_external_test.csv](../data-science/datasets/sentiment/sentiment_external_test.csv)
 
 Publik dari Google Maps (43) dan GoFood (7) · 2026-12-06 · 50 baris
 
@@ -373,7 +373,7 @@ Uji terpisah dengan satu ulasan negatif. Hasil untuk keluhan masih terbatas.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | GF-005 | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | external_test | external_test |
 
-### [sentiment_test.csv](../datasets/sentiment/sentiment_test.csv)
+### [sentiment_test.csv](../data-science/datasets/sentiment/sentiment_test.csv)
 
 Publik dari SmSA, IndoNLU · 2026-12-06 · 56 baris
 
@@ -389,7 +389,7 @@ Uji akhir pada ulasan berlabel jelas. Tidak mengukur kepuasan pelanggan warung.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | SMSA-TR-06465 | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | test | test |
 
-### [sentiment_train.csv](../datasets/sentiment/sentiment_train.csv)
+### [sentiment_train.csv](../data-science/datasets/sentiment/sentiment_train.csv)
 
 800 ulasan sintetis tim dan 92 ulasan publik SmSA · 2026-12-06 · 892 baris
 
@@ -405,7 +405,7 @@ Contoh sintetis mendominasi pelatihan.
 | `group_id` | teks | Kelompok contoh serupa yang harus tetap dalam satu bagian data | SYN5-SOTO-02 | Kode kelompok, boleh berulang |
 | `split` | teks | Bagian data | train | train |
 
-### [sentiment_validation.csv](../datasets/sentiment/sentiment_validation.csv)
+### [sentiment_validation.csv](../data-science/datasets/sentiment/sentiment_validation.csv)
 
 Publik dari SmSA, IndoNLU · 2026-12-06 · 58 baris
 
@@ -423,7 +423,7 @@ Untuk memilih konfigurasi pada dua kelas sentimen. Tidak mencakup kelas netral.
 
 ## Laporan pengolahan transaksi
 
-### [assessment_summary.csv](../reports/assessment_summary.csv)
+### [assessment_summary.csv](../data-science/reports/assessment_summary.csv)
 
 Pemeriksaan catatan primer, menu dan transaksi sintetis · 2026-11-27 · 5 baris
 
@@ -437,7 +437,7 @@ Ringkasan awal per berkas, sebelum perbaikan.
 | `sel_kosong` | bilangan bulat | Jumlah sel tanpa nilai | 62 | Nol atau lebih |
 | `duplikat_identik` | bilangan bulat | Jumlah salinan identik di luar baris pertama | 43 | Nol atau lebih |
 
-### [cleaning_summary.csv](../reports/cleaning_summary.csv)
+### [cleaning_summary.csv](../data-science/reports/cleaning_summary.csv)
 
 Pembersihan transaksi sintetis · 2026-11-27 · 2 baris
 
@@ -453,7 +453,7 @@ Hitung baris dan ID secara terpisah karena satu nota dapat berisi beberapa menu.
 | `id_raw` | bilangan bulat | Jumlah ID berbeda pada data awal | 1183 | Nol atau lebih |
 | `id_clean` | bilangan bulat | Jumlah ID berbeda pada data bersih | 1148 | Nol atau lebih |
 
-### [validation_report.csv](../reports/validation_report.csv)
+### [validation_report.csv](../data-science/reports/validation_report.csv)
 
 Validasi transaksi sintetis terhadap referensi menu · 2026-11-27 · 28 baris
 
@@ -464,7 +464,7 @@ Satu baris per aturan. Cakupannya berbeda dari pengujian API dan model.
 | `pemeriksaan` | teks | Aturan yang diuji | Penjualan: tidak kosong | Teks bebas, tidak kosong |
 | `lulus` | boolean | Apakah data memenuhi aturan | True | True atau False |
 
-## [validation_report.json](../datasets/sentiment/validation_report.json)
+## [validation_report.json](../data-science/datasets/sentiment/validation_report.json)
 
 Audit ulasan publik dan sintetis · 2026-12-06 · Satu objek yang merangkum 1.096 ulasan. Pemeriksaan otomatis tidak menjamin semua label benar.
 

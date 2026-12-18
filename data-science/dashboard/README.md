@@ -36,7 +36,7 @@ Tab **Saran persiapan porsi** menampilkan perkiraan jumlah porsi bulat (`>= 0`) 
 
 Buka panel **Unggah atau ganti data penjualan (CSV / Excel)** di bagian atas halaman, unduh CSV contoh bila diperlukan, lalu unggah berkas CSV UTF-8 berkoma atau XLSX (lembar pertama) maksimal 5 MB dan 50.000 baris. Hapus unggahan untuk kembali ke data simulasi.
 
-Gunakan sembilan kolom wajib [penjualan bersih](../docs/data_dictionary.md) (kolom `sumber_data` bersifat opsional): tanggal `YYYY-MM-DD`, nominal rupiah bulat positif tanpa pemisah, `id_detail` unik, dan total nota konsisten. Kanal `nama_pembeli` menerima `Umum`, `GoFood`, atau `ShopeeFood` (penanda lain masuk ke `Umum`). Unggah data primer dan sintetis secara terpisah.
+Gunakan sembilan kolom wajib [penjualan bersih](../../docs/DATA_DICTIONARY.md) (kolom `sumber_data` bersifat opsional): tanggal `YYYY-MM-DD`, nominal rupiah bulat positif tanpa pemisah, `id_detail` unik, dan total nota konsisten. Kanal `nama_pembeli` menerima `Umum`, `GoFood`, atau `ShopeeFood` (penanda lain masuk ke `Umum`). Unggah data primer dan sintetis secara terpisah.
 
 Kolom opsional tambahan untuk unggahan (nilai harus seragam dalam satu nota):
 

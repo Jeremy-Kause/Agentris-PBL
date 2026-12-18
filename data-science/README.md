@@ -143,7 +143,7 @@ Jalankan 01–03 berurutan jika ingin mengulang proses pengolahan data. Setelah 
 
 ## Memuat data dengan pandas
 
-[Kamus data](docs/data_dictionary.md) memuat tautan setiap berkas, jumlah baris, asal data, batas penggunaan, dan aturan per kolom. Jalankan contoh ini dari akar repositori atau folder `data-science` dengan dependensi di [requirements.txt](requirements.txt).
+[Kamus data](../docs/DATA_DICTIONARY.md) memuat tautan setiap berkas, jumlah baris, asal data, batas penggunaan, dan aturan per kolom. Jalankan contoh ini dari akar repositori atau folder `data-science` dengan dependensi di [requirements.txt](requirements.txt).
 
 ```python
 from pathlib import Path
