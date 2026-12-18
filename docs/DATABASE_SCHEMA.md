@@ -265,7 +265,7 @@ Menyimpan riwayat interaksi chat pengguna dengan Agentris sekaligus menyimpan dr
 | `confidence` | `REAL` | `NULL, CHECK (confidence >= 0 AND confidence <= 1)` | Skor keyakinan dari AI Service; `NULL` jika tidak tersedia. |
 | `response_type` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'reply'` | `'confirmation'`, `'reply'`, `'clarification'`, atau `'error'` (AI Service gagal). |
 | `status_konfirmasi` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'none'` | `'none'` (bukan mutasi), `'pending'`, `'processing'`, `'approved'`, `'rejected'`, atau `'failed'` (eksekusi gagal). |
-| `draft_payload` | `JSONB` | `NULL` | Snapshot draft transaksi resmi (item, harga, tanggal, total) untuk dieksekusi saat `POST /api/chat/confirm`. |
+| `draft_payload` | `JSONB` | `NULL` | Snapshot draft transaksi resmi (item, harga, tanggal, total) untuk dieksekusi saat `POST /api/chat/confirm`. Menu yang belum dikenali AI ada di `payload.unknownItems`. Jika pengguna mengedit draft sebelum menyimpan, berisi `edited: true` dan `originalPayload` (draft asli dari AI). |
 | `balasan_ai` | `TEXT` | `NOT NULL` | Teks balasan yang dikirim kembali ke pengguna. |
 | `ref_transaksi_id` | `VARCHAR(36)` | `NULL` | Mengacu ke `id_transaksi`, `batch_id`, atau `id_pengeluaran` jika konfirmasi disetujui (`approved`). |
 | `status` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'sukses'` | Hasil pemrosesan pesan: `'sukses'` atau `'gagal'`. |
