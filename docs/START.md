@@ -80,7 +80,7 @@ agentris/
 │   │
 │   └── ai-service/                     # [AE — AI SERVICE ONLY] Python + FastAPI + scikit-learn
 │       ├── app/                        # main.py, preprocessing.py, schemas.py
-│       ├── models/                     # intent_config.json (*.joblib / *.pkl dibagikan via Google Drive, di-ignore Git)
+│       ├── models/                     # intent_config.json dan model aktif dari GitHub Release
 │       ├── training/                   # augment.py, train_intent.py
 │       ├── README.md                   # Panduan setup, API AI, & evaluasi model
 │       └── requirements.txt
@@ -180,6 +180,7 @@ Contoh nyata jika mengerjakan fitur **Login & Akun (`Authentication` & `Users`)*
 | **`apps/server/.env`** | `PORT` | Port Express server, mis. `3000` |
 | **`apps/server/.env`** | `CLIENT_URL` | Origin Frontend untuk CORS, mis. `http://localhost:5173` |
 | **`apps/server/.env`** | `AI_SERVICE_URL` | URL internal FastAPI AI Service, mis. `http://localhost:8000` |
+| **`apps/server/.env` dan `apps/ai-service/.env`** | `AI_INTERNAL_API_KEY` | Secret yang sama untuk header `X-API-Key` antar-server |
 | **`apps/server/.env`** | `TRUST_PROXY_HOPS` | Jumlah proxy di depan server saat deploy agar batas percobaan login memakai IP asli pengguna; `0` saat lokal |
 | **`apps/server/.env`** | `DATABASE_URL_PRISMA` | Connection string PostgreSQL untuk Prisma ORM 7 |
 | **`apps/server/.env`** | `ACCESS_TOKEN_KEY` | Secret key untuk access token JWT |
@@ -187,7 +188,8 @@ Contoh nyata jika mengerjakan fitur **Login & Akun (`Authentication` & `Users`)*
 | **`apps/server/.env`** | `ACCESS_TOKEN_AGE` | Masa berlaku access token, mis. `1h` |
 | **`apps/server/.env`** | `REFRESH_TOKEN_AGE` | Masa berlaku refresh token, mis. `7d` |
 | **`apps/server/.env`** | `SEED_OWNER_NAMA`, `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` | Data akun pemilik untuk `npm run prisma:seed` (password minimal 8 karakter) |
-| **`apps/ai-service/.env`** | *(sesuai kebutuhan AE)* | API key LLM (mis. `GEMINI_API`) untuk ekstraksi draft di sisi AI Service |
+| **`apps/ai-service/.env`** | `GEMINI_API_KEY` | API key Gemini untuk ekstraksi draft |
+| **`apps/ai-service/.env`** | `BACKEND_API_URL` | Base URL backend dengan path `/api` untuk membaca katalog |
 
 ---
 
@@ -274,10 +276,11 @@ Aktifkan virtual environment:
 Install dependensi dan jalankan FastAPI:
 ```bash
 pip install -r requirements.txt
+python scripts/download_models.py
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-> Untuk menyiapkan file model `.joblib` / training ulang & detail endpoint Swagger (`/docs`), lihat [apps/ai-service/README.md](../apps/ai-service/README.md).
+> Panduan ai-service menjelaskan pengisian `.env`, pengujian endpoint dengan `X-API-Key`, dan deploy Render. [README ai-service](../apps/ai-service/README.md)
 
 ---
 

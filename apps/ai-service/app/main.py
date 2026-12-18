@@ -16,7 +16,7 @@ from fastapi.security import APIKeyHeader
 from google.genai.errors import APIError
 from pydantic import BaseModel
 
-from app.backend_client import BackendClientError
+from app.backend_client import AI_INTERNAL_API_KEY, BackendClientError
 from app.chat_orchestrator import process_transaction
 from app.forecast_model import (
     SalesForecastModel,
@@ -130,6 +130,20 @@ app = FastAPI(title="Agentris AI Service", version="0.1.0", lifespan=lifespan)
 def error_response(status_code: int, code: ErrorCode, message: str) -> JSONResponse:
     body = ErrorResponse(error=ErrorDetail(code=code, message=message))
     return JSONResponse(status_code=status_code, content=body.model_dump())
+
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    if request.method == "GET" and request.scope["path"] == "/health":
+        return await call_next(request)
+
+    if not AI_INTERNAL_API_KEY or not AI_INTERNAL_API_KEY.strip():
+        return error_response(503, "INTERNAL_ERROR", "Kunci layanan AI belum dikonfigurasi")
+
+    keys = request.headers.getlist("X-API-Key")
+    if len(keys) != 1 or not hmac.compare_digest(keys[0].encode(), AI_INTERNAL_API_KEY.encode()):
+        return error_response(401, "UNAUTHORIZED", "X-API-Key diperlukan atau tidak valid")
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)
@@ -331,7 +345,7 @@ def chat(req: ChatRequest, request: Request):
 
 
 def _is_valid_internal_api_key(provided_key: str | None) -> bool:
-    expected_key = os.getenv("AI_INTERNAL_API_KEY", "").strip()
+    expected_key = (AI_INTERNAL_API_KEY or os.getenv("AI_INTERNAL_API_KEY", "")).strip()
     if not expected_key or not provided_key:
         return False
     return hmac.compare_digest(provided_key.strip(), expected_key)

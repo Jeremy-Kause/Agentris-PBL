@@ -118,6 +118,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | `3000` | Tidak | Port Express server (default `3000`). |
 | `CLIENT_URL` | `http://localhost:5173` | Ya | Origin Frontend untuk konfigurasi CORS (`credentials: true`). Jangan tambahkan `/` di akhir. |
 | `AI_SERVICE_URL` | `http://localhost:8000` | Opsional | Alamat FastAPI AI Service (`apps/ai-service`). |
+| `AI_INTERNAL_API_KEY` | | Wajib untuk fitur AI | Secret bersama ai-service untuk header `X-API-Key` pada chat, analisis sentimen, dan panggilan tool internal. |
 | `AI_SERVICE_TIMEOUT_MS` | `30000` | Opsional | Batas waktu menunggu jawaban AI Service untuk `POST /api/chat`. Lewat dari ini, chat dibalas `504` dengan `data.code: "AI_TIMEOUT"`. |
 | `DATABASE_URL_PRISMA` | `postgresql://...` | Ya | Connection string PostgreSQL yang dibaca oleh `prisma.config.js` dan `src/utils/prisma.js`. |
 | `ACCESS_TOKEN_KEY` | *(string acak panjang)* | Ya | Secret key untuk menandatangani & memverifikasi Access Token JWT. |

@@ -4,6 +4,8 @@ Agentris membantu Pak Tommy mencatat transaksi Soto Batok & Penyetan Pak Tris da
 
 Untuk menyiapkan aplikasi, ikuti [panduan memulai](docs/START.md).
 
+Panduan ai-service mencakup unduhan model dengan verifikasi SHA-256, konfigurasi `X-API-Key` bersama backend, dan deploy ke Render. [README ai-service](apps/ai-service/README.md)
+
 ## Hasil Data Science
 
 [Dashboard Analisis Penjualan (Streamlit)](data-science/dashboard/README.md) tersedia secara terpisah sebagai aplikasi analitik tim Data Science untuk mengeksplorasi data simulasi maupun berkas unggahan CSV/Excel.

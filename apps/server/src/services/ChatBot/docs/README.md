@@ -681,6 +681,9 @@ Dieksekusi langsung oleh AI Service melalui `POST /api/chat/tools/execute`.
 Kontrak komunikasi dari **Backend (`apps/server`)** menuju **AI Service (`apps/ai-service`, `${AI_SERVICE_URL}`)** untuk orkestrasi LLM Tool Calling (tanpa session/history pada masa testing).
 
 ### Request (`POST ${AI_SERVICE_URL}/chat`)
+
+Backend mengirim header `X-API-Key` berisi nilai `AI_INTERNAL_API_KEY` yang sama dengan ai-service.
+
 ```json
 {
   "text": "Ubah harga Soto Ayam jadi 12000",
