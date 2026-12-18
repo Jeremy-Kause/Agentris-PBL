@@ -28,7 +28,7 @@ dan konfirmasi pengguna.
 | Database | PostgreSQL |
 | ORM | Prisma |
 | Authentication | JWT, Internal API Key |
-| Draft Storage | In-memory Map |
+| Draft Storage | Database backend (tabel `chat_logs`) |
 
 ## 3. Architecture
 
@@ -41,7 +41,7 @@ flowchart TD
     C -->|Read Tool| B
     B -->|Read Menu| F[(PostgreSQL)]
     C -->|Tool Call| B
-    B --> G[Draft Store]
+    B --> G[Database chat_logs]
     G --> A
     A -->|Approve or Reject| B
     B -->|Approved Transaction| F
@@ -65,6 +65,10 @@ flowchart TD
 - app/chat_orchestrator.py: pengaturan alur pemrosesan pesan.
 - app/backend_client.py: komunikasi internal dengan backend.
 - app/menu_matcher.py: pencocokan nama menu dengan database.
+- app/recap_worker.py: orkestrasi ekstraksi dan validasi parameter rekap.
+- app/recap_intent_guard.py: fallback routing terbatas untuk permintaan rekap eksplisit.
+- app/recap_parser.py: ekstraksi deterministik jenis rekap dan periode kalender.
+- app/recap_formatter.py: penyusunan jawaban berdasarkan hasil aktual dari backend.
 - models/: artefak model Machine Learning.
 - requirements.txt: dependency Python.
 - .env.example: template konfigurasi environment.
@@ -76,7 +80,8 @@ flowchart TD
 - routes/index.js
 - validation/schema.js
 - utils/aiChatClient.js
-- utils/draftStore.js
+- repositories/chatBotRepository.js
+- utils/recapService.js
 - utils/internalAuth.js
 - utils/toolExecutor.js
 - utils/toolRegistry.js
@@ -183,8 +188,13 @@ Confidence threshold yang digunakan adalah 0.66.
 Pesan dengan confidence rendah akan diarahkan untuk klarifikasi.
 Pesan di luar konteks akan mendapatkan balasan pembatasan konteks.
 
-Intent rekap dikenali oleh classifier, tetapi pemrosesan rekap
-melalui chatbot belum diimplementasikan pada scope ini.
+Intent rekap diproses melalui Recap Worker dan internal
+READ tool get_recap. Nominal rekap dihitung oleh backend
+menggunakan data aktual dari modul Dashboard.
+
+Recap Intent Guard digunakan sebagai fallback terbatas
+untuk pola permintaan rekap yang eksplisit tanpa mengubah
+model klasifikasi maupun confidence threshold global.
 
 ## 8. Transaction Flow
 
@@ -267,6 +277,7 @@ AI memberikan balasan pembatasan konteks Agentris.
 |---|---|---|
 | POST | /api/chat | Memproses pesan dan membuat draft |
 | POST | /api/chat/confirm | Konfirmasi atau pembatalan |
+| GET | /api/chat/history | Riwayat percakapan pengguna |
 | GET | /api/chat/tools | Internal tool manifest |
 | POST | /api/chat/tools/execute | Internal read tool execution |
 
@@ -341,10 +352,11 @@ hasil klasifikasi. Backend menyimpannya di tabel `chat_logs`.
 | Tool | Type | Confirmation |
 |---|---|---|
 | get_menus | Read | No |
+| get_recap | Read | No |
 | create_penjualan | Write | Yes |
 | create_pengeluaran | Write | Yes |
 
-Implementasi mencakup 3 dari 12 tool pada rancangan ChatBot.
+Manifest aktif memuat dua tool READ dan dua tool WRITE.
 
 Tool lainnya berada di luar scope implementasi ini.
 
@@ -490,8 +502,9 @@ Hasil audit dependency bukan jaminan keamanan seluruh aplikasi.
 
 ## 16. Known Limitations
 
-- Hanya mendukung pembuatan pemasukan dan pengeluaran.
-- Rekap chatbot dan tool lainnya belum tersedia.
+- Cakupan WRITE tool saat ini terbatas pada pembuatan pemasukan dan pengeluaran.
+- Fitur READ rekap telah diimplementasikan dan diuji secara lokal.
+- Tool lainnya di luar cakupan pencatatan dan rekap belum seluruhnya diimplementasikan.
 - Draft processing yang macet belum memiliki recovery otomatis.
 - Pengguna harus mengirim ulang pesan lengkap setelah klarifikasi.
 - Pencocokan menu membutuhkan nama menu yang sama persis; menu yang
@@ -513,8 +526,6 @@ Penyesuaian yang perlu dikomunikasikan kepada tim:
   Umum, GoFood, dan ShopeeFood.
 - Struktur result konfirmasi pengeluaran menggunakan
   idPengeluaran, batchId, tanggal, dan totalPengeluaran.
-- Timeout backend AI menjadi 60 detik.
-- Timeout frontend khusus pengiriman chat menjadi 65 detik.
 
 Dokumentasi kontrak API utama tetap menjadi referensi tim.
 Penyesuaian tersebut perlu disepakati sebelum deployment.
@@ -544,3 +555,343 @@ Implementasi belum dinyatakan production-ready.
 - ../../../docs/START.md
 - ../README.md
 - ../../server/src/services/ChatBot/docs/README.md
+
+---
+
+
+## Ekstensi Fitur Rekap ChatBot
+
+Status: telah diimplementasikan dan diuji secara lokal pada branch
+`feature/jalil-ai-recap`. Lihat [laporan pengujian](RECAP_TEST_REPORT.md).
+
+### Cakupan Implementasi
+
+Fitur rekap memungkinkan pengguna memperoleh informasi usaha
+melalui chatbot tanpa membuat atau mengubah transaksi.
+
+| Metric | Kegunaan |
+|---|---|
+| `ringkasan` | Ringkasan pemasukan, pengeluaran, sisa pemasukan, dan statistik penjualan |
+| `pemasukan` | Total pemasukan |
+| `pengeluaran` | Total pengeluaran |
+| `untung_kotor` | Sisa pemasukan |
+| `top_menu` | Daftar menu terlaris |
+| `sentimen` | Ringkasan sentimen pelanggan |
+
+Metric `untung_kotor` merupakan nama internal untuk selisih
+total pemasukan dan pengeluaran, bukan laba kotor akuntansi.
+
+Seluruh nominal dan statistik dihitung oleh backend menggunakan
+data aktual serta helper dari modul Dashboard.
+
+### Arsitektur Rekap
+
+```mermaid
+flowchart TD
+    A[Pesan Pengguna] --> B[Intent Classifier]
+    B --> C[Recap Intent Guard dan Routing]
+    C -->|Rekap| D[Recap Worker]
+    C -->|Bukan rekap| X[Alur ChatBot Existing]
+    D --> E[Deterministic Parser]
+    E --> F{Pola Dikenali?}
+    F -->|Ya| G[Parameter Python]
+    F -->|Tidak| H[Gemini Extraction]
+    G --> I[Pydantic Validation]
+    H --> I
+    I --> J{Perlu Klarifikasi?}
+    J -->|Ya| K[Clarification Reply]
+    J -->|Tidak| L[Backend get_recap]
+    L --> M[(PostgreSQL)]
+    M --> N[Backend Summary]
+    N --> O[Recap Formatter]
+    O --> P[Chat Reply]
+```
+
+### Intent Routing
+
+Intent classifier tetap menggunakan model dan confidence threshold
+yang sudah tersedia.
+
+Recap Intent Guard berfungsi sebagai fallback terbatas untuk
+mengenali permintaan rekap eksplisit yang berpotensi salah
+diarahkan oleh classifier.
+
+Guard tidak menggantikan model klasifikasi dan tidak mengubah
+confidence threshold secara global.
+
+Intent pencatatan transaksi tetap mengikuti alur transaksi
+yang sudah tersedia. Override terhadap intent transaksi ambigu
+dibatasi pada pola analytics eksplisit yang dikenali guard.
+
+Permintaan rekap keuangan dengan rentang tanggal eksplisit
+dapat dikenali meskipun confidence intent rekap rendah.
+
+### Hybrid Parameter Extraction
+
+Ekstraksi parameter menggunakan pendekatan hybrid:
+
+1. Deterministic parser mencoba mengenali pola permintaan rekap.
+2. Jika pola dikenali, parameter dibentuk menggunakan Python.
+3. Jika pola tidak dikenali, Gemini digunakan sebagai fallback.
+4. Parameter divalidasi menggunakan Pydantic.
+5. Jika parameter membutuhkan klarifikasi, AI Service
+   mengembalikan jawaban tanpa memanggil backend get_recap.
+6. Parameter valid diteruskan ke internal READ tool get_recap.
+7. Hasil backend disusun menggunakan deterministic formatter.
+
+Deterministic parser menangani pola yang dikenali untuk
+mengurangi ketergantungan pada interpretasi Gemini.
+
+Gemini tidak digunakan untuk menghitung nominal transaksi
+atau menyusun ulang hasil nominal dari backend.
+
+Permintaan gabungan pemasukan dan pengeluaran dipetakan
+ke metric `ringkasan`.
+
+### Parameter Rekap
+
+| Parameter internal | Keterangan |
+|---|---|
+| `metric` | Jenis rekap |
+| `period` | Jenis periode |
+| `start_date` | Tanggal awal periode custom |
+| `end_date` | Tanggal akhir periode custom |
+| `needs_clarification` | Penanda kebutuhan klarifikasi |
+| `clarification_reason` | Alasan klarifikasi |
+
+Parameter tanggal internal menggunakan snake_case.
+
+Saat diteruskan ke backend, parameter tanggal dikonversi
+menjadi `startDate` dan `endDate`.
+
+Parameter klarifikasi tidak diteruskan sebagai argumen
+internal READ tool.
+
+### Aturan Periode
+
+Periode mengikuti kontrak Dashboard dan zona waktu
+Asia/Jakarta (WIB).
+
+| Period | Cakupan |
+|---|---|
+| `hari` | Hari ini |
+| `minggu` | Tujuh hari terakhir termasuk hari ini |
+| `bulan` | Seluruh bulan kalender berjalan |
+| `tahun` | 1 Januari hingga hari ini |
+| `custom` | Rentang tanggal awal dan akhir yang ditentukan |
+
+Periode kemarin, bulan lalu, serta bulan dan tahun eksplisit
+dapat dikonversi menjadi periode custom.
+
+Tanggal relatif menggunakan `referenceDate` yang diteruskan
+oleh backend sebagai acuan.
+
+Tanggal custom menggunakan format `YYYY-MM-DD` dan
+bersifat inklusif.
+
+Tanggal awal tidak boleh melebihi tanggal akhir.
+
+### Validasi dan Klarifikasi
+
+Deterministic parser memvalidasi tanggal kalender pada
+pola rentang tanggal eksplisit yang dikenali.
+
+Contoh rentang valid:
+
+- Rekap keuangan dari 1 Desember 2026 sampai 18 Desember 2026.
+- Rekap pemasukan dari 15 November 2026 hingga 15 Desember 2026.
+
+Contoh rentang tidak valid:
+
+- Rekap keuangan dari 18 Desember 2026 sampai 1 Desember 2026.
+- Rekap keuangan dari 30 Februari 2026 sampai 1 Maret 2026.
+- Rekap pemasukan dari 1 Februari 2026 sampai 29 Februari 2026.
+
+Rentang terbalik menghasilkan klarifikasi:
+
+> Tanggal awal rekap tidak boleh melebihi tanggal akhir.
+> Mohon periksa kembali rentang tanggal yang dimasukkan.
+
+Tanggal kalender yang tidak valid menghasilkan klarifikasi:
+
+> Tanggal awal atau tanggal akhir tidak valid.
+> Mohon periksa kembali tanggal yang dimasukkan.
+
+Permintaan yang belum memiliki parameter cukup dapat
+menghasilkan klarifikasi umum mengenai jenis dan periode rekap.
+
+Alasan klarifikasi spesifik dari deterministic parser dapat
+ditampilkan kepada pengguna. Klarifikasi dari fallback Gemini
+menggunakan pesan umum yang telah ditentukan aplikasi.
+
+Tidak ada pemanggilan get_recap untuk parameter yang
+membutuhkan klarifikasi.
+
+### Integrasi Backend
+
+AI Service menggunakan `backend_client.py` untuk memanggil:
+
+- Method: `POST`
+- Endpoint: `/api/chat/tools/execute`
+- Authentication: `X-API-Key`
+- Tool: `get_recap`
+- Type: `read`
+- Requires confirmation: `false`
+
+Contoh payload:
+
+```json
+{
+  "tool": "get_recap",
+  "arguments": {
+    "metric": "ringkasan",
+    "period": "custom",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-18"
+  }
+}
+```
+
+Backend bertanggung jawab memvalidasi argumen, mengambil
+data aktual, dan menghitung hasil rekap.
+
+AI Service memvalidasi struktur respons backend sebelum
+meneruskannya ke Recap Formatter.
+
+### Deterministic Response Formatting
+
+`recap_formatter.py` menyusun jawaban berdasarkan metric
+dan data hasil backend.
+
+Formatter menangani:
+
+- Format nominal Rupiah.
+- Format tanggal bahasa Indonesia.
+- Ringkasan pemasukan dan pengeluaran.
+- Sisa pemasukan positif, negatif, atau nol.
+- Statistik nota penjualan.
+- Daftar menu terlaris.
+- Jumlah dan persentase sentimen.
+- Periode tanpa transaksi atau ulasan.
+
+Hasil rekap tidak dikirim kembali ke Gemini untuk
+menghasilkan nominal atau jawaban akhir.
+
+Contoh respons AI Service:
+
+```json
+{
+  "type": "reply",
+  "reply": "Total pemasukan warung periode 1 November 2026 sampai 30 November 2026 adalah Rp0."
+}
+```
+
+Backend meneruskan jawaban kepada frontend dengan
+`confirmation: null`.
+
+### Contoh Permintaan Pengguna
+
+| Permintaan | Metric |
+|---|---|
+| Rekap pemasukan hari ini | `pemasukan` |
+| Rekap pengeluaran kemarin | `pengeluaran` |
+| Rekap keuangan minggu ini | `ringkasan` |
+| Rekap pemasukan dan pengeluaran bulan ini | `ringkasan` |
+| Rekap pemasukan bulan November 2026 | `pemasukan` |
+| Rekap keuangan dari 1 Desember 2026 sampai 18 Desember 2026 | `ringkasan` |
+| Rekap sisa pemasukan bulan ini | `untung_kotor` |
+| Menu terlaris bulan ini | `top_menu` |
+| Rekap sentimen bulan ini | `sentimen` |
+
+### Keamanan dan Integritas Data
+
+- Rekap merupakan operasi read-only.
+- Rekap tidak membuat confirmation draft.
+- Rekap tidak menambah, mengubah, atau menghapus transaksi.
+- Nominal dihitung oleh backend, bukan Gemini.
+- Akses pengguna mengikuti autentikasi dan otorisasi ChatBot.
+- Endpoint internal dilindungi X-API-Key.
+- Tool write tidak dapat dieksekusi melalui endpoint READ tool.
+- Alur pencatatan transaksi tetap membutuhkan konfirmasi pengguna.
+- Tidak ada perubahan schema database.
+- Tidak ada perubahan model klasifikasi atau confidence threshold.
+
+### Hasil Pengujian Lokal
+
+Pengujian awal menemukan ketidakkonsistenan Gemini dalam
+menentukan metric untuk permintaan gabungan pemasukan dan
+pengeluaran.
+
+Pendekatan hybrid diimplementasikan untuk menangani pola
+eksplisit secara deterministik dan mempertahankan Gemini
+sebagai fallback.
+
+Pengujian setelah implementasi mencakup:
+
+| Pengujian | Hasil |
+|---|---|
+| Intent classification regression | 12/12 PASS |
+| Recap intent guard | 20/20 PASS |
+| Date range parser | 30/30 PASS |
+| Clarification unit testing | 12/12 PASS |
+| Live recap API retesting | 12/12 PASS |
+| Final data integrity | 14/14 PASS |
+| Post-cleanup verification | 16/16 PASS |
+| Final regression sign-off | 24/24 PASS |
+
+Pengujian juga mencakup alur draft pemasukan, draft
+pengeluaran, pembatalan, konfirmasi, persistensi transaksi,
+dan penolakan konfirmasi berulang secara berurutan.
+
+Tiga transaksi dummy regression berhasil dihapus setelah
+mendapatkan persetujuan penghapusan.
+
+Snapshot Catatan dan Dashboard setelah cleanup sesuai
+dengan baseline sebelum regression testing.
+
+Hasil tersebut merupakan pengujian lokal dan tidak
+menjamin seluruh variasi bahasa atau kondisi production.
+
+### Keterbatasan yang Diketahui
+
+- Deterministic parser hanya menangani pola yang dikenali.
+- Permintaan lainnya bergantung pada interpretasi Gemini.
+- Cakupan parser dan intent guard tidak sepenuhnya identik.
+- Rentang tanggal analytics yang dikenali parser belum
+  seluruhnya dijamin dapat melewati intent routing.
+- High-confidence misclassification masih dapat menyebabkan
+  permintaan diarahkan ke intent yang tidak sesuai.
+- Klarifikasi tidak menggunakan riwayat percakapan persisten.
+  Pengguna perlu mengirim kembali pertanyaan secara lengkap.
+- Pengujian sentimen end-to-end menggunakan kondisi data
+  ulasan kosong; variasi data sentimen non-kosong masih
+  memerlukan pengujian tambahan.
+
+Regression testing juga menemukan dua keterbatasan
+pada routing transaksi ambigu:
+
+| ID | Input | Status | Keterangan |
+|---|---|---|---|
+| AMB03 | Catat pengeluaran | FAIL | Respons di luar konteks, bukan klarifikasi transaksi |
+| AMB04 | Catat pemasukan | PARTIAL | Klarifikasi intent terlalu umum |
+
+Kedua kasus tidak menghasilkan confirmation draft dan
+tidak mengubah data transaksi.
+
+Berdasarkan perbandingan source code, keterbatasan tersebut
+diduga berasal dari alur routing transaksi yang sudah ada.
+Perilaku runtime branch main belum diverifikasi langsung.
+
+Perbaikannya ditunda untuk pekerjaan routing transaksi
+terpisah dan tidak menjadi blocker fitur rekap.
+
+### Referensi Implementasi
+
+- `app/recap_intent_guard.py`
+- `app/recap_parser.py`
+- `app/recap_worker.py`
+- `app/recap_formatter.py`
+- `app/backend_client.py`
+- `app/chat_orchestrator.py`
+- [Dokumentasi Backend ChatBot](../../server/src/services/ChatBot/docs/README.md)
+- [Recap Testing Report](RECAP_TEST_REPORT.md)

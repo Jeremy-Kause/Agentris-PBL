@@ -2,14 +2,15 @@
 
 Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Calling** pada `apps/server/src/services/ChatBot`. Dokumen ini adalah **acuan utama** modul bagi tim Backend, Frontend, dan Tim AI; implementasi kode wajib mengikuti isinya. Konvensi umum dan peta seluruh endpoint ada di [Dokumentasi API Agentris (`docs/API_CONTRACT.md`)](../../../../../../docs/API_CONTRACT.md), sedangkan skema tabel ada di [Skema Database (`docs/DATABASE_SCHEMA.md`)](../../../../../../docs/DATABASE_SCHEMA.md).
 
-> **Status: `Rencana` (Fase Testing Tanpa Riwayat DB).** Backend belum mengimplementasikan route `/api/chat*`. Frontend ([chatApi.js](../../../../../client/src/apis/chatApi.js), [useChatBot.js](../../../../../client/src/hooks/useChatBot.js)) sudah memanggil `POST /api/chat` dan `POST /api/chat/confirm`. Selama fase testing, riwayat percakapan berjalan 1 sesi di state Frontend (hilang saat refresh) tanpa menyimpan ke database, sedangkan draft konfirmasi aksi (`actionId`) disimpan sementara di memori server (`Map` + TTL 15 menit).
-
+> **Status implementasi:** Endpoint pesan, konfirmasi, riwayat, katalog tool, dan eksekusi READ telah diimplementasikan. Backend menyimpan riwayat dan draft di tabel `chat_logs`. Manifest memuat `get_menus`, `get_recap`, `create_penjualan`, dan `create_pengeluaran`.
+>
+> **Catatan cakupan:** Bagian 1–7 tetap memuat rancangan kontrak awal tim, termasuk contoh fitur yang belum diimplementasikan. Status implementasi aktual dan kontrak tambahan fitur rekap dijelaskan pada Bagian 8.
 ---
 
 ## 1. Ringkasan Modul & Arsitektur
 
 - **Base URL (Development):** `http://localhost:3000/api`
-- **Prefix Route:** `/chat` (didaftarkan di [src/routes/index.js](../../../routes/index.js) saat modul diimplementasikan)
+- **Prefix Route:** `/chat` (terdaftar di [src/routes/index.js](../../../routes/index.js)).
 - **Peran Backend:** Gerbang aman Frontend ↔ AI Service, **penyedia katalog & eksekutor *READ tools*** bagi tim AI, validator otoritas data (role, harga resmi, ID `nanoid`), serta eksekutor akhir *WRITE tools* setelah konfirmasi pengguna.
 - **Penyimpanan Draft:** tabel `chat_logs` ([prisma/schema.prisma](../../../../prisma/schema.prisma)) dengan ID `nanoid` berformat `ACT-XXXXXXXX` (8 karakter alfanumerik aman) di kolom `action_id`, isi draft di `draft_payload`, dan status di `status_konfirmasi`. Draft berlaku **15 menit** sejak dibuat dan tetap bisa dikonfirmasi walau server restart.
 - **Log & Riwayat Chat:** setiap pesan yang lolos validasi dicatat satu baris di `chat_logs`, baik berhasil maupun gagal: pesan, intent, confidence, balasan, `status` (`sukses`/`gagal`), `kode_error`, dan `durasi_ms`. Riwayat ini dibaca kembali lewat `GET /api/chat/history`.
@@ -21,7 +22,7 @@ Spesifikasi API modul **Asisten AI ChatBot (`ChatBot`)** berbasis **LLM Tool Cal
 | **Routes** | [routes/index.js](../routes/index.js) | Definisi endpoint user (`/chat`, `/chat/confirm`, `/chat/history`) ber-`authenticateToken` dan endpoint tool internal (`/chat/tools`, `/chat/tools/execute`) ber-`X-API-Key`. |
 | **Validation** | [validation/schema.js](../validation/schema.js) | Skema Joi `chatMessageSchema`, `chatConfirmSchema`, `chatHistoryQuerySchema`, dan `toolExecuteSchema`. |
 | **Controller** | [controller/chatBotController.js](../controller/chatBotController.js) | Orkestrasi pesan user (`sendMessage`, `confirmAction`, `getChatHistory`) serta penyedia tool (`getToolsManifest`, `executeReadTool`). |
-| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/aiChatClient.js` | Definisi 12 tools (JSON Schema), eksekutor read/write ke repository modul terkait, dan klien HTTP ke AI Service (batas waktu + kode error). |
+| **Utils** | `utils/toolRegistry.js`, `utils/toolExecutor.js`, `utils/aiChatClient.js`, `utils/recapService.js` | Registrasi dan eksekusi tool, komunikasi dengan AI Service, serta perhitungan rekap menggunakan data Dashboard. |
 | **Repository** | [repositories/chatBotRepository.js](../repositories/chatBotRepository.js) | Akses tabel `chat_logs` (log, draft, riwayat) dan adapter lintas repository (`Menus`, `Catatan`, `Ulasan`). |
 
 ---
@@ -49,6 +50,14 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 
 ### Alur Kerja ChatBot (READ vs WRITE)
 
+Diagram dan alur berikut menggambarkan rancangan umum
+READ dan WRITE tool. Beberapa tool yang disebutkan
+masih merupakan bagian dari rancangan awal tim.
+
+Alur aktual fitur rekap menggunakan hybrid parameter
+extraction dan deterministic formatter sebagaimana
+dijelaskan pada Bagian 8.7.
+
 1. **Alur READ (Pertanyaan informasi menu, catatan/riwayat, atau kondisi sentimen):**
    - AI Service mengambil daftar tool dari `GET /api/chat/tools`.
    - Saat user bertanya di `POST /api/chat`, AI Service menentukan *read tool* yang sesuai lalu memanggil `POST /api/chat/tools/execute` ke Backend.
@@ -69,7 +78,7 @@ sequenceDiagram
 
     Note over AI,BE: Sinkronisasi Katalog Tool
     AI->>BE: GET /api/chat/tools (X-API-Key)
-    BE-->>AI: Manifest 12 tools (3 READ + 9 WRITE) & JSON Schema
+    BE-->>AI: Tool manifest & JSON Schema
 
     User->>BE: POST /api/chat { text } (Cookie accessToken)
     BE->>AI: POST /chat { text, referenceDate, userRole }
@@ -129,10 +138,10 @@ sequenceDiagram
 
 | Jalur | Fitur | Method | Endpoint | Auth / Role | Status |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` |
-| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` |
-| **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` |
-| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` |
+| **User** | [Kirim Pesan](#51-kirim-pesan) | `POST` | `/api/chat` | Cookie `accessToken`, owner/staff | `Aktif` |
+| **User** | [Konfirmasi Eksekusi Aksi](#52-konfirmasi-eksekusi-aksi) | `POST` | `/api/chat/confirm` | Cookie `accessToken`, pemilik draft dan role sesuai tool | `Aktif` |
+| **Internal AI** | [Katalog & Skema Tools](#53-katalog--skema-tools) | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Aktif` |
+| **Internal AI** | [Eksekusi Read Tool](#54-eksekusi-read-tool) | `POST` | `/api/chat/tools/execute` | Header `X-API-Key`, khusus read | `Aktif` |
 | **User** | [Riwayat Chat](#55-riwayat-chat) | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` |
 
 ---
@@ -444,7 +453,7 @@ Menyediakan daftar seluruh tool yang dimiliki Backend beserta deskripsi, sifat (
     }
   }
   ```
-  *(Daftar lengkap seluruh 12 tools pada array `data.tools` dirinci di [§6](#6-katalog-lengkap-tools-acuan-tim-ai).)*
+*(Rancangan katalog 12 tools dijelaskan pada [Bagian 6](#6-rancangan-katalog-lengkap-tools-acuan-tim-ai). Manifest runtime aktual berisi empat tools sebagaimana dijelaskan pada [Bagian 8.8](#88-status-tool-manifest).)*
 - **Error Umum:**
   - `401 Unauthorized`: header `X-API-Key` tidak ada atau tidak cocok.
 
@@ -631,9 +640,13 @@ Mengambil riwayat chat milik pengguna yang sedang login, dari yang terbaru. Satu
 
 ---
 
-## 6. Katalog Lengkap Tools (Acuan Tim AI)
+## 6. Rancangan Katalog Lengkap Tools (Acuan Tim AI)
 
-Daftar resmi **12 tools** (3 `read` + 9 `write`) yang dikembalikan oleh `GET /api/chat/tools`.
+Bagian ini mempertahankan rancangan awal 12 tools (3 read dan 9 write) sebagai referensi pengembangan tim.
+
+Daftar tersebut bukan manifest runtime aktual. Pada branch pengembangan fitur rekap, manifest aktual berisi empat tools (2 read dan 2 write) sebagaimana dijelaskan pada Bagian 8.8.
+
+Contoh request dan response untuk tool yang belum tersedia merupakan rancangan kontrak, bukan fitur yang sudah dapat dieksekusi.
 
 ### 6.1 READ Tools (`type: "read"`, `requiresConfirmation: false`)
 
@@ -740,3 +753,510 @@ Kedua bentuk boleh menyertakan `intent` dan `confidence` hasil klasifikasi. Back
   | HTTP `429` (`QUOTA_EXCEEDED`, kuota Gemini habis) | `503`, `data.code: "AI_QUOTA_EXCEEDED"` |
   | Tidak bisa dihubungi, HTTP `4xx`/`5xx` lain, atau respons tidak dikenali | `503`, `data.code: "AI_UNAVAILABLE"` |
 - Pesan untuk pengguna ada di [§5.1](#51-kirim-pesan). Setiap kegagalan tetap dicatat di `chat_logs` dengan `status: "gagal"` dan `kode_error`.
+
+---
+
+## 8. Ekstensi Kontrak Rekap ChatBot
+
+Status: telah diimplementasikan dan diuji secara lokal pada
+branch `feature/jalil-ai-recap`. Permintaan yang dikenali parser deterministik tidak memerlukan Gemini untuk ekstraksi parameter.
+
+Bagian ini menjelaskan kontrak aktual fitur rekap ChatBot.
+Rancangan tool lainnya pada bagian sebelumnya tetap
+dipertahankan sebagai referensi pengembangan tim.
+
+### 8.1 READ Tool: get_recap
+
+| Properti | Nilai |
+|---|---|
+| Name | `get_recap` |
+| Type | `read` |
+| Requires Confirmation | `false` |
+| Allowed Roles | `owner`, `staff` |
+| Method | `POST` |
+| Endpoint | `/api/chat/tools/execute` |
+| Authentication | `X-API-Key` |
+
+Tool ini menggunakan repository, period resolver, dan
+summary builder dari modul Dashboard agar hasil rekap
+konsisten dengan data aktual yang ditampilkan aplikasi.
+
+Implementasi utama berada pada:
+
+- `utils/recapService.js`
+- `utils/toolRegistry.js`
+- `utils/toolExecutor.js`
+
+### 8.2 Parameter dan JSON Schema
+
+| Parameter | Tipe | Wajib | Keterangan |
+|---|---|---|---|
+| `metric` | string | Ya | Jenis rekap |
+| `period` | string | Ya | Periode rekap |
+| `startDate` | string | Untuk custom | Tanggal awal |
+| `endDate` | string | Untuk custom | Tanggal akhir |
+
+JSON Schema parameter pada tool manifest:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "metric": {
+      "type": "string",
+      "enum": [
+        "ringkasan",
+        "pemasukan",
+        "pengeluaran",
+        "untung_kotor",
+        "top_menu",
+        "sentimen"
+      ]
+    },
+    "period": {
+      "type": "string",
+      "enum": [
+        "hari",
+        "minggu",
+        "bulan",
+        "tahun",
+        "custom"
+      ]
+    },
+    "startDate": {
+      "type": "string"
+    },
+    "endDate": {
+      "type": "string"
+    }
+  },
+  "required": ["metric", "period"],
+  "additionalProperties": false
+}
+```
+
+Schema di atas menampilkan struktur inti parameter tanpa
+field deskripsi masing-masing properti.
+
+Validasi tanggal dan kewajiban tanggal untuk periode custom
+dilakukan kembali oleh Backend.
+
+#### Perbedaan Manifest dan Validasi Runtime
+
+Tool manifest mewajibkan parameter `metric` dan `period`.
+AI Service mengikuti kontrak tersebut ketika memanggil
+get_recap.
+
+Pada validasi runtime Backend, `metric` tetap wajib,
+sedangkan `period` memiliki default `minggu` karena
+menggunakan dashboardQuerySchema.
+
+Jika period bernilai custom, startDate dan endDate
+wajib disertakan.
+
+Perbedaan ini tidak mengubah kontrak tool manifest.
+AI Service tetap harus mengirimkan metric dan period
+secara eksplisit.
+
+### 8.3 Metric yang Didukung
+
+| Metric | Keterangan |
+|---|---|
+| `ringkasan` | Pemasukan, pengeluaran, sisa pemasukan, dan statistik nota |
+| `pemasukan` | Total pemasukan pada periode terpilih |
+| `pengeluaran` | Total pengeluaran pada periode terpilih |
+| `untung_kotor` | Selisih pemasukan dan pengeluaran |
+| `top_menu` | Daftar maksimal lima menu terlaris |
+| `sentimen` | Ringkasan sentimen ulasan pelanggan |
+
+Metric `untung_kotor` merupakan nama internal untuk
+sisa pemasukan, yaitu total pemasukan dikurangi total
+pengeluaran, bukan laba kotor akuntansi.
+
+### 8.4 Aturan Periode
+
+Seluruh periode mengikuti kontrak Dashboard dan zona
+waktu Asia/Jakarta (WIB).
+
+| Period | Cakupan |
+|---|---|
+| `hari` | Tanggal hari ini |
+| `minggu` | Tujuh hari terakhir termasuk hari ini |
+| `bulan` | Tanggal pertama hingga terakhir bulan berjalan |
+| `tahun` | Tanggal 1 Januari hingga hari ini |
+| `custom` | Rentang tanggal awal dan akhir yang ditentukan |
+
+Aturan validasi:
+
+- Tanggal menggunakan format `YYYY-MM-DD`.
+- Tanggal harus valid secara kalender.
+- Tanggal awal dan akhir wajib untuk periode custom.
+- Rentang tanggal bersifat inklusif.
+- Tanggal awal tidak boleh melebihi tanggal akhir.
+- Metric dan period harus termasuk nilai yang didukung.
+
+Permintaan kemarin, bulan lalu, bulan dan tahun eksplisit,
+serta rentang tanggal tertentu dapat dikonversi menjadi
+periode custom oleh AI Service.
+
+### 8.5 Contoh Request
+
+Request internal:
+
+```http
+POST /api/chat/tools/execute
+Content-Type: application/json
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Request body:
+
+```json
+{
+  "tool": "get_recap",
+  "arguments": {
+    "metric": "ringkasan",
+    "period": "custom",
+    "startDate": "2026-11-01",
+    "endDate": "2026-11-30"
+  }
+}
+```
+
+Contoh request menggunakan periode relatif:
+
+```json
+{
+  "tool": "get_recap",
+  "arguments": {
+    "metric": "pemasukan",
+    "period": "hari"
+  }
+}
+```
+
+### 8.6 Struktur Response
+
+Hasil tool dikembalikan melalui `data.tool` dan
+`data.result`.
+
+Setiap result memiliki `metric` dan `filter`.
+
+Field tambahan berdasarkan metric:
+
+| Metric | Field hasil |
+|---|---|
+| `ringkasan` | `balance`, `highlights` |
+| `pemasukan` | `pemasukan` |
+| `pengeluaran` | `pengeluaran` |
+| `untung_kotor` | `sisaPemasukan` |
+| `top_menu` | `topMenus` |
+| `sentimen` | `sentiment` |
+
+Contoh response untuk periode tanpa transaksi:
+
+```json
+{
+  "status": "success",
+  "message": "Tool 'get_recap' berhasil dijalankan",
+  "data": {
+    "tool": "get_recap",
+    "result": {
+      "metric": "ringkasan",
+      "filter": {
+        "period": "custom",
+        "startDate": "2026-11-01",
+        "endDate": "2026-11-30"
+      },
+      "balance": {
+        "pemasukan": 0,
+        "pengeluaran": 0,
+        "selisih": 0
+      },
+      "highlights": {
+        "totalNota": 0,
+        "averageOrderValue": 0,
+        "maxDailyNota": 0,
+        "busiestDates": []
+      }
+    }
+  }
+}
+```
+
+#### Aturan Perhitungan Keuangan
+
+- Pemasukan dihitung dari total transaksi penjualan.
+- Total satu nota dihitung satu kali, bukan berulang
+  berdasarkan jumlah detail item.
+- Pengeluaran dihitung dari total catatan pengeluaran.
+- Selisih merupakan pemasukan dikurangi pengeluaran.
+- Seluruh nominal dihitung oleh Backend.
+
+#### Statistik Nota
+
+| Field | Keterangan |
+|---|---|
+| `totalNota` | Jumlah nota penjualan |
+| `averageOrderValue` | Rata-rata nominal per nota, dibulatkan |
+| `maxDailyNota` | Jumlah nota harian tertinggi |
+| `busiestDates` | Daftar tanggal dengan jumlah nota harian tertinggi |
+
+Jika beberapa tanggal memiliki jumlah nota tertinggi
+yang sama, seluruh tanggal tersebut dapat ditampilkan.
+
+#### Struktur Menu Terlaris
+
+Setiap elemen `topMenus` memiliki:
+
+| Field | Keterangan |
+|---|---|
+| `rank` | Peringkat menu |
+| `name` | Nama menu |
+| `sold` | Jumlah porsi terjual |
+| `revenue` | Total pendapatan menu |
+
+Pengurutan mengikuti helper Dashboard: jumlah terjual
+menurun, pendapatan menurun, kemudian nama menu menaik.
+
+Jika tidak ada penjualan, hasil berupa array kosong.
+
+#### Struktur Sentimen
+
+Objek `sentiment` mengikuti hasil summary builder Dashboard.
+
+| Field | Keterangan |
+|---|---|
+| `total` | Jumlah ulasan |
+| `positif` | Jumlah ulasan positif |
+| `netral` | Jumlah ulasan netral |
+| `negatif` | Jumlah ulasan negatif |
+| `belumDianalisis` | Jumlah ulasan belum dianalisis |
+| `positifPct` | Persentase positif |
+| `netralPct` | Persentase netral |
+| `negatifPct` | Persentase negatif |
+
+Tool membaca hasil sentimen yang tersedia pada database.
+Tool tidak menjalankan analisis sentimen baru.
+
+Field `dominantSentiment` dan `averageRating` pada
+rancangan get_sentiment_summary bukan bagian dari
+kontrak aktual get_recap.
+
+### 8.7 Alur Pemrosesan Rekap
+
+```mermaid
+sequenceDiagram
+    actor User as Pengguna
+    participant BE as Backend
+    participant AI as AI Service
+    participant LLM as Gemini
+    participant DB as PostgreSQL
+
+    User->>BE: POST /api/chat
+    BE->>BE: Autentikasi dan otorisasi
+    BE->>AI: text, referenceDate, userRole
+    AI->>AI: Intent classification dan recap guard
+    AI->>AI: Deterministic parser
+
+    opt Pola tidak dikenali parser
+        AI->>LLM: Ekstraksi parameter rekap
+        LLM-->>AI: Parameter rekap
+    end
+
+    AI->>AI: Validasi parameter
+
+    alt Parameter membutuhkan klarifikasi
+        AI-->>BE: Clarification reply
+        BE-->>User: Reply, confirmation null
+    else Parameter valid
+        AI->>BE: POST /api/chat/tools/execute
+        BE->>BE: Validasi API key dan argumen
+        BE->>DB: Query read-only
+        DB-->>BE: Data aktual
+        BE->>BE: Dashboard summary builder
+        BE-->>AI: Hasil get_recap
+        AI->>AI: Deterministic formatter
+        AI-->>BE: type reply
+        BE-->>User: Reply, confirmation null
+    end
+```
+
+Gemini digunakan sebagai fallback ekstraksi parameter.
+Nominal keuangan tidak dihitung oleh Gemini.
+
+Hasil get_recap tidak dikirim kembali ke Gemini untuk
+menyusun jawaban akhir.
+
+Permintaan yang membutuhkan klarifikasi tidak memanggil
+get_recap dan tidak membuat draft konfirmasi.
+
+### 8.8 Status Tool Manifest
+
+Manifest aktual pada branch pengembangan fitur rekap:
+
+| Tool | Type | Requires Confirmation | Allowed Roles |
+|---|---|---|---|
+| `get_menus` | read | false | owner, staff |
+| `get_recap` | read | false | owner, staff |
+| `create_penjualan` | write | true | owner, staff |
+| `create_pengeluaran` | write | true | owner, staff |
+
+Total: empat tools, terdiri dari dua READ dan dua WRITE.
+
+Manifest dapat diambil melalui:
+
+```http
+GET /api/chat/tools
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+Daftar 12 tools pada Bagian 6 merupakan rancangan awal
+dan bukan manifest runtime aktual pada branch ini.
+
+Tool get_recap tidak menggantikan seluruh cakupan
+get_transactions maupun get_sentiment_summary yang
+terdapat pada rancangan awal.
+
+### 8.9 Keamanan dan Otorisasi
+
+- Endpoint ChatBot pengguna memerlukan autentikasi.
+- Role pengguna berasal dari JWT yang diverifikasi Backend.
+- Akses ChatBot dibatasi untuk owner dan staff.
+- Endpoint tool internal dilindungi X-API-Key.
+- Endpoint eksekusi internal hanya menerima READ tool.
+- Role internal untuk eksekusi READ menggunakan staff.
+- Tool get_recap mengizinkan role owner dan staff.
+- Argumen tool divalidasi sebelum pengambilan data.
+- Tool get_recap tidak membuat confirmation draft.
+- Tool get_recap tidak menambah, mengubah, atau
+  menghapus transaksi.
+- Tool WRITE tetap membutuhkan konfirmasi pengguna.
+- Tidak ada perubahan schema database.
+
+Role internal READ bukan pengganti autentikasi dan
+otorisasi pengguna pada endpoint ChatBot publik.
+
+### 8.10 Penanganan Error
+
+| HTTP Status | Kondisi |
+|---|---|
+| `200` | READ tool berhasil dijalankan |
+| `400` | Metric, period, atau tanggal tidak valid |
+| `401` | X-API-Key tidak ada atau tidak sesuai |
+| `403` | WRITE tool dipanggil melalui endpoint READ |
+| `404` | Nama tool tidak terdaftar |
+| `500` | Kesalahan internal yang tidak tertangani |
+| `503` | Gangguan layanan atau konfigurasi internal tidak tersedia |
+
+Tabel tersebut menjelaskan kondisi umum endpoint internal.
+
+Untuk permintaan ChatBot dengan parameter rekap yang
+ambigu atau tidak valid, AI Service dapat mengembalikan
+jawaban klarifikasi tanpa mengeksekusi READ tool.
+
+Respons klarifikasi yang berhasil diproses oleh endpoint
+ChatBot dapat memiliki HTTP 200 dan confirmation null.
+
+### 8.11 Contoh Integrasi Frontend
+
+Request:
+
+```http
+POST /api/chat
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "Rekap pemasukan bulan November 2026"
+}
+```
+
+Contoh response untuk periode tanpa pemasukan:
+
+```json
+{
+  "status": "success",
+  "message": "Pesan berhasil diproses",
+  "data": {
+    "reply": "Total pemasukan warung periode 1 November 2026 sampai 30 November 2026 adalah Rp0.",
+    "confirmation": null
+  }
+}
+```
+
+Frontend tidak perlu membuat confirmation card untuk
+jawaban rekap.
+
+Nominal pada contoh response bergantung pada kondisi
+database dan periode yang diminta pengguna.
+
+### 8.12 Hasil Pengujian Lokal
+
+| Pengujian | Hasil |
+|---|---|
+| Registrasi dan eksekusi READ tool | 11/11 PASS |
+| Backend security dan validation | 10/10 PASS |
+| Backend period testing | 7/7 PASS |
+| Custom date range backend | 9/9 PASS |
+| Live recap API retesting | 12/12 PASS |
+| Final data integrity | 14/14 PASS |
+| Authorized regression cleanup | 3/3 transaksi |
+| Post-cleanup verification | 16/16 PASS |
+| Final regression sign-off | 24/24 PASS |
+
+Pengujian regression juga mencakup:
+
+- Pembuatan draft pemasukan dan pengeluaran.
+- Pembatalan draft tanpa perubahan transaksi.
+- Persistensi transaksi setelah konfirmasi.
+- Penolakan konfirmasi berulang secara berurutan.
+- Penanganan pertanyaan di luar konteks.
+- Integritas Catatan dan Dashboard.
+
+Tiga transaksi dummy regression telah dihapus melalui
+endpoint transaksi yang sesuai setelah mendapatkan
+persetujuan penghapusan.
+
+Snapshot Catatan dan Dashboard kembali sesuai dengan
+baseline sebelum regression testing.
+
+### 8.13 Keterbatasan yang Diketahui
+
+- Cakupan permintaan rekap bergantung pada intent
+  classification, recap guard, parser, dan fallback Gemini.
+- Tidak seluruh variasi bahasa pengguna telah diuji.
+- Pengujian sentimen end-to-end menggunakan kondisi
+  ulasan kosong.
+- Saat pengujian awal rekap, riwayat dan draft belum disimpan di database. Uji ulang dengan penyimpanan `chat_logs` diperlukan untuk memeriksa integrasi.
+- Pengujian duplicate confirmation dilakukan secara
+  berurutan, bukan pengujian concurrency atau restart.
+
+Regression testing menemukan dua keterbatasan pada
+routing transaksi ambigu:
+
+| ID | Input | Status |
+|---|---|---|
+| AMB03 | Catat pengeluaran | FAIL |
+| AMB04 | Catat pemasukan | PARTIAL |
+
+Kedua kasus tidak menghasilkan draft konfirmasi dan
+tidak mengubah data transaksi.
+
+Berdasarkan perbandingan source code, keterbatasan
+tersebut diduga berasal dari routing transaksi yang
+sudah tersedia sebelumnya. Runtime branch main belum
+diverifikasi langsung.
+
+Perbaikan ditunda untuk pekerjaan routing transaksi
+terpisah dan tidak menjadi blocker fitur rekap.
+
+### 8.14 Referensi Implementasi
+
+- [Recap Service](../utils/recapService.js)
+- [Tool Registry](../utils/toolRegistry.js)
+- [Tool Executor](../utils/toolExecutor.js)
+- [ChatBot Controller](../controller/chatBotController.js)
+- [AI Worker Documentation](../../../../../ai-service/docs/AI_WORKER.md)
+- [Recap Testing Report](../../../../../ai-service/docs/RECAP_TEST_REPORT.md)
