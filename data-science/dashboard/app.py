@@ -101,6 +101,10 @@ def charts(df, ranking):
 
 
 def main():
+    if st.query_params.get("mode") == "agentris":
+        # Only static code is served here. Account data stays in the browser.
+        st.html(Path(__file__).with_name("live.html"), unsafe_allow_javascript=True)
+        return
     with st.sidebar:
         st.markdown("### Sumber data")
         upload = st.file_uploader("Ganti data penjualan", type=["csv", "xlsx"], max_upload_size=5)
