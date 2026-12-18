@@ -25,7 +25,7 @@ Data raw dan daftar referensi 23 menu berasal dari `Dataset_Agentris_RAW_Lengkap
 | Penjualan | 2.694 | 43 | 78 | 2.573 |
 | Pengeluaran | 471 | 7 | 7 | 457 |
 
-Data bersih mencakup 1.148 nota penjualan dan 457 catatan pengeluaran. Laporan mencatat 26 pemeriksaan yang lulus, termasuk format tanggal, ID unik, kecocokan harga menu, dan kesesuaian subtotal dengan total nota. [Ringkasan cleaning](reports/cleaning_summary.csv) · [Laporan validasi](reports/validation_report.csv).
+Data bersih mencakup 1.148 nota penjualan dan 457 catatan pengeluaran. Laporan mencatat 28 pemeriksaan yang lulus, termasuk format tanggal, ID unik, kecocokan harga menu, dan kesesuaian subtotal dengan total nota. [Ringkasan cleaning](reports/cleaning_summary.csv) · [Laporan validasi](reports/validation_report.csv).
 
 Sumber primer terdiri dari 11 entri pemasukan dan 13 entri pengeluaran dari catatan WhatsApp, dengan total acuan masing-masing Rp285.000 dan Rp269.000. Tanggal lengkap dan rincian menu per penjualan belum cukup untuk rekap aktual pada periode yang sama. Data primer disimpan terpisah dari CSV simulasi.
 
@@ -34,6 +34,8 @@ Sumber primer terdiri dari 11 entri pemasukan dan 13 entri pengeluaran dari cata
 Notebook 04 memeriksa struktur data, cakupan tanggal, distribusi, dan hubungan antarvariabel. Aturan IQR menandai 55 nota penjualan dan 11 pengeluaran simulasi. Nilai tersebut ditinjau berdasarkan jumlah unit dan jenis belanja, lalu tetap dipakai dalam rekap. [Notebook EDA](notebooks/04_exploratory_data_analysis.ipynb).
 
 ## Analisis dan rekomendasi untuk warung
+
+[Ringkasan satu halaman untuk Pak Tommy](reports/temuan.md) berisi saran pencatatan dan persiapan bahan berdasarkan data simulasi.
 
 Tabel berikut merangkum hasil simulasi. Sisa Pemasukan dihitung dari total pemasukan dikurangi total pengeluaran yang tercatat.
 
@@ -74,5 +76,44 @@ Jalankan 01–03 berurutan jika ingin mengulang proses pengolahan data. Setelah 
 - `datasets/interim` menyimpan kandidat, karantina, dan log perubahan.
 - `datasets/processed` menyimpan dua CSV simulasi yang telah lulus validasi.
 - `reports` menyimpan ringkasan pemeriksaan awal, pembersihan, dan validasi.
+
+## Memuat data dengan pandas
+
+[Kamus data](docs/data_dictionary.md) memuat tautan setiap berkas, jumlah baris, asal data, batas penggunaan, dan aturan per kolom. Jalankan contoh ini dari akar repositori atau folder `data-science` dengan dependensi di [requirements.txt](requirements.txt).
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+root = Path("data-science") if Path("data-science").is_dir() else Path(".")
+data = root / "datasets"
+# Pertahankan ejaan nominal dan tanggal asli saat memeriksa data mentah.
+tabel = {
+    path.relative_to(root).as_posix(): pd.read_csv(
+        path, dtype="string", keep_default_na=False
+    )
+    for folder in (data, root / "reports")
+    for path in sorted(folder.rglob("*.csv"))
+}
+audit_sentimen = pd.read_json(
+    data / "sentiment/validation_report.json", typ="series", convert_dates=False
+)
+
+penjualan = tabel["datasets/processed/penjualan_sintetis_clean.csv"].copy()
+belanja = tabel["datasets/processed/pengeluaran_sintetis_clean.csv"].copy()
+for df in (penjualan, belanja):
+    df["tanggal"] = pd.to_datetime(df["tanggal"], format="%Y-%m-%d")
+
+angka = ["jumlah", "harga_satuan", "subtotal", "total_transaksi"]
+penjualan[angka] = penjualan[angka].astype("int64")
+belanja["total"] = belanja["total"].astype("int64")
+intent_latih = tabel["datasets/intent/intent_train.csv"]
+sentimen_uji = tabel["datasets/sentiment/sentiment_test.csv"]
+print(penjualan["subtotal"].sum(), belanja["total"].sum())
+print(*tabel, sep="\n")
+```
+
+Gunakan kunci yang dicetak untuk mengambil CSV lain dari `tabel`. Contoh ini membaca semua kolom CSV sebagai teks sebelum mengubah tanggal dan nominal pada salinan data bersih. Untuk simulasi Agustus sampai Oktober 2026, hasilnya Rp26.490.000 dan Rp10.622.000. Hindari menjumlahkan `total_transaksi` per baris karena nilainya berulang pada nota dengan beberapa menu.
 
 [Project Plan](https://docs.google.com/document/d/1UcQiyXj9haOqE3SA-vJlvonQcbb9T-EVeyxwEkJByoE/edit?tab=t.dt3ov0qga5qj) · [Wawancara dan Use Case](https://docs.google.com/document/d/1GBdc-kcfjPI32mygfm4fEtqxjs0U5G0uu0xoefymtIU/edit?tab=t.zd0fojid3xfk) · [Asah Capstone Playbook](https://docs.google.com/document/d/1JeUlc-66WRNdwm8gQ1PQF1VZ8AArca48sI982I1Z00A/edit?tab=t.0)
