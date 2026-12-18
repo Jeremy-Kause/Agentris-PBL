@@ -13,6 +13,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 const STATUS_LABELS = {
   approved: 'Dikonfirmasi:',
   expired: 'Tidak berlaku:',
+  failed: 'Gagal dicatat:',
 }
 
 function ChatConfirmation({

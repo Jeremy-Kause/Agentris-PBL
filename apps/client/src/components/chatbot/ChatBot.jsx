@@ -24,7 +24,14 @@ function ChatBot({ buttonClassName = '' }) {
     handleSend,
     handleConfirmDecision,
     focusRequest,
+    history,
+    loadOlderHistory,
+    retryHistory,
+    scrollRequest,
   } = useChat()
+
+  const showWelcome =
+    messages.length === 0 && !['loading', 'error'].includes(history.status)
 
   return (
     // Di HP jendela chat memenuhi layar, di layar lebih besar mengambang di atas tombolnya.
@@ -61,12 +68,18 @@ function ChatBot({ buttonClassName = '' }) {
             </div>
           }
         >
-          {messages.length === 0 ? (
+          {showWelcome ? (
             <ChatWelcome />
           ) : (
             <ChatMessageList
               messages={messages}
+              isSending={isSending}
+              history={history}
+              scrollRequest={scrollRequest}
               onConfirmDecision={handleConfirmDecision}
+              onLoadOlder={loadOlderHistory}
+              onRetryHistory={retryHistory}
+              onOpenManual={close}
             />
           )}
         </ChatWindow>
