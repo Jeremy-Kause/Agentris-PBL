@@ -99,10 +99,51 @@ def charts(df, ranking):
         }), hide_index=True)
 
 
+def account_report():
+    # Only the private, same-origin mount can accept an aggregate in its session.
+    if st.get_option("server.baseUrlPath").strip("/") != "streamlit":
+        st.info("Buka Analisis penjualan dari dasbor Agentris.")
+        return
+    bridge = st.components.v2.component(
+        "agentris_summary", js=Path(__file__).with_name("summary.js").read_text(encoding="utf8")
+    )
+    state = bridge(key="report", on_summary_change=lambda: None, height=0)
+    if not state.summary:
+        st.info("Menunggu ringkasan dari dasbor Agentris.")
+        return
+    data = state.summary
+    balance = data["balance"]
+    for col, label, field in zip(st.columns(3), ["Pemasukan", "Pengeluaran", "Sisa Pemasukan"],
+                                 ["pemasukan", "pengeluaran", "selisih"]):
+        col.metric(label, rupiah(balance[field]), border=True)
+    st.caption("Sisa pemasukan adalah pemasukan dikurangi pengeluaran yang tercatat.")
+    info = data["highlights"]
+    if not info["totalNota"]:
+        st.info("Belum ada penjualan pada periode ini.")
+        return
+    trend, menus, channels = st.tabs(["Penjualan harian", "Menu terlaris", "Asal pesanan"])
+    with trend:
+        st.write(f'{number(info["totalNota"])} nota dengan rata-rata {rupiah(info["averageOrderValue"])} per nota.')
+        days = pd.DataFrame(data["days"]).rename(columns={"day": "Tanggal", "total": "Pemasukan (Rp)"})
+        st.bar_chart(days, x="Tanggal", y="Pemasukan (Rp)", color=BLUE, height=250)
+        with st.expander("Lihat angka per hari"):
+            st.dataframe(days, hide_index=True)
+    with menus:
+        top = pd.DataFrame(data["menus"]).rename(columns={
+            "name": "Menu", "sold": "Terjual", "revenue": "Omzet (Rp)"
+        })
+        st.dataframe(top, hide_index=True, column_config={
+            "Terjual": st.column_config.ProgressColumn(min_value=0, max_value=max(1, int(top.Terjual.max())), format="%d")
+        })
+    with channels:
+        st.dataframe(pd.DataFrame(data["channels"]).rename(columns={
+            "name": "Asal pesanan", "total": "Omzet (Rp)"
+        }), hide_index=True)
+
+
 def main():
     if st.query_params.get("mode") == "agentris":
-        # Only static code is served here. Account data stays in the browser.
-        st.html(Path(__file__).with_name("live.html"), unsafe_allow_javascript=True)
+        account_report()
         return
     # Reserve the final position for optional tools, even when a file is invalid.
     report = st.container()
