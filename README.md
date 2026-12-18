@@ -6,7 +6,7 @@ Untuk menyiapkan aplikasi, ikuti [panduan memulai](docs/START.md).
 
 ## Hasil Data Science
 
-[Analisis penjualan di Streamlit](data-science/dashboard/README.md) memakai data simulasi atau unggahan CSV dan Excel. Buka **Analisis penjualan** dari dasbor setelah tim mengatur URL publik pada client.
+[Analisis penjualan di Streamlit](data-science/dashboard/README.md) menampilkan ringkasan transaksi saat terhubung ke Agentris. Buka **Analisis penjualan** dari dasbor untuk memakai periode yang sama tanpa unggah berkas. Versi publik terpisah untuk simulasi.
 
 - **Rumusan masalah dan pertanyaan bisnis.** Catatan uang masuk dan belanja perlu direkap pada periode yang sama. Tim merumuskan lima pertanyaan tentang pemasukan bulanan, pengeluaran bulanan, selisihnya, tanggal dengan transaksi terbanyak, dan menu terlaris berdasarkan unit terjual. [Buka dokumen pertanyaan bisnis](https://docs.google.com/spreadsheets/d/1r84YzGIF4A3hbOdy_7r8MqazMyDEKU-fbrjmSFbH-Ps/edit).
 - **Pembersihan data.** Dari 2.694 baris penjualan dan 471 baris pengeluaran sintetis, proses pembersihan menghasilkan 2.573 detail penjualan dari 1.148 nota dan 457 catatan pengeluaran. Hasilnya melewati 28 pemeriksaan dalam [laporan validasi](data-science/reports/validation_report.csv).
