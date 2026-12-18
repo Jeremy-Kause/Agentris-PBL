@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom'
+import { CircleHelp } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
 import AccountActions from '@/components/auth/AccountActions'
 import PillBar from '@/components/common/PillBar'
 import { useAuth } from '@/hooks/useAuth'
 import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
+import { cn } from '@/lib/utils'
 
 const BASE_NAV_ITEMS = [
   { label: 'Dasbor', to: '/', end: true },
@@ -18,6 +20,37 @@ const OWNER_NAV_ITEMS = [
   { label: 'Menu', to: '/menu' },
   { label: 'Ulasan', to: '/ulasan' },
 ]
+
+// Panduan ada di header, bukan di bar navigasi: enam menu pemilik tidak muat di layar 320 px.
+function GuideLink() {
+  return (
+    <NavLink
+      to="/panduan"
+      aria-label="Panduan"
+      title="Panduan"
+      className={({ isActive }) =>
+        cn(
+          'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-2.5 text-sm font-semibold transition-colors pointer-coarse:h-11 pointer-coarse:min-w-11 sm:px-4',
+          isActive
+            ? 'border-foreground bg-foreground text-background'
+            : 'border-border bg-card text-muted-foreground hover:text-foreground',
+        )
+      }
+    >
+      <CircleHelp className="h-5 w-5 shrink-0" />
+      <span className="hidden sm:inline">Panduan</span>
+    </NavLink>
+  )
+}
+
+function HeaderActions() {
+  return (
+    <div className="flex items-center gap-2">
+      <GuideLink />
+      <AccountActions />
+    </div>
+  )
+}
 
 function Navigation() {
   const { user } = useAuth()
@@ -37,7 +70,7 @@ function Navigation() {
           </Link>
 
           <div className="md:hidden">
-            <AccountActions />
+            <HeaderActions />
           </div>
         </div>
 
@@ -46,7 +79,7 @@ function Navigation() {
         </div>
 
         <div className="hidden justify-end md:flex">
-          <AccountActions />
+          <HeaderActions />
         </div>
       </div>
     </header>

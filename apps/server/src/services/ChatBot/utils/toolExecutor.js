@@ -89,7 +89,40 @@ export async function executeReadTool(
 
 const MAX_INT = 2147483647;
 
-export function validateWriteTool(toolName, args, userRole) {
+// Menu yang disebut pengguna tetapi tidak cocok dengan daftar menu (dikirim AI Service).
+const unmatchedItemsSchema = Joi.array()
+  .items(
+    Joi.object({
+      name: Joi.string().trim().min(1).max(150).required(),
+      quantity: Joi.number().integer().min(1).max(MAX_INT).required(),
+    }),
+  )
+  .max(20);
+
+function normalizeUnmatchedItems(unmatchedItems) {
+  if (unmatchedItems === undefined || unmatchedItems === null) {
+    return [];
+  }
+
+  const { error, value } = unmatchedItemsSchema.validate(unmatchedItems, {
+    abortEarly: false,
+    allowUnknown: false,
+    convert: false,
+  });
+
+  if (error) {
+    throw new InvariantError("Daftar menu yang belum dikenali tidak valid");
+  }
+
+  return value;
+}
+
+export function validateWriteTool(
+  toolName,
+  args,
+  userRole,
+  { allowEmptyItems = false } = {},
+) {
   const tool = getToolByName(toolName);
 
   if (!tool) {
@@ -117,6 +150,11 @@ export function validateWriteTool(toolName, args, userRole) {
 
     default:
       throw new NotFoundError("WRITE tool belum diimplementasikan");
+  }
+
+  // Draft dari AI boleh tanpa item yang dikenali selama ada menu yang belum dikenali.
+  if (allowEmptyItems) {
+    schema = schema.fork("items", (items) => items.min(0));
   }
 
   const { error, value } = schema.validate(args, {
@@ -158,8 +196,17 @@ export function prepareExpenseDraft(args, userRole) {
   };
 }
 
-export async function prepareIncomeDraft(args, userRole, dependencies = {}) {
-  const data = validateWriteTool("create_penjualan", args, userRole);
+export async function prepareIncomeDraft(
+  args,
+  userRole,
+  dependencies = {},
+  { unmatchedItems } = {},
+) {
+  const unknownItems = normalizeUnmatchedItems(unmatchedItems);
+
+  const data = validateWriteTool("create_penjualan", args, userRole, {
+    allowEmptyItems: unknownItems.length > 0,
+  });
 
   const menuIds = [...new Set(data.items.map((item) => item.menuId))];
 
@@ -167,7 +214,7 @@ export async function prepareIncomeDraft(args, userRole, dependencies = {}) {
     dependencies.findActiveMenusByIds ??
     (await import("../repositories/chatBotRepository.js")).findActiveMenusByIds;
 
-  const menus = await findActiveMenusByIds(menuIds);
+  const menus = menuIds.length > 0 ? await findActiveMenusByIds(menuIds) : [];
 
   const menuMap = new Map(menus.map((menu) => [menu.idMenu, menu]));
 
@@ -211,12 +258,19 @@ export async function prepareIncomeDraft(args, userRole, dependencies = {}) {
     };
   });
 
-  return {
+  const draft = {
     tanggal: data.tanggal,
     namaPembeli: data.namaPembeli,
     items,
     total,
   };
+
+  // Disimpan di draft supaya Frontend bisa menyorotnya sampai pengguna memilih menu.
+  if (unknownItems.length > 0) {
+    draft.unknownItems = unknownItems;
+  }
+
+  return draft;
 }
 
 export async function executeExpenseWrite(
@@ -293,6 +347,10 @@ export async function executeIncomeWrite(
   }
 
   const payload = draft.payload;
+
+  if (payload.unknownItems?.length) {
+    throw new InvariantError("Masih ada menu yang belum dikenali");
+  }
 
   const data = await prepareIncomeDraft(
     {

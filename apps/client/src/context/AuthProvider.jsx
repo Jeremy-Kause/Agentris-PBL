@@ -5,7 +5,6 @@ import {
   loginRequest,
   logoutRequest,
   refreshRequest,
-  registerRequest,
 } from '@/apis/authApi'
 import { AUTH_GUARD_DISABLED } from '@/lib/authConfig'
 // Impor lewat alias '@/' (bukan './') agar Vite tidak memuat dua salinan context di Windows.
@@ -77,8 +76,6 @@ function AuthProvider({ children }) {
     return result.user
   }, [])
 
-  const register = useCallback((payload) => registerRequest(payload), [])
-
   const logout = useCallback(async () => {
     try {
       await logoutRequest()
@@ -98,11 +95,10 @@ function AuthProvider({ children }) {
       isAuthenticated: status === 'authenticated',
       sessionExpired,
       login,
-      register,
       logout,
       clearSessionExpired,
     }),
-    [user, status, sessionExpired, login, register, logout, clearSessionExpired],
+    [user, status, sessionExpired, login, logout, clearSessionExpired],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

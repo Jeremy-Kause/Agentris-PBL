@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import AuthLayout from '@/components/auth/AuthLayout'
 import FormField from '@/components/auth/FormField'
@@ -16,14 +15,7 @@ function Login() {
     <AuthLayout
       title="Masuk"
       description="Masuk untuk mencatat dan melihat transaksi warungmu."
-      footer={
-        <>
-          Belum punya akun?{' '}
-          <Link to="/register" className="font-semibold text-primary hover:underline">
-            Daftar
-          </Link>
-        </>
-      }
+      footer="Belum punya akun? Minta pemilik warung membuatkan akun untukmu."
     >
       {(formError || notice) && (
         <Alert

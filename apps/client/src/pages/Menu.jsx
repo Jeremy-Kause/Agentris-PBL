@@ -84,7 +84,12 @@ function MenuPage() {
     }
     setPendingDelete(null)
     setModalState(null)
-    showSuccess(`Menu "${menu.name}" dihapus permanen`)
+    // Server menonaktifkan menu yang sudah pernah terjual alih-alih menghapusnya.
+    showSuccess(
+      result.data?.deleted === false
+        ? `"${menu.name}" sudah pernah terjual, jadi dinonaktifkan supaya riwayat transaksi tetap utuh`
+        : `Menu "${menu.name}" dihapus permanen`,
+    )
   }
 
   return (

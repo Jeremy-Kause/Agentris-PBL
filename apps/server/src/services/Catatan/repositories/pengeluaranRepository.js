@@ -7,10 +7,22 @@ export const createPengeluaran = (records) => {
   )
 }
 
-export const findAllPengeluaran = (filter = {}) => {
+export const findAllPengeluaran = (filter = {}, { skip, take } = {}) => {
   return prisma.pengeluaran.findMany({
-    where: buildCatatanWhere(filter),
-    orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }],
+    where: buildCatatanWhere(filter, 'kategori'),
+    // idPengeluaran sebagai penentu terakhir supaya urutan antarhalaman tetap stabil.
+    orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }, { idPengeluaran: 'desc' }],
+    skip,
+    take,
+  })
+}
+
+// Jumlah catatan dan total pengeluaran dalam filter, untuk daftar yang dibagi per halaman.
+export const summarizePengeluaran = (filter = {}) => {
+  return prisma.pengeluaran.aggregate({
+    where: buildCatatanWhere(filter, 'kategori'),
+    _count: { _all: true },
+    _sum: { total: true },
   })
 }
 

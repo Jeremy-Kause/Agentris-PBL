@@ -26,7 +26,10 @@ def match_income_items(items, menu_provider=None):
         ]
 
         if len(matches) != 1:
-            unmatched_items.append(name)
+            unmatched_items.append({
+                "name": name,
+                "quantity": quantity,
+            })
             continue
 
         menu = matches[0]
@@ -36,18 +39,10 @@ def match_income_items(items, menu_provider=None):
             "quantity": quantity,
         })
 
-    if unmatched_items:
-        return {
-            "status": "needs_clarification",
-            "reply": (
-                "Menu berikut belum dapat dicocokkan "
-                "dengan daftar menu resmi: "
-                + ", ".join(unmatched_items)
-                + ". Mohon periksa nama menu."
-            ),
-        }
-
+    # Menu yang tidak cocok tidak dibuang, supaya pengguna bisa memilih
+    # menu yang benar di form konfirmasi.
     return {
         "status": "matched",
         "items": matched_items,
+        "unmatched": unmatched_items,
     }

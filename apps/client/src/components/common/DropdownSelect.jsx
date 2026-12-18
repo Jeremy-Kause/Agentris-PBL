@@ -15,6 +15,7 @@ function DropdownSelect({
   icon = null,
   placeholder = 'Pilih...',
   align = 'end',
+  disabled = false,
   className = '',
 }) {
   const selectedOption = options.find((option) => option.value === value)
@@ -28,6 +29,7 @@ function DropdownSelect({
         }
       }}
       items={options}
+      disabled={disabled}
     >
       <SelectTrigger
         aria-label={ariaLabel}

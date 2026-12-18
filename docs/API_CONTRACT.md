@@ -35,14 +35,14 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
   "message": "Pesan kesalahan yang jelas"
 }
 ```
-*(Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi `400`, rincian kesalahan digabung ke dalam string `message`.)*
+*(Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi `400`, rincian kesalahan digabung ke dalam string `message`. Khusus error AI pada `POST /api/chat` (`503`/`504`), kode error dikirim di `data.code`: `AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, atau `AI_UNAVAILABLE`.)*
 
 ### Kode Status HTTP
 
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
 | `200` | `success` | Request berhasil (`GET`, update, delete, logout). |
-| `201` | `success` | Resource baru berhasil dibuat (`POST` transaksi/menu/ulasan/register). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` transaksi/menu/ulasan/akun staf). |
 | `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik. |
 | `401` | `fail` | Tidak terautentikasi (token tidak ada, salah, atau kedaluwarsa). |
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai). |
@@ -50,7 +50,8 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | `409` | `fail` | Konflik data (email/nama menu sudah terdaftar, atau konfirmasi chat sudah diproses). |
 | `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama. |
 | `500` | `error` | Kesalahan tak terduga di server. |
-| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap / kuota AI habis. |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu (khusus `POST /api/chat`, `data.code: "AI_TIMEOUT"`). |
 
 ---
 
@@ -60,24 +61,25 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | :--- | :---: | :--- | :--- | :---: | :--- |
 | Backend | `GET` | `/` | Publik | Aktif | `src/index.js` — Cek server hidup |
 | Backend | `GET` | `/api/health` | Publik | Rencana | Cek status server, DB, & AI Service |
-| Backend | `POST` | `/api/auth/register` | Publik | Aktif | `services/Users` — Registrasi akun |
 | Backend | `POST` | `/api/auth/login` | Publik | Aktif | `services/Authentication` — Login JWT |
 | Backend | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | Aktif | `services/Authentication` — Perbarui cookie `accessToken` |
 | Backend | `POST` | `/api/auth/logout` | Cookie `accessToken` | Aktif | `services/Authentication` — Hapus cookie & cabut refresh token |
 | Backend | `GET` | `/api/auth/me` | Cookie `accessToken` | Aktif | `services/Users` — Profil user aktif |
-| Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu (`?search=&kategori=&aktif=`) |
+| Backend | `GET` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Daftar akun |
+| Backend | `POST` | `/api/users` | Cookie `accessToken` + role `owner` | Aktif | `services/Users` — Tambah akun staf |
+| Backend | `GET` | `/api/menus` | Cookie `accessToken` | Aktif | `services/Menus` — Daftar menu dikelompokkan per kategori (`?search=&kategori=&aktif=`) |
 | Backend | `GET` | `/api/menus/name/:name` | Cookie `accessToken` | Aktif | `services/Menus` — Cari menu berdasarkan nama |
 | Backend | `GET` | `/api/menus/:id` | Cookie `accessToken` | Aktif | `services/Menus` — Detail menu berdasarkan ID |
 | Backend | `POST` | `/api/menus` | Cookie (`owner`) | Aktif | `services/Menus` — Tambah menu baru |
 | Backend | `PUT` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Perbarui menu |
-| Backend | `DELETE` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Hapus menu |
-| Backend | `GET` | `/api/catatan` | Cookie `accessToken` | Aktif | `services/Catatan` — Gabungan pemasukan & pengeluaran per item + `balance` (dipakai Dashboard & Riwayat) |
-| Backend | `GET` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar nota penjualan |
+| Backend | `DELETE` | `/api/menus/:id` | Cookie (`owner`) | Aktif | `services/Menus` — Hapus menu; menu yang sudah pernah terjual dinonaktifkan (`data.deleted: false`) |
+| Backend | `GET` | `/api/catatan` | Cookie `accessToken` | Aktif | `services/Catatan` — Gabungan pemasukan & pengeluaran per item + `balance` (dipakai Dashboard & Riwayat; `?startDate=&endDate=&sumberData=&kanal=`) |
+| Backend | `GET` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar nota penjualan (`?kanal=&page=&limit=` + filter tanggal/sumber) |
 | Backend | `POST` | `/api/penjualan` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan nota pemasukan |
 | Backend | `GET` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Detail 1 nota |
 | Backend | `PUT` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah tanggal, pembeli, & item nota |
 | Backend | `DELETE` | `/api/penjualan/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus nota beserta detailnya |
-| Backend | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar pengeluaran |
+| Backend | `GET` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Daftar pengeluaran (`?kanal=&page=&limit=` + filter tanggal/sumber) |
 | Backend | `POST` | `/api/pengeluaran` | Cookie `accessToken` | Aktif | `services/Catatan` — Simpan pengeluaran (multi-item + `kategori`) |
 | Backend | `PUT` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Ubah 1 item pengeluaran |
 | Backend | `DELETE` | `/api/pengeluaran/:id` | Cookie `accessToken` | Aktif | `services/Catatan` — Hapus 1 item pengeluaran |
@@ -86,13 +88,14 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | Backend | `GET` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Daftar ulasan & ringkasan sentimen |
 | Backend | `POST` | `/api/ulasan` | Cookie `accessToken` | Aktif | `services/Ulasan` — Simpan ulasan + analisis sentimen AI (jika tersedia) |
 | Backend | `DELETE` | `/api/ulasan/:id` | Cookie (`owner`) | Aktif | `services/Ulasan` — Hapus ulasan |
-| Backend | `GET` | `/api/chat/history` | Cookie `accessToken` | Rencana | `services/ChatBot` — Riwayat percakapan & status konfirmasi |
-| Backend | `POST` | `/api/chat` | Cookie `accessToken` | Rencana | `services/ChatBot` — Kirim pesan AI (task konfirmasi atau jawaban pertanyaan) |
-| Backend | `POST` | `/api/chat/confirm` | Cookie `accessToken` | Rencana | `services/ChatBot` — Setujui / batalkan konfirmasi eksekusi tool |
+| Backend | `GET` | `/api/chat/history` | Cookie `accessToken` | Aktif | `services/ChatBot` — Riwayat percakapan & status konfirmasi (`?page=&limit=`) |
+| Backend | `POST` | `/api/chat` | Cookie `accessToken` | Aktif | `services/ChatBot` — Kirim pesan AI (task konfirmasi atau jawaban pertanyaan) |
+| Backend | `POST` | `/api/chat/confirm` | Cookie `accessToken` | Aktif | `services/ChatBot` — Setujui / batalkan konfirmasi eksekusi tool |
 | AI Service | `GET` | `/health` | Internal | Aktif | Cek proses FastAPI |
 | AI Service | `POST` | `/classify` | Internal | Aktif | Klasifikasi 4 intent (`pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`) |
 | AI Service | `POST` | `/extract` | Internal | Rencana | Ekstraksi item transaksi / parameter query rekap |
 | AI Service | `POST` | `/sentiment` | Internal | Aktif | Klasifikasi sentimen ulasan (`positif`, `negatif`) |
+| AI Service | `GET` | `/v1/forecast` | Header `X-API-Key` | Aktif | Prediksi porsi harian per menu (`?tanggal=YYYY-MM-DD`, bawaan besok WIB) |
 
 > Seluruh endpoint data memakai middleware `authenticateToken`. Baris bertanda Cookie (`owner`) juga memakai `authorizeRole('owner')`; role lain mendapat `403`.
 > **Aturan sumber kebenaran:** README modul di `apps/server/src/services/<NamaModul>/docs/README.md` adalah **patokan resmi** setiap service. Implementasi kode wajib mengikuti README. Menambah atau mengubah endpoint dimulai dari README modul, lalu kode dan peta endpoint di dokumen ini menyusul. Bila ada perbedaan antara README modul dan kode atau dokumen ini, **README modul yang berlaku**.
@@ -103,7 +106,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 
 | Modul | Service | Prefix Endpoint | Status | Dokumentasi Lengkap |
 | :--- | :--- | :--- | :---: | :--- |
-| Pengguna (`Users`) | Backend | `/api/auth/register`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](../apps/server/src/services/Users/docs/README.md) |
+| Pengguna (`Users`) | Backend | `/api/users`, `/api/auth/me` | `Aktif` | [services/Users/docs/README.md](../apps/server/src/services/Users/docs/README.md) |
 | Autentikasi Sesi (`Authentication`) | Backend | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `Aktif` | [services/Authentication/docs/README.md](../apps/server/src/services/Authentication/docs/README.md) |
 | Katalog Menu (`Menus`) | Backend | `/api/menus` | `Aktif` | [services/Menus/docs/README.md](../apps/server/src/services/Menus/docs/README.md) |
 | Catatan Transaksi (`Catatan`) | Backend | `/api/catatan`, `/api/penjualan`, `/api/pengeluaran` | `Aktif` | [services/Catatan/docs/README.md](../apps/server/src/services/Catatan/docs/README.md) |
@@ -111,7 +114,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 | Ulasan & Sentimen (`Ulasan`) | Backend | `/api/ulasan` | `Aktif` | [services/Ulasan/docs/README.md](../apps/server/src/services/Ulasan/docs/README.md) |
 | AI ChatBot (`ChatBot`) | Backend | `/api/chat`, `/api/chat/tools` | `Rencana` | [services/ChatBot/docs/README.md](../apps/server/src/services/ChatBot/docs/README.md) |
 | Health Check & Setup Server | Backend | `/`, `/api/health` | `Aktif` / `Rencana` | [apps/server/README.md](../apps/server/README.md#health-check) |
-| AI Service Internal | AI Service | `/health`, `/classify` | `Aktif` | [apps/ai-service/README.md](../apps/ai-service/README.md#dokumentasi-api) |
+| AI Service Internal | AI Service | `/health`, `/classify`, `/v1/forecast` | `Aktif` | [apps/ai-service/README.md](../apps/ai-service/README.md#dokumentasi-api) |
 | AI Service Internal | AI Service | `/chat`, `/sentiment` | `Rencana` | `/chat`: [ChatBot README §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) · `/sentiment`: [Ulasan README §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
 
 Skema tabel database ada di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), dan struktur folder serta setup lokal ada di [START.md](START.md).
@@ -164,7 +167,7 @@ Daftar variabel `.env` resmi untuk Frontend, Backend, dan AI Service ada di [STA
 
 ### 2.3 Alur Autentikasi & Sesi (`HttpOnly` Cookie)
 
-1. Pengguna masuk melalui `POST /api/auth/login` (atau mendaftar lewat `POST /api/auth/register`).
+1. Pengguna masuk melalui `POST /api/auth/login`. Tidak ada pendaftaran untuk umum: akun pemilik dibuat lewat seed, dan akun staf dibuat pemilik lewat `POST /api/users`.
 2. Jika kredensial valid, Backend mengirim cookie `HttpOnly` berisi `accessToken` (path `/`) dan `refreshToken` (path `/api/auth`), sementara body JSON hanya mengembalikan profil `user`.
 3. Setiap permintaan ke endpoint terproteksi dari Frontend mengirim cookie secara otomatis (`withCredentials: true`). Middleware `authenticateToken` memverifikasi token dan menempelkan data pengguna ke `req.user`.
 4. Jika `accessToken` kedaluwarsa (`401`), Frontend memanggil `POST /api/auth/refresh` agar Backend menerbitkan `accessToken` baru berdasarkan cookie `refreshToken` yang masih aktif.
@@ -177,7 +180,7 @@ Detail mekanisme cookie, opsi environment, dan fallback body ada di [Authenticat
 AI Service menyinkronkan daftar 12 tools (3 `read` + 9 `write`) dari `GET /api/chat/tools` (`X-API-Key`). Saat pengguna mengirim pesan lewat `POST /api/chat`, Backend meneruskan teks beserta `referenceDate` dan konteks `userRole` (dari JWT) ke AI Service (`POST /chat`):
 
 - **Alur READ (menu, catatan/riwayat, kondisi sentimen):** AI Service memanggil `POST /api/chat/tools/execute` (`X-API-Key`), menerima data ringkas dari Backend, lalu LLM menyusun jawaban akhir di `data.reply` (`confirmation: null`).
-- **Alur WRITE (tambah/ubah/hapus menu atau catatan):** AI Service mengembalikan draft `tool_call`. Backend memverifikasi role, validasi Joi, dan harga resmi di database, menyimpan draft sementara di memori (`ACT-XXXXXXXX`), lalu mengirim objek `confirmation` ke Frontend. Aksi baru dieksekusi di Backend setelah pengguna menyetujui lewat `POST /api/chat/confirm`.
+- **Alur WRITE (tambah/ubah/hapus menu atau catatan):** AI Service mengembalikan draft `tool_call`. Backend memverifikasi role, validasi Joi, dan harga resmi di database, menyimpan draft di tabel `chat_logs` (`ACT-XXXXXXXX`, berlaku 15 menit), lalu mengirim objek `confirmation` ke Frontend. Aksi baru dieksekusi di Backend setelah pengguna menyetujui lewat `POST /api/chat/confirm`. Draft pemasukan dan pengeluaran bisa diedit dulu di Frontend; isi hasil edit dikirim di `payload` dan dihitung ulang oleh Backend. Menu yang tidak dikenali AI ada di `payload.unknownItems` dan harus dipilih atau dihapus sebelum disimpan.
 
 Diagram alur lengkap ada di [ChatBot README §2](../apps/server/src/services/ChatBot/docs/README.md#alur-kerja-chatbot-read-vs-write).
 
@@ -252,7 +255,7 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
 }
 ```
 
-> **Catatan Konsistensi:** Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi (`400`), middleware `ErrorHandler` mengirim pesan detail pertama (`err.details[0].message`) ke dalam string `message`.
+> **Catatan Konsistensi:** Tidak ada field tambahan di top-level seperti `meta`, `errors`, atau `code`. Untuk error validasi Joi (`400`), middleware `ErrorHandler` mengirim pesan detail pertama (`err.details[0].message`) ke dalam string `message`. Khusus error AI pada `POST /api/chat` (`503`/`504`), kode error ada di `data.code` (`AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, `AI_UNAVAILABLE`).
 
 ---
 
@@ -264,28 +267,28 @@ Seluruh endpoint Backend (`apps/server`) **hanya** menggunakan 3 bentuk JSON ber
   "status": "success",
   "message": "Riwayat chat berhasil diambil",
   "data": {
-    "messages": [
+    "chats": [
       {
-        "id": "msg-101-user",
-        "role": "user",
-        "content": "Terjual 3 soto ayam & 2 teh es",
-        "createdAt": "2026-12-03T05:10:00.000Z"
-      },
-      {
-        "id": "msg-101-assistant",
-        "role": "assistant",
-        "content": "Sebelum dicatat, mohon konfirmasi detail pemasukan berikut:",
+        "id": "41",
+        "pesanUser": "Terjual 3 soto ayam & 2 teh es",
+        "balasanAi": "Mohon konfirmasi catatan pemasukan berikut.",
+        "intent": "pemasukan",
+        "responseType": "confirmation",
+        "status": "sukses",
+        "kodeError": null,
         "confirmation": {
-          "actionId": "ACT-00125",
+          "actionId": "ACT-7K3P9X2A",
           "tool": "create_penjualan",
           "title": "Tambah catatan pemasukan?",
-          "description": "3x Soto Ayam (Rp30.000), 2x Teh Es (Rp6.000) • Total Rp36.000",
-          "summary": "Catatan pemasukan (Rp36.000)",
-          "status": "approved"
+          "description": "3x Soto ayam (Rp 30.000), 2x Teh es (Rp 6.000) | Tanggal: 2026-12-03 | Kanal: Umum",
+          "summary": "Catatan pemasukan (Rp 36.000)",
+          "status": "approved",
+          "expiresAt": "2026-12-03T05:25:01.000Z"
         },
         "createdAt": "2026-12-03T05:10:01.000Z"
       }
-    ]
+    ],
+    "pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
   }
 }
 ```
@@ -404,11 +407,55 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 
 ---
 
+### 6.5 Forecast Penjualan Harian per Menu *(Untuk Kartu Saran Belanja Besok — `#42`)*
+
+#### `GET /v1/forecast` *(Aktif)*
+
+Menyediakan saran jumlah porsi harian (`prediksi_porsi` berupa integer `>= 0`) untuk seluruh 23 menu warung agar Backend Express dapat mem-proxy dan menampilkannya di kartu saran persiapan belanja besok tanpa frontend mengakses AI Service secara langsung.
+
+- **Header wajib:** `X-API-Key: <AI_INTERNAL_API_KEY>` (wajib sama dengan `AI_INTERNAL_API_KEY` di environment Backend & AI Service).
+- **Query parameter opsional:** `tanggal` dalam format `YYYY-MM-DD`. Jika tidak disertakan, AI Service otomatis memilih tanggal **besok menurut WIB (`Asia/Jakarta`)**.
+- **Caching:** AI Service men-cache hasil prediksi per tanggal di memori sehingga panggilan berulang di hari yang sama dijawab cepat dan konsisten.
+
+**Contoh Request:**
+```http
+GET /v1/forecast?tanggal=2026-11-01
+X-API-Key: <AI_INTERNAL_API_KEY>
+```
+
+**Response `200 OK`:**
+```json
+{
+  "tanggal": "2026-11-01",
+  "hari": "Minggu",
+  "model": "random_forest_mae",
+  "sumber_data": "sintetis",
+  "last_observed_date": "2026-10-31",
+  "catatan_data": "Prediksi berbasis data penjualan sintetis hingga 2026-10-31; gunakan sebagai acuan awal sebelum transaksi nyata terkumpul minimal 4-8 minggu.",
+  "total_porsi": 22,
+  "predictions": [
+    { "menu_id": "M001", "nama_menu": "Soto ayam", "kategori": "Soto", "prediksi_porsi": 4 },
+    { "menu_id": "M012", "nama_menu": "Teh es", "kategori": "Minuman", "prediksi_porsi": 4 },
+    { "menu_id": "M014", "nama_menu": "Jeruk es", "kategori": "Minuman", "prediksi_porsi": 3 }
+  ]
+}
+```
+
+**Error aktual FastAPI (`ErrorResponse`):**
+- `401` (`UNAUTHORIZED`): Header `X-API-Key` tidak dikirim atau tidak valid.
+- `422` (`VALIDATION_ERROR`): Parameter `tanggal` bukan tanggal kalender valid dengan format `YYYY-MM-DD`.
+- `503` (`MODEL_NOT_READY`): File `apps/ai-service/models/forecast_model.joblib` belum tersedia atau gagal dimuat — Backend FS dapat meneruskan status fallback agar kartu di Frontend menampilkan pesan informatif tanpa memutus halaman Dashboard.
+- `500` (`INTERNAL_ERROR`): Kegagalan internal saat menjalankan prediksi.
+
+**Catatan integrasi Backend FS (`#42`):** Backend cukup meneruskan request terautentikasi (cookie `accessToken`) ke `GET ${AI_SERVICE_URL}/v1/forecast` dengan header `X-API-Key: process.env.AI_INTERNAL_API_KEY` lalu membungkus payload JSON ke amplop standar `{ "status": "success", "message": "...", "data": { ... } }`.
+
+---
+
 ## 7. Catatan Environment
 | HTTP Status | `status` | Keterangan |
 | :---: | :--- | :--- |
 | `200` | `success` | Request berhasil (`GET`, update, delete, logout, atau konfirmasi chat ditolak). |
-| `201` | `success` | Resource baru berhasil dibuat (`POST` register, menu, penjualan, pengeluaran, ulasan, atau konfirmasi chat disetujui). |
+| `201` | `success` | Resource baru berhasil dibuat (`POST` akun staf, menu, penjualan, pengeluaran, ulasan, atau konfirmasi chat disetujui). |
 | `400` | `fail` | Validasi input gagal / format salah / rentang tanggal terbalik / nilai kanal di luar daftar resmi. |
 | `401` | `fail` | Tidak terautentikasi (cookie/token tidak ada, salah, atau kedaluwarsa). |
 | `403` | `fail` | Tidak memiliki izin akses (*role* tidak sesuai, mis. non-`owner` memanggil endpoint khusus `owner`). |
@@ -416,7 +463,8 @@ Kirim 1–50 ulasan per request. AI Service menerapkan ambang dari artefak model
 | `409` | `fail` | Konflik data (email atau nama menu sudah terdaftar, atau konfirmasi chat sudah pernah diproses). |
 | `429` | `fail` | Terlalu banyak percobaan login yang gagal dari IP yang sama (maksimal 5 per 15 menit). |
 | `500` | `error` | Kesalahan tak terduga di server. |
-| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap. |
+| `503` | `error` | Layanan AI sedang tidak tersedia / model belum siap / kuota AI habis. |
+| `504` | `error` | AI Service tidak menjawab dalam batas waktu (khusus `POST /api/chat`, `data.code: "AI_TIMEOUT"`). |
 
 Penyebab spesifik tiap status code per modul ada di bagian **"3. Daftar Status Code HTTP"** pada README modul.
 
@@ -431,7 +479,7 @@ Penyebab spesifik tiap status code per modul ada di bagian **"3. Daftar Status C
 | No | Fitur | Service / Modul | Status | Deskripsi Singkat |
 | :---: | :--- | :--- | :---: | :--- |
 | 1 | [Health Check](../apps/server/README.md#health-check) | Backend (`src/index.js`) | `Aktif` / `Rencana` | Pemeriksaan status hidup server API, koneksi database, dan AI Service. |
-| 2 | Pengguna & Autentikasi ([Users](../apps/server/src/services/Users/docs/README.md), [Authentication](../apps/server/src/services/Authentication/docs/README.md)) | Backend (`services/Users`, `services/Authentication`) | `Aktif` | Registrasi akun, login, refresh token, logout, dan profil pengguna aktif berbasis `HttpOnly` cookie. |
+| 2 | Pengguna & Autentikasi ([Users](../apps/server/src/services/Users/docs/README.md), [Authentication](../apps/server/src/services/Authentication/docs/README.md)) | Backend (`services/Users`, `services/Authentication`) | `Aktif` | Login, refresh token, logout, profil pengguna aktif berbasis `HttpOnly` cookie, serta pembuatan akun staf oleh pemilik. |
 | 3 | [Katalog Menu](../apps/server/src/services/Menus/docs/README.md) | Backend (`services/Menus`) | `Aktif` | Pengelolaan daftar menu warung (lihat/cari/filter, detail per ID, tambah, ubah, dan hapus menu). |
 | 4 | [Catatan Transaksi](../apps/server/src/services/Catatan/docs/README.md) | Backend (`services/Catatan`) | `Aktif` | Riwayat transaksi gabungan (`/api/catatan`), nota penjualan (`/api/penjualan`), dan pengeluaran (`/api/pengeluaran`). |
 | 5 | [Dashboard & Riwayat](../apps/server/src/services/Dashboard/docs/README.md) | Backend (`services/Dashboard`) | `Aktif` / `Rencana` | Agregasi saldo, highlights, grafik adaptif, top 5 terlaris, transaksi terbaru, & sentimen (`/api/dashboard` aktif; `/api/riwayat` rencana). |
@@ -447,11 +495,12 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
 | Backend | Health Check | `GET` | `/` | Publik | `Aktif` | [Server README · Health Check](../apps/server/README.md#health-check) |
 | Backend | Health Check | `GET` | `/api/health` | Publik | `Rencana` | [Server README · Health Check](../apps/server/README.md#health-check) |
-| Backend | Autentikasi | `POST` | `/api/auth/register` | Publik | `Aktif` | [Users §5.1](../apps/server/src/services/Users/docs/README.md#51-registrasi-pengguna) |
 | Backend | Autentikasi | `POST` | `/api/auth/login` | Publik | `Aktif` | [Authentication §5.1](../apps/server/src/services/Authentication/docs/README.md#51-login) |
 | Backend | Autentikasi | `POST` | `/api/auth/refresh` | Cookie `refreshToken` | `Aktif` | [Authentication §5.2](../apps/server/src/services/Authentication/docs/README.md#52-perbarui-access-token-refresh) |
 | Backend | Autentikasi | `POST` | `/api/auth/logout` | Cookie `refreshToken` *(opsional)* | `Aktif` | [Authentication §5.3](../apps/server/src/services/Authentication/docs/README.md#53-logout) |
-| Backend | Autentikasi | `GET` | `/api/auth/me` | Cookie `accessToken` | `Aktif` | [Users §5.2](../apps/server/src/services/Users/docs/README.md#52-profil-pengguna-aktif) |
+| Backend | Autentikasi | `GET` | `/api/auth/me` | Cookie `accessToken` | `Aktif` | [Users §5.3](../apps/server/src/services/Users/docs/README.md#53-profil-pengguna-aktif) |
+| Backend | Akun | `GET` | `/api/users` | Cookie `accessToken` + role `owner` | `Aktif` | [Users §5.1](../apps/server/src/services/Users/docs/README.md#51-daftar-akun) |
+| Backend | Akun | `POST` | `/api/users` | Cookie `accessToken` + role `owner` | `Aktif` | [Users §5.2](../apps/server/src/services/Users/docs/README.md#52-tambah-akun-staf) |
 | Backend | Katalog Menu | `POST` | `/api/menus` | Cookie `accessToken` + role `owner` | `Aktif` | [Menus §5.1](../apps/server/src/services/Menus/docs/README.md#51-tambah-menu) |
 | Backend | Katalog Menu | `GET` | `/api/menus` | Cookie `accessToken` | `Aktif` | [Menus §5.2](../apps/server/src/services/Menus/docs/README.md#52-daftar--filter-menu) |
 | Backend | Katalog Menu | `GET` | `/api/menus/:id` | Cookie `accessToken` | `Aktif` | [Menus §5.3](../apps/server/src/services/Menus/docs/README.md#53-detail-menu) |
@@ -472,14 +521,15 @@ Kolom **Spesifikasi** menaut langsung ke bagian endpoint di README modul.
 | Backend | Ulasan | `POST` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.1](../apps/server/src/services/Ulasan/docs/README.md#51-tambah-ulasan) |
 | Backend | Ulasan | `GET` | `/api/ulasan` | Cookie `accessToken` | `Aktif` | [Ulasan §5.2](../apps/server/src/services/Ulasan/docs/README.md#52-daftar--ringkasan-ulasan) |
 | Backend | Ulasan | `DELETE` | `/api/ulasan/:id` | Cookie `accessToken` + role `owner` | `Aktif` | [Ulasan §5.3](../apps/server/src/services/Ulasan/docs/README.md#53-hapus-ulasan) |
-| Backend | AI ChatBot | `POST` | `/api/chat` | Cookie `accessToken` | `Rencana` | [ChatBot §5.1](../apps/server/src/services/ChatBot/docs/README.md#51-kirim-pesan) |
-| Backend | AI ChatBot | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Rencana` | [ChatBot §5.2](../apps/server/src/services/ChatBot/docs/README.md#52-konfirmasi-eksekusi-aksi) |
+| Backend | AI ChatBot | `POST` | `/api/chat` | Cookie `accessToken` | `Aktif` | [ChatBot §5.1](../apps/server/src/services/ChatBot/docs/README.md#51-kirim-pesan) |
+| Backend | AI ChatBot | `POST` | `/api/chat/confirm` | Cookie `accessToken` *(+ `owner` untuk menu)* | `Aktif` | [ChatBot §5.2](../apps/server/src/services/ChatBot/docs/README.md#52-konfirmasi-eksekusi-aksi) |
 | Backend | AI ChatBot | `GET` | `/api/chat/tools` | Header `X-API-Key` | `Rencana` | [ChatBot §5.3](../apps/server/src/services/ChatBot/docs/README.md#53-katalog--skema-tools) |
 | Backend | AI ChatBot | `POST` | `/api/chat/tools/execute` | Header `X-API-Key` *(khusus `read`)* | `Rencana` | [ChatBot §5.4](../apps/server/src/services/ChatBot/docs/README.md#54-eksekusi-read-tool) |
-| Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Ditunda` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat-ditunda--tahap-berikutnya) |
+| Backend | AI ChatBot | `GET` | `/api/chat/history` | Cookie `accessToken` | `Aktif` | [ChatBot §5.5](../apps/server/src/services/ChatBot/docs/README.md#55-riwayat-chat) |
 | AI Service | AI Internal | `GET` | `/health` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#get-health) |
 | AI Service | AI Internal | `POST` | `/classify` | Internal | `Aktif` | [AI Service README](../apps/ai-service/README.md#post-classify) |
 | AI Service | AI Internal | `POST` | `/chat` | Internal | `Rencana` | [ChatBot §7](../apps/server/src/services/ChatBot/docs/README.md#7-kontrak-internal-backend--ai-service-post-chat) |
-| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Rencana` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+| AI Service | AI Internal | `POST` | `/sentiment` | Internal | `Aktif` | [Ulasan §6](../apps/server/src/services/Ulasan/docs/README.md#6-kontrak-internal-backend--ai-service-post-sentiment) |
+| AI Service | Forecast | `GET` | `/v1/forecast` | Header `X-API-Key` | `Aktif` | [API Contract §6.5](#65-forecast-penjualan-harian-per-menu-untuk-kartu-saran-belanja-besok-42) · [AI Service README](../apps/ai-service/README.md#get-v1forecast) |
 
 > Seluruh endpoint data Backend memakai middleware `authenticateToken`. Endpoint bertanda **+ role `owner`** juga memakai `authorizeRole('owner')`.

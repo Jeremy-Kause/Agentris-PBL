@@ -28,7 +28,7 @@ dan konfirmasi pengguna.
 | Database | PostgreSQL |
 | ORM | Prisma |
 | Authentication | JWT, Internal API Key |
-| Draft Storage | In-memory Map |
+| Draft Storage | Database backend (tabel `chat_logs`) |
 
 ## 3. Architecture
 
@@ -41,7 +41,7 @@ flowchart TD
     C -->|Read Tool| B
     B -->|Read Menu| F[(PostgreSQL)]
     C -->|Tool Call| B
-    B --> G[Draft Store]
+    B --> G[Database chat_logs]
     G --> A
     A -->|Approve or Reject| B
     B -->|Approved Transaction| F
@@ -80,7 +80,8 @@ flowchart TD
 - routes/index.js
 - validation/schema.js
 - utils/aiChatClient.js
-- utils/draftStore.js
+- repositories/chatBotRepository.js
+- utils/recapService.js
 - utils/internalAuth.js
 - utils/toolExecutor.js
 - utils/toolRegistry.js
@@ -204,11 +205,13 @@ model klasifikasi maupun confidence threshold global.
 5. Gemini mengekstrak informasi transaksi.
 6. Gemini mengekstrak tanggal dan kanal transaksi.
 7. Untuk pemasukan, AI Service mencocokkan menu melalui backend.
+   Menu yang tidak cocok dikirim di `unmatchedItems`.
 8. AI Service mengembalikan tool call.
 9. Backend memvalidasi data dan menghitung total transaksi.
 10. Backend membuat draft dengan status pending.
 11. Frontend menampilkan draft kepada pengguna.
-12. Pengguna memilih Konfirmasi atau Batal.
+12. Pengguna memeriksa dan boleh mengubah draft, lalu memilih Simpan atau Batal.
+    Menu di `unmatchedItems` wajib dipilih ulang atau dihapus sebelum Simpan.
 13. Backend menyimpan transaksi hanya setelah persetujuan.
 
 ### Example: Income
@@ -274,6 +277,7 @@ AI memberikan balasan pembatasan konteks Agentris.
 |---|---|---|
 | POST | /api/chat | Memproses pesan dan membuat draft |
 | POST | /api/chat/confirm | Konfirmasi atau pembatalan |
+| GET | /api/chat/history | Riwayat percakapan pengguna |
 | GET | /api/chat/tools | Internal tool manifest |
 | POST | /api/chat/tools/execute | Internal read tool execution |
 
@@ -319,6 +323,8 @@ referenceDate diberikan oleh backend berdasarkan tanggal WIB.
 {
   "type": "tool_call",
   "reply": "Mohon konfirmasi catatan pengeluaran berikut.",
+  "intent": "pengeluaran",
+  "confidence": 0.92,
   "tool": {
     "name": "create_pengeluaran",
     "arguments": {
@@ -338,21 +344,26 @@ referenceDate diberikan oleh backend berdasarkan tanggal WIB.
 Tool call merupakan usulan transaksi, bukan bukti bahwa
 transaksi sudah disimpan.
 
+Respons `reply` dan `tool_call` menyertakan `intent` dan `confidence`
+hasil klasifikasi. Backend menyimpannya di tabel `chat_logs`.
+
 ## 10. Implemented Tools
 
 | Tool | Type | Confirmation |
 |---|---|---|
 | get_menus | Read | No |
+| get_recap | Read | No |
 | create_penjualan | Write | Yes |
 | create_pengeluaran | Write | Yes |
 
-Implementasi mencakup 3 dari 12 tool pada rancangan ChatBot.
+Manifest aktif memuat dua tool READ dan dua tool WRITE.
 
 Tool lainnya berada di luar scope implementasi ini.
 
 ## 11. Draft Management
 
-Draft disimpan sementara menggunakan in-memory Map.
+Draft disimpan di tabel `chat_logs` milik backend, sehingga tetap ada
+setelah backend direstart.
 
 - Action ID menggunakan prefix ACT.
 - Draft memiliki masa berlaku 15 menit.
@@ -361,6 +372,8 @@ Draft disimpan sementara menggunakan in-memory Map.
 - Draft dikunci menjadi processing sebelum eksekusi.
 - Konfirmasi berulang ditolak.
 - Pembatalan tidak menyimpan transaksi.
+- Pengguna dapat mengedit draft sebelum menyimpan; backend menghitung
+  ulang total dan menyimpan draft asli AI sebagai `originalPayload`.
 
 Status draft:
 
@@ -400,13 +413,16 @@ kebijakan pengelolaan data tim.
 |---|---|
 | Gemini request timeout | 10 seconds |
 | Gemini maximum attempts | 2 |
-| Backend AI request timeout | 60 seconds |
-| Frontend send chat timeout | 65 seconds |
+| Backend AI request timeout | 30 seconds (`AI_SERVICE_TIMEOUT_MS`) |
+| Frontend send chat timeout | 45 seconds |
 
 Retry Gemini diterapkan pada HTTP 500, 502, 503, dan 504.
 
-Ketika AI Service tidak tersedia, backend mengembalikan HTTP 503
-dan pengguna diarahkan menggunakan pencatatan manual.
+Jika Gemini membalas HTTP 429 (kuota habis), `/chat` mengembalikan
+HTTP 429 dengan kode `QUOTA_EXCEEDED`. Backend meneruskannya sebagai
+HTTP 503 `AI_QUOTA_EXCEEDED`. AI Service yang tidak tersedia menjadi
+HTTP 503 `AI_UNAVAILABLE`, dan timeout menjadi HTTP 504 `AI_TIMEOUT`.
+Di semua kasus itu pengguna diarahkan ke pencatatan manual.
 
 Timeout frontend khusus pengiriman pesan chatbot tidak mengubah
 timeout global Axios maupun request konfirmasi.
@@ -487,19 +503,15 @@ Hasil audit dependency bukan jaminan keamanan seluruh aplikasi.
 ## 16. Known Limitations
 
 - Cakupan WRITE tool saat ini terbatas pada pembuatan pemasukan dan pengeluaran.
-- Fitur READ rekap telah diimplementasikan dan melewati pengujian lokal. Implementasi menunggu final review dan pull request.
-- Tool lainnya di luar cakupan pencatatan dan rekap
-  belum seluruhnya diimplementasikan.
-- Draft belum menggunakan persistent storage.
-- Draft hilang apabila backend direstart.
+- Fitur READ rekap telah diimplementasikan dan diuji secara lokal.
+- Tool lainnya di luar cakupan pencatatan dan rekap belum seluruhnya diimplementasikan.
 - Draft processing yang macet belum memiliki recovery otomatis.
-- Chat history belum disimpan ke database.
 - Pengguna harus mengirim ulang pesan lengkap setelah klarifikasi.
-- Pencocokan menu membutuhkan nama menu yang sesuai.
+- Pencocokan menu membutuhkan nama menu yang sama persis; menu yang
+  tidak cocok dipilih manual oleh pengguna di form draft.
 - Confidence classifier masih memerlukan evaluasi lanjutan.
 - Ekstraksi transaksi dan metadata menggunakan dua panggilan LLM.
 - Latensi bergantung pada ketersediaan Gemini.
-- Dashboard belum otomatis refresh setelah transaksi chatbot.
 - Cakupan data dashboard antar akun perlu dikonfirmasi bersama tim.
 - Model sentiment belum tersedia pada environment pengujian lokal.
 - Pencegahan duplikasi belum bersifat persistent lintas proses.
@@ -514,8 +526,6 @@ Penyesuaian yang perlu dikomunikasikan kepada tim:
   Umum, GoFood, dan ShopeeFood.
 - Struktur result konfirmasi pengeluaran menggunakan
   idPengeluaran, batchId, tanggal, dan totalPengeluaran.
-- Timeout backend AI menjadi 60 detik.
-- Timeout frontend khusus pengiriman chat menjadi 65 detik.
 
 Dokumentasi kontrak API utama tetap menjadi referensi tim.
 Penyesuaian tersebut perlu disepakati sebelum deployment.
@@ -552,7 +562,7 @@ Implementasi belum dinyatakan production-ready.
 ## Ekstensi Fitur Rekap ChatBot
 
 Status: telah diimplementasikan dan diuji secara lokal pada branch
-`feature/jalil-ai-recap`, menunggu final review dan pull request.
+`feature/jalil-ai-recap`. Lihat [laporan pengujian](RECAP_TEST_REPORT.md).
 
 ### Cakupan Implementasi
 

@@ -1,6 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Aturan mengikuti loginSchema & registerSchema di apps/server/src/services/{Authentication,Users}/docs/README.md.
+// Aturan mengikuti loginSchema & createUserSchema di apps/server/src/services/{Authentication,Users}/docs/README.md.
 export function validateLogin({ email, password }) {
   const errors = {}
   if (!email.trim()) {
@@ -14,7 +14,7 @@ export function validateLogin({ email, password }) {
   return errors
 }
 
-export function validateRegistration({ nama, email, password, confirmPassword }) {
+export function validateNewAccount({ nama, email, password, confirmPassword }) {
   const errors = validateLogin({ email, password })
   const trimmedName = nama.trim()
 

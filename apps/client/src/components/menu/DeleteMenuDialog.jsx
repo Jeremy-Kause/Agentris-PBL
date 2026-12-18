@@ -23,12 +23,13 @@ function DeleteMenuDialog({ menu, onCancel, onDeactivateInstead, onConfirm }) {
             id="delete-menu-title"
             className="text-xl font-bold text-foreground"
           >
-            Hapus menu permanen?
+            Hapus menu?
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Menu <strong className="text-foreground">{menu.name}</strong> (
-            {menu.id}) akan dihapus dari katalog. Riwayat transaksi lama tetap
-            aman, tetapi menu tidak bisa dikembalikan otomatis.
+            {menu.id}) akan dihapus dari katalog. Kalau menu ini sudah pernah
+            terjual, menu hanya dinonaktifkan supaya riwayat transaksi tetap
+            tersambung.
           </p>
         </div>
       </div>
@@ -55,7 +56,7 @@ function DeleteMenuDialog({ menu, onCancel, onDeactivateInstead, onConfirm }) {
           className="block text-sm text-muted-foreground"
         >
           Ketik <strong className="text-foreground">{menu.name}</strong> untuk
-          mengonfirmasi penghapusan permanen:
+          mengonfirmasi penghapusan:
         </label>
         <TextInput
           id="confirm-delete-menu"
@@ -82,7 +83,7 @@ function DeleteMenuDialog({ menu, onCancel, onDeactivateInstead, onConfirm }) {
           onClick={() => onConfirm?.(menu)}
           className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm whitespace-nowrap pointer-coarse:min-h-11 sm:flex-none font-semibold text-destructive-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
         >
-          Hapus Permanen
+          Hapus Menu
         </button>
       </div>
     </Modal>

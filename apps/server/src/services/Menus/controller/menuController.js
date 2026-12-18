@@ -100,7 +100,27 @@ export const deleteMenu = async (req, res) => {
     throw new NotFoundError(`Menu dengan ID '${id}' tidak ditemukan`)
   }
 
+  // Menu yang sudah pernah terjual hanya dinonaktifkan, supaya transaksi lama
+  // tetap tersambung ke menunya. Menu yang belum pernah terjual dihapus permanen.
+  const salesCount = await menuRepository.countMenuSales(id)
+
+  if (salesCount > 0) {
+    const deactivated = existingMenu.aktif
+      ? await menuRepository.updateMenuById(id, { aktif: false })
+      : existingMenu
+
+    return response(
+      res,
+      200,
+      'Menu sudah pernah terjual, jadi dinonaktifkan agar riwayat transaksi tetap utuh',
+      { ...formatMenu(deactivated), deleted: false },
+    )
+  }
+
   const deleted = await menuRepository.deleteMenuById(id)
 
-  return response(res, 200, 'Menu berhasil dihapus', formatMenu(deleted))
+  return response(res, 200, 'Menu berhasil dihapus', {
+    ...formatMenu(deleted),
+    deleted: true,
+  })
 }

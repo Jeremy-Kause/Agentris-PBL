@@ -9,13 +9,18 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
+import { isEditableDraft } from '@/utils/chatDraft'
+import ChatDraftForm from './ChatDraftForm'
 
 const STATUS_LABELS = {
   approved: 'Dikonfirmasi:',
   expired: 'Tidak berlaku:',
+  failed: 'Gagal dicatat:',
 }
 
 function ChatConfirmation({
+  tool,
+  payload,
   title,
   description,
   summary,
@@ -24,6 +29,19 @@ function ChatConfirmation({
   onReject,
 }) {
   if (status === 'pending' || status === 'processing') {
+    if (isEditableDraft({ tool, payload })) {
+      return (
+        <ChatDraftForm
+          tool={tool}
+          title={title}
+          payload={payload}
+          status={status}
+          onSave={onApprove}
+          onReject={onReject}
+        />
+      )
+    }
+
     const isProcessing = status === 'processing'
     return (
       <Item
@@ -53,7 +71,7 @@ function ChatConfirmation({
             type="button"
             size="sm"
             disabled={isProcessing}
-            onClick={onApprove}
+            onClick={() => onApprove?.()}
             className="pointer-coarse:h-11 pointer-coarse:flex-1 cursor-pointer"
           >
             {isProcessing ? 'Memproses...' : 'Konfirmasi'}

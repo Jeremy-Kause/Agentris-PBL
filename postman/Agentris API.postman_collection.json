@@ -10,61 +10,8 @@
   "item": [
     {
       "name": "Auth",
-      "description": "Endpoint autentikasi. Jalankan Register Owner sekali jika akun owner belum ada di database lokal.",
+      "description": "Endpoint autentikasi dan akun. Tidak ada pendaftaran umum: akun owner dibuat lewat npm run prisma:seed di apps/server. Create Staff (Owner) butuh Login Owner lebih dulu; jika staffEmail sudah terdaftar, respons 409.",
       "item": [
-        {
-          "name": "Register Owner",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const json = pm.response.json();",
-                  "",
-                  "pm.test('Status code adalah 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "",
-                  "pm.test('Response adalah JSON dengan status success dan message sesuai', function () {",
-                  "    pm.response.to.be.json;",
-                  "    pm.expect(json.status).to.eql('success');",
-                  "    pm.expect(json.message).to.eql('Registrasi berhasil');",
-                  "});",
-                  "",
-                  "pm.test('Struktur dan format data user sesuai kontrak', function () {",
-                  "    pm.expect(json).to.have.property('data');",
-                  "    pm.expect(json.data).to.have.property('user');",
-                  "    const user = json.data.user;",
-                  "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role', 'createdAt');",
-                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
-                  "    pm.expect(user.email).to.eql(pm.environment.get('ownerEmail').toLowerCase());",
-                  "    pm.expect(user.role).to.eql('owner');",
-                  "    pm.expect(user.createdAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Accept", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nama\": \"{{ownerName}}\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "register"]
-            }
-          },
-          "response": []
-        },
         {
           "name": "Login Owner",
           "event": [
@@ -115,6 +62,59 @@
               "raw": "{{baseUrl}}/auth/login",
               "host": ["{{baseUrl}}"],
               "path": ["auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Staff (Owner)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Status code adalah 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response adalah JSON dengan status success dan message sesuai', function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(json.status).to.eql('success');",
+                  "    pm.expect(json.message).to.eql('Akun staf berhasil dibuat');",
+                  "});",
+                  "",
+                  "pm.test('Akun baru selalu ber-role staff, field role di body diabaikan', function () {",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json.data).to.have.property('user');",
+                  "    const user = json.data.user;",
+                  "    pm.expect(user).to.have.all.keys('id', 'nama', 'initials', 'email', 'role', 'createdAt');",
+                  "    pm.expect(user.id).to.be.a('string').and.match(/^USR-\\d{3,}$/);",
+                  "    pm.expect(user.email).to.eql(pm.environment.get('staffEmail').toLowerCase());",
+                  "    pm.expect(user.role).to.eql('staff');",
+                  "    pm.expect(user.createdAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"{{staffName}}\",\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"{{staffPassword}}\",\n  \"role\": \"owner\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
             }
           },
           "response": []

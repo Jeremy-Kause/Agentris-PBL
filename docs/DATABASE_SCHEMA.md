@@ -1,7 +1,7 @@
 # Skema & Standar Database — Agentris
 
 Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`apps/server`), disusun sebagai acuan pengembangan berdasarkan:
-1. Fitur Frontend (`apps/client`: `Catatan`, `Riwayat`, `Dashboard`, `Ulasan`, serta Login/Register).
+1. Fitur Frontend (`apps/client`: `Catatan`, `Riwayat`, `Dashboard`, `Ulasan`, `Akun`, serta Login).
 2. Rancangan API di [docs/API_CONTRACT.md](API_CONTRACT.md) dan standar struktur proyek di [docs/START.md](START.md).
 3. Dataset hasil pembersihan tim Data Science di `data-science/datasets/` (`referensi_menu.csv`, `penjualan_sintetis_clean.csv`, dan `pengeluaran_sintetis_clean.csv`).
 
@@ -29,7 +29,7 @@ Dokumen ini berisi rancangan skema database **PostgreSQL** untuk **Agentris** (`
 
 | No | Nama Tabel | Kegunaan Utama | Endpoint & Halaman Terkait |
 | :---: | :--- | :--- | :--- |
-| 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` |
+| 1 | `users` | Menyimpan akun pengguna (`owner` / `staff`) untuk autentikasi & otorisasi. | `/api/users`, `/api/auth/login`, `/api/auth/me` |
 | 2 | `refresh_tokens` | Menyimpan sesi refresh token untuk rotasi token & logout aman. | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` |
 | 3 | `menus` | Katalog daftar menu warung (ID, kategori, nama menu, harga). | `GET /api/menus` (`Catatan` → `MenuItems`, `Search`) |
 | 4 | `penjualan` | Header nota pemasukan (1 baris = 1 nota transaksi). | `POST /api/penjualan`, `GET /api/riwayat`, `GET /api/rekap` (`PB-01`, `PB-04`) |
@@ -129,6 +129,9 @@ erDiagram
         jsonb draft_payload
         text balasan_ai
         varchar ref_transaksi_id
+        varchar status
+        varchar kode_error
+        int durasi_ms
         timestamptz created_at
     }
 
@@ -158,7 +161,7 @@ erDiagram
 ## 4. Detail Struktur Setiap Tabel
 
 ### 4.1 `users`
-Menyimpan kredensial dan role pengguna untuk autentikasi (`register`/`login`) dan otorisasi (`owner`/`staff`).
+Menyimpan kredensial dan role pengguna untuk autentikasi (`login`) dan otorisasi (`owner`/`staff`). Akun `owner` dibuat lewat seed, sedangkan akun `staff` dibuat pemilik lewat `POST /api/users`.
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -167,7 +170,7 @@ Menyimpan kredensial dan role pengguna untuk autentikasi (`register`/`login`) da
 | `email` | `VARCHAR(150)` | `NOT NULL, UNIQUE` | Disimpan huruf kecil (*lowercase*), dipakai saat login. |
 | `password_hash` | `TEXT` | `NOT NULL` | Hash password menggunakan `bcrypt`. |
 | `role` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'owner'` | Nilai valid: `'owner'`, `'staff'`. |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu registrasi akun. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu akun dibuat. |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu perubahan profil/password terakhir. |
 
 ---
@@ -258,13 +261,16 @@ Menyimpan riwayat interaksi chat pengguna dengan Agentris sekaligus menyimpan dr
 | `action_id` | `VARCHAR(36)` | `NULL, UNIQUE` | ID unik kartu konfirmasi (mis. `ACT-00125`); diisi hanya jika `response_type = 'confirmation'`. |
 | `user_id` | `VARCHAR(20)` | `NOT NULL, FK -> users(id)` | Pengguna pengirim pesan (`ON DELETE CASCADE`). |
 | `pesan_user` | `TEXT` | `NOT NULL` | Teks asli pesan (1–500 karakter). |
-| `intent` | `VARCHAR(30)` | `NOT NULL` | `pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`. |
-| `confidence` | `REAL` | `NOT NULL, CHECK (confidence >= 0 AND confidence <= 1)` | Skor keyakinan dari AI Service. |
-| `response_type` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'reply'` | `'confirmation'`, `'reply'`, atau `'clarification'`. |
-| `status_konfirmasi` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'none'` | `'none'` (bukan mutasi), `'pending'`, `'approved'`, `'rejected'`. |
-| `draft_payload` | `JSONB` | `NULL` | Snapshot draft transaksi resmi (item, harga, tanggal, total) untuk dieksekusi saat `POST /api/chat/confirm`. |
+| `intent` | `VARCHAR(30)` | `NULL` | `pemasukan`, `pengeluaran`, `rekap`, `di_luar_konteks`; `NULL` jika AI gagal sebelum mengklasifikasi. |
+| `confidence` | `REAL` | `NULL, CHECK (confidence >= 0 AND confidence <= 1)` | Skor keyakinan dari AI Service; `NULL` jika tidak tersedia. |
+| `response_type` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'reply'` | `'confirmation'`, `'reply'`, `'clarification'`, atau `'error'` (AI Service gagal). |
+| `status_konfirmasi` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'none'` | `'none'` (bukan mutasi), `'pending'`, `'processing'`, `'approved'`, `'rejected'`, atau `'failed'` (eksekusi gagal). |
+| `draft_payload` | `JSONB` | `NULL` | Snapshot draft transaksi resmi (item, harga, tanggal, total) untuk dieksekusi saat `POST /api/chat/confirm`. Menu yang belum dikenali AI ada di `payload.unknownItems`. Jika pengguna mengedit draft sebelum menyimpan, berisi `edited: true` dan `originalPayload` (draft asli dari AI). |
 | `balasan_ai` | `TEXT` | `NOT NULL` | Teks balasan yang dikirim kembali ke pengguna. |
-| `ref_transaksi_id` | `VARCHAR(36)` | `NULL` | Mengacu ke `id_transaksi` atau `batch_id` jika konfirmasi disetujui (`approved`). |
+| `ref_transaksi_id` | `VARCHAR(36)` | `NULL` | Mengacu ke `id_transaksi`, `batch_id`, atau `id_pengeluaran` jika konfirmasi disetujui (`approved`). |
+| `status` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'sukses'` | Hasil pemrosesan pesan: `'sukses'` atau `'gagal'`. |
+| `kode_error` | `VARCHAR(30)` | `NULL` | Kode kegagalan: `AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, `AI_UNAVAILABLE`, atau `SERVER_ERROR`. |
+| `durasi_ms` | `INTEGER` | `NULL` | Lama pemrosesan pesan di Backend, termasuk menunggu AI Service (milidetik). |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT NOW()` | Waktu percakapan. |
 
 ---
@@ -386,16 +392,19 @@ CREATE TABLE chat_logs (
   action_id         VARCHAR(36) UNIQUE,
   user_id           VARCHAR(20) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   pesan_user        TEXT NOT NULL,
-  intent            VARCHAR(30) NOT NULL
+  intent            VARCHAR(30)
                     CHECK (intent IN ('pemasukan', 'pengeluaran', 'rekap', 'di_luar_konteks')),
-  confidence        REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+  confidence        REAL CHECK (confidence >= 0 AND confidence <= 1),
   response_type     VARCHAR(20) NOT NULL DEFAULT 'reply'
-                    CHECK (response_type IN ('confirmation', 'reply', 'clarification')),
+                    CHECK (response_type IN ('confirmation', 'reply', 'clarification', 'error')),
   status_konfirmasi VARCHAR(20) NOT NULL DEFAULT 'none'
-                    CHECK (status_konfirmasi IN ('none', 'pending', 'approved', 'rejected')),
+                    CHECK (status_konfirmasi IN ('none', 'pending', 'processing', 'approved', 'rejected', 'failed')),
   draft_payload     JSONB,
   balasan_ai        TEXT NOT NULL,
   ref_transaksi_id  VARCHAR(36),
+  status            VARCHAR(20) NOT NULL DEFAULT 'sukses' CHECK (status IN ('sukses', 'gagal')),
+  kode_error        VARCHAR(30),
+  durasi_ms         INTEGER,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

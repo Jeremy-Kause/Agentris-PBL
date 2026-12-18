@@ -10,18 +10,16 @@ export function useLoginForm() {
   const { login, sessionExpired, clearSessionExpired } = useAuth()
 
   const [values, setValues] = useState({
-    email: location.state?.email ?? '',
+    email: '',
     password: '',
   })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const notice = location.state?.registered
-    ? { type: 'success', message: 'Akun berhasil dibuat. Silakan masuk.' }
-    : sessionExpired
-      ? { type: 'error', message: 'Sesi kamu sudah berakhir. Silakan masuk kembali.' }
-      : null
+  const notice = sessionExpired
+    ? { type: 'error', message: 'Sesi kamu sudah berakhir. Silakan masuk kembali.' }
+    : null
 
   const handleChange = (event) => {
     const { name, value } = event.target

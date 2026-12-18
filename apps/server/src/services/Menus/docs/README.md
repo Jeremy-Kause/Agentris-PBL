@@ -58,7 +58,7 @@ Header, format data, dan template response mengikuti [konvensi umum API](../../.
 | [Daftar & Filter Menu](#52-daftar--filter-menu) | `GET` | `/api/menus` | Cookie `accessToken` | Mengambil semua menu atau menyaring lewat query URL `?search=` dan `?kategori=`. |
 | [Detail Menu](#53-detail-menu) | `GET` | `/api/menus/:id` | Cookie `accessToken` | Mengambil detail 1 menu berdasarkan ID (`idMenu`). |
 | [Perbarui Menu](#54-perbarui-menu) | `PUT` | `/api/menus/:id` | Cookie `accessToken` + role `owner` | Memperbarui data menu dengan payload lengkap (`name`, `kategori`, `price`). |
-| [Hapus Menu](#55-hapus-menu) | `DELETE` | `/api/menus/:id` | Cookie `accessToken` + role `owner` | Menghapus menu secara permanen berdasarkan ID. |
+| [Hapus Menu](#55-hapus-menu) | `DELETE` | `/api/menus/:id` | Cookie `accessToken` + role `owner` | Menghapus menu yang belum pernah terjual; menu yang sudah pernah terjual dinonaktifkan. |
 
 ---
 
@@ -110,7 +110,7 @@ Menambahkan menu baru ke katalog. ID menu dibuat otomatis oleh backend menggunak
 
 ### 5.2 Daftar & Filter Menu
 
-Mengambil daftar menu dari database melalui satu endpoint terpadu, diurutkan menaik berdasarkan `createdAt` (`asc`), lalu `namaMenu` (`asc`). Seluruh query parameter bersifat opsional dan dapat digabungkan; secara default (ketika `search` dan `kategori` kosong atau tidak dikirim), endpoint mengembalikan **semua menu dari seluruh kategori**.
+Mengambil daftar menu dari database melalui satu endpoint terpadu, dikelompokkan per kategori. Urutan kategori mengikuti menu pertama yang didaftarkan di kategori itu (data contoh: Soto, Penyetan, Nasi Goreng, Minuman, Donat), dan menu di dalam kategori urut sesuai `idMenu` (`M001`, `M002`, …). Menu baru masuk ke kelompok kategorinya, bukan ke akhir daftar. Seluruh query parameter bersifat opsional dan dapat digabungkan; secara default (ketika `search` dan `kategori` kosong atau tidak dikirim), endpoint mengembalikan **semua menu dari seluruh kategori**.
 
 - **Method:** `GET`
 - **Endpoint:** `/api/menus`
@@ -224,7 +224,7 @@ Memperbarui data menu yang sudah ada menggunakan **payload lengkap** sesuai sema
 
 ### 5.5 Hapus Menu
 
-Menghapus menu secara permanen dari tabel `menus`.
+Menghapus menu dari katalog. Menu yang **sudah pernah terjual** (dipakai di `penjualan_detail`) tidak dihapus, melainkan dinonaktifkan (`aktif = false`, soft delete) supaya transaksi lama tetap tersambung ke menunya. Menu itu tetap muncul di daftar Kelola Menu dengan status Habis dan bisa diaktifkan lagi lewat `PUT /api/menus/:id`. Menu yang belum pernah terjual dihapus permanen.
 
 - **Method:** `DELETE`
 - **Endpoint:** `/api/menus/:id`
@@ -232,14 +232,24 @@ Menghapus menu secara permanen dari tabel `menus`.
 - **Path Parameter:**
   - `id` (`string`): ID menu yang akan dihapus.
 - **Dampak Relasi Database:**
-  Relasi `menus (1) ──< (N) penjualan_detail` menggunakan `ON DELETE SET NULL`. Menghapus menu tidak merusak histori nota penjualan karena `nama_menu` dan `harga_satuan` telah di-snapshot pada tabel `penjualan_detail`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "status": "success",
-    "message": "Menu berhasil dihapus"
-  }
-  ```
+  Relasi `menus (1) ──< (N) penjualan_detail` menggunakan `ON DELETE SET NULL`, dan `nama_menu` serta `harga_satuan` di-snapshot pada `penjualan_detail`. Karena menu yang sudah terjual hanya dinonaktifkan, `id_menu` di nota lama tidak ikut terhapus.
+- **Response `200 OK`:** field `deleted` menunjukkan hasilnya.
+  - Menu belum pernah terjual (dihapus permanen):
+    ```json
+    {
+      "status": "success",
+      "message": "Menu berhasil dihapus",
+      "data": { "id": "M024", "name": "Es jeruk", "kategori": "Minuman", "price": 5000, "aktif": true, "deleted": true, "...": "..." }
+    }
+    ```
+  - Menu sudah pernah terjual (dinonaktifkan):
+    ```json
+    {
+      "status": "success",
+      "message": "Menu sudah pernah terjual, jadi dinonaktifkan agar riwayat transaksi tetap utuh",
+      "data": { "id": "M001", "name": "Soto ayam", "kategori": "Soto", "price": 10000, "aktif": false, "deleted": false, "...": "..." }
+    }
+    ```
 - **Error Umum:**
   - `403 Forbidden`: role bukan `owner`.
   - `404 Not Found`: ID menu tidak ditemukan.
