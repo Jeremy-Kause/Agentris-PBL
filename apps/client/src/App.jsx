@@ -8,6 +8,7 @@ import Dashboard from '@/pages/Dashboard'
 import Login from '@/pages/Login'
 import MenuPage from '@/pages/Menu'
 import NotFound from '@/pages/NotFound'
+import PanduanPage from '@/pages/Panduan'
 import Riwayat from '@/pages/Riwayat'
 import Ulasan from '@/pages/Ulasan'
 
@@ -23,6 +24,7 @@ function App() {
         <Route path="/catat" element={<Catatan />} />
         <Route path="/riwayat" element={<Riwayat />} />
         <Route path="/ulasan" element={<Ulasan />} />
+        <Route path="/panduan" element={<PanduanPage />} />
 
         <Route element={<OwnerRoute />}>
           <Route path="/menu" element={<MenuPage />} />
