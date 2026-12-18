@@ -25,7 +25,7 @@ Data raw dan daftar referensi 23 menu berasal dari `Dataset_Agentris_RAW_Lengkap
 | Penjualan | 2.694 | 43 | 78 | 2.573 |
 | Pengeluaran | 471 | 7 | 7 | 457 |
 
-Data bersih mencakup 1.148 nota penjualan dan 457 catatan pengeluaran. Laporan mencatat 26 pemeriksaan yang lulus, termasuk format tanggal, ID unik, kecocokan harga menu, dan kesesuaian subtotal dengan total nota. [Ringkasan cleaning](reports/cleaning_summary.csv) · [Laporan validasi](reports/validation_report.csv).
+Data bersih mencakup 1.148 nota penjualan dan 457 catatan pengeluaran. Laporan mencatat 28 pemeriksaan yang lulus, termasuk format tanggal, ID unik, kecocokan harga menu, dan kesesuaian subtotal dengan total nota. [Ringkasan cleaning](reports/cleaning_summary.csv) · [Laporan validasi](reports/validation_report.csv).
 
 Sumber primer terdiri dari 11 entri pemasukan dan 13 entri pengeluaran dari catatan WhatsApp, dengan total acuan masing-masing Rp285.000 dan Rp269.000. Tanggal lengkap dan rincian menu per penjualan belum cukup untuk rekap aktual pada periode yang sama. Data primer disimpan terpisah dari CSV simulasi.
 
