@@ -2,6 +2,8 @@
 
 Analisis pencatatan transaksi Soto Batok & Penyetan Pak Tris.
 
+[Analisis penjualan di Streamlit](dashboard/README.md) memakai data simulasi atau unggahan CSV dan Excel. Buka **Analisis penjualan** dari dasbor setelah tim mengatur URL publik pada client.
+
 [Kesepakatan angka dasbor dan hasil pengujian](../docs/DASHBOARD_CONTRACT.md) membahas rumus, filter periode, grafik, dan cara mencocokkan angka dengan API lokal.
 
 ## Rumusan masalah dan pertanyaan bisnis

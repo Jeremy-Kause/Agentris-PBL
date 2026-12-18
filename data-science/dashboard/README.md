@@ -28,3 +28,13 @@ Kolom tambahan berikut hanya untuk unggahan. Gunakan nilai yang sama pada semua 
 | jam | Jam lokal 0 sampai 23 atau HH:MM | 09:15 | Jumlah nota unik menurut hari dan jam |
 
 Kosongkan pilihan filter untuk menampilkan semua nilai. Jika satu kolom opsional tidak tersedia, hilangkan kolom itu dari berkas. Jangan mengisi nilai perkiraan.
+
+## Streamlit Community Cloud
+
+1. Setelah PR masuk ke main, admin repo membuka [Community Cloud](https://share.streamlit.io/) dan membuat aplikasi publik dari `alventendrawan123/agentris`, branch `main`, berkas `data-science/dashboard/app.py`. Pilih Python 3.12. Dependensi berada di sebelah app.py. Untuk pratinjau sebelum merge, gunakan branch fitur dan pastikan deployment produksi mengikuti main.
+2. Aplikasi hanya membaca CSV contoh dan unggahan. Tidak perlu mengisi kredensial database, API key, atau Secrets. Jangan menyimpan berkas pengguna di repo.
+3. Buka URL publik tanpa login. Cocokkan empat indikator di atas, lalu coba filter Oktober dan tampilan ponsel. Cantumkan URL yang sudah diuji di README utama dan README Data Science.
+4. Isi `VITE_STREAMLIT_URL` dengan alamat HTTPS aplikasi berakhiran .streamlit.app pada environment build web, lalu build ulang client. Dasbor menampilkan tautan Analisis penjualan. Halaman `/analisis` membuka iframe dengan `?embed=true` dan menyediakan tombol tab baru jika layanan tertidur. Tanpa URL, tautan disembunyikan.
+5. Untuk uji lokal, jalankan Streamlit dan isi `VITE_STREAMLIT_URL=http://127.0.0.1:8501` di environment Vite sebelum menjalankan client. Sesuaikan port jika perlu. URL lokal hanya diterima dalam mode pengembangan.
+
+Panduan [akses repo](https://docs.streamlit.io/deploy/streamlit-community-cloud/get-started/connect-your-github-account) dan [deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).

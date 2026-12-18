@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import GuestRoute from '@/components/auth/GuestRoute'
 import OwnerRoute from '@/components/auth/OwnerRoute'
 import ProtectedRoute from '@/components/auth/ProtectedRoute'
+import Analisis from '@/pages/Analisis'
 import AkunPage from '@/pages/Akun'
 import Catatan from '@/pages/Catatan'
 import Dashboard from '@/pages/Dashboard'
@@ -21,6 +22,7 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/analisis" element={<Analisis />} />
         <Route path="/catat" element={<Catatan />} />
         <Route path="/riwayat" element={<Riwayat />} />
         <Route path="/ulasan" element={<Ulasan />} />
